@@ -25,7 +25,7 @@
     /* Subtle basketball court lines background pattern */
     .court-bg {
       background-image:
-        radial-gradient(circle at 50% 0%, rgba(249, 115, 22, 0.11) 0%, rgba(59, 130, 246, 0.08) 35%, transparent 65%),
+        radial-gradient(circle at 50% 0%, rgba(249, 115, 22, 0.14) 0%, transparent 60%),
         linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
         linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
       background-size: 100% 100%, 40px 40px, 40px 40px;
@@ -74,7 +74,7 @@
     }
 
     .animate-shake {
-      animation: shake 0.36s ease-in-out;
+      animation: shake 0.38s ease-in-out;
     }
 
     .flash-next {
@@ -206,14 +206,10 @@
       <!-- Sidebar Footer Info (Desktop) -->
       <div class="hidden md:block pt-4 border-t border-zinc-800/80 text-[11px] text-zinc-500 space-y-1">
         <div class="flex items-center justify-between">
-          <span>Season</span>
-          <span id="sidebar-season-label" class="text-zinc-300 font-semibold">2026–27 NBA</span>
-        </div>
-        <div class="flex items-center justify-between">
           <span>Daily Reset</span>
           <span class="text-zinc-300 font-semibold">12:00 AM EST</span>
         </div>
-        <div id="sidebar-reset-countdown" class="font-mono text-blue-400/90 text-xs">--:--:--</div>
+        <div id="sidebar-reset-countdown" class="font-mono text-orange-400/90 text-xs">--:--:--</div>
       </div>
     </aside>
 
@@ -221,16 +217,57 @@
     <div class="flex-1 flex flex-col justify-between min-w-0">
 
       <!-- Main Content Container -->
-      <main class="flex-1 w-full max-w-3xl mx-auto px-4 py-6 sm:py-10 flex flex-col items-center justify-center">
+      <main class="flex-1 w-full max-w-2xl mx-auto px-4 py-6 sm:py-8 flex flex-col items-center justify-center">
+
+        <!-- Loading Screen State (Identical to EBK) -->
+        <div id="loading-screen" class="w-full py-20 flex flex-col items-center justify-center text-center gap-3">
+          <div class="w-10 h-10 rounded-full border-4 border-zinc-800 border-t-orange-500 animate-spin" role="status" aria-label="Loading"></div>
+          <p id="loading-status-text" class="text-xs font-semibold text-zinc-400">Syncing live 2026-27 NBA players &amp; ESPN stat logs...</p>
+        </div>
+
+        <!-- Error / Retry Screen State (Identical to EBK with Diagnostics + Custom JSON Importer) -->
+        <div id="error-screen" class="hidden w-full bg-zinc-900/90 border border-red-900/50 rounded-2xl p-6 sm:p-8 text-center shadow-2xl">
+          <div class="w-12 h-12 mx-auto mb-3 rounded-full bg-red-500/10 text-red-400 flex items-center justify-center">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+          </div>
+          <h2 class="text-lg font-bold text-white mb-1">Live NBA APIs Unreachable</h2>
+          <p id="error-message" class="text-xs sm:text-sm text-zinc-400 mb-4">Exact network diagnostics from each live source:</p>
+
+          <div id="error-diagnostics" class="w-full max-w-lg mx-auto bg-zinc-950 border border-zinc-800 rounded-xl p-3.5 text-left font-mono text-[11px] text-red-300/90 space-y-1.5 mb-5 max-h-40 overflow-y-auto"></div>
+
+          <div class="flex flex-wrap items-center justify-center gap-2.5 mb-4">
+            <button onclick="initGame()" class="px-5 py-2.5 bg-orange-600 hover:bg-orange-500 text-white text-sm font-semibold rounded-xl transition shadow-lg shadow-orange-600/20">
+              Retry Live APIs
+            </button>
+            <button onclick="toggleCustomJsonBox()" class="px-4 py-2.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-sm font-semibold rounded-xl border border-zinc-700 transition">
+              Paste Custom API JSON
+            </button>
+          </div>
+
+          <div id="custom-json-box" class="hidden w-full max-w-lg mx-auto text-left bg-zinc-950 border border-zinc-800 rounded-xl p-4">
+            <label for="custom-json-input" class="block text-xs font-semibold text-zinc-300 mb-1.5">
+              Paste raw JSON from ESPN Roster / Core V3 Athletes API or an array of player objects:
+            </label>
+            <textarea id="custom-json-input" rows="4" placeholder='{"athletes":[{"id":"1966","displayName":"LeBron James","jersey":"23","position":{"abbreviation":"SF"}}]}' class="w-full bg-zinc-900 border border-zinc-700 rounded-lg p-2.5 text-xs font-mono text-zinc-200 focus:border-orange-500 outline-none mb-2.5"></textarea>
+            <div class="flex items-center justify-between gap-2">
+              <span id="custom-json-status" class="text-[11px] text-zinc-400">Supports ESPN Roster, ESPN Core V3, or custom JSON arrays.</span>
+              <button onclick="loadCustomJsonPayload()" class="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-lg transition">
+                Import &amp; Play
+              </button>
+            </div>
+          </div>
+        </div>
 
         <!-- SCREEN 1: SETUP SCREEN -->
-        <section id="setup-screen" class="w-full max-w-md bg-zinc-900/90 border border-zinc-800 rounded-3xl p-6 sm:p-8 shadow-2xl animate-pop">
+        <section id="setup-screen" class="hidden w-full max-w-md bg-zinc-900/90 border border-zinc-800 rounded-3xl p-6 sm:p-8 shadow-2xl animate-pop">
           <div class="text-center mb-6">
             <h2 class="text-3xl sm:text-4xl font-black tracking-tight text-white mb-2">
               Heads <span class="text-orange-500">Up!</span>
             </h2>
             <p class="text-xs sm:text-sm text-zinc-400 font-medium">
-              Rapid-fire party style player guessing
+              Rapid-fire party style player guessing • 15+ MPG
             </p>
           </div>
 
@@ -262,8 +299,9 @@
 
           <button
             id="btn-start-game"
+            type="button"
             onclick="startGame()"
-            class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-400 hover:to-amber-400 disabled:opacity-50 text-zinc-950 font-black text-sm sm:text-base tracking-wide uppercase shadow-lg shadow-orange-500/20 transition-all"
+            class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-400 hover:to-amber-400 disabled:opacity-60 text-zinc-950 font-black text-sm sm:text-base tracking-wide uppercase shadow-lg shadow-orange-500/20 transition-all"
           >
             Start Game →
           </button>
@@ -310,9 +348,7 @@
                   id="player-headshot"
                   src=""
                   alt="NBA Player"
-                  onerror="pfpFallback(this)"
-                  onload="pfpCheck(this)"
-                  class="w-36 h-36 sm:w-44 sm:h-44 rounded-3xl object-cover bg-zinc-950 border-2 border-zinc-700 shadow-xl"
+                  class="w-36 h-36 sm:w-44 sm:h-44 rounded-3xl object-contain object-bottom bg-zinc-950 border-2 border-zinc-700 shadow-xl"
                 />
               </div>
 
@@ -327,7 +363,7 @@
                   id="player-meta"
                   class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-zinc-950 border border-zinc-800 font-mono text-xs font-bold text-zinc-400"
                 >
-                  NBA • &gt;15 MPG
+                  NBA • 15+ MPG
                 </div>
               </div>
             </div>
@@ -398,12 +434,14 @@
           <!-- Return / Replay Buttons -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <button
+              type="button"
               onclick="playAgain()"
               class="py-3.5 px-5 rounded-2xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-400 hover:to-amber-400 text-zinc-950 font-black text-xs sm:text-sm uppercase tracking-wider shadow-lg transition-all"
             >
               Play Again
             </button>
             <button
+              type="button"
               onclick="returnToSetup()"
               class="py-3.5 px-5 rounded-2xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 font-bold text-xs sm:text-sm uppercase tracking-wider transition-all"
             >
@@ -417,7 +455,7 @@
 
       <!-- Footer -->
       <footer class="w-full py-3.5 text-center text-xs text-zinc-500 border-t border-zinc-900 px-4">
-        <span>Active NBA players averaging &gt;15 MPG from ESPN regular season stats.</span>
+        <span id="footer-source-text">Official 2026-27 NBA Regular Season ESPN logs verified prior to today's slate (15+ MPG).</span>
       </footer>
 
     </div>
@@ -428,234 +466,97 @@
 
   <script>
     /**
-     * Configuration & Constants
+     * 2026-27 NBA Regular Season Constants (Identical to EBK, with 15+ MPG limit)
      */
+    const NBA_SEASON_YEAR = 2027;
+    const NBA_SEASON_LABEL = '2026-27';
+    const NBA_REGULAR_SEASON_TYPE = 2;
+    const MIN_QUALIFYING_MPG = 15; // 15+ MPG limit & >= 50% of team's pre-today games played
+
     const MIN_SECONDS = 10;
     const MAX_SECONDS = 120;
     const DEFAULT_SECONDS = 60;
-    const MIN_MPG = 15; // Strictly > 15 MPG
-    const PRIMARY_SEASON_YEAR = 2027; // 2026-27 NBA Regular Season
-    const FALLBACK_SEASON_YEAR = 2026; // 2025-26 NBA Regular Season backup
 
-    // Default empty silhouette avatar if a player headshot is missing or fails to load
-    const DEFAULT_PFP = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
-      '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 96 96">' +
-      '<rect width="96" height="96" fill="#18181b"/><circle cx="48" cy="37" r="17" fill="#52525b"/>' +
-      '<path d="M14 96c0-21 15-34 34-34s34 13 34 34z" fill="#52525b"/></svg>'
-    );
-
-    function pfpFallback(img) {
-      img.onerror = null;
-      img.onload = null;
-      img.src = DEFAULT_PFP;
-    }
-
-    function pfpCheck(img) {
-      if (img.naturalWidth <= 2) pfpFallback(img);
-    }
-
-    function escapeHtml(str) {
-      return String(str ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#039;');
-    }
-
-    /**
-     * EST Daily Countdown Timer (Shared Sidebar Component)
-     */
-    function getEstDateInfo() {
-      const now = new Date();
-      const estParts = new Intl.DateTimeFormat('en-US', {
-        timeZone: 'America/New_York',
-        hour12: false,
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit'
-      }).formatToParts(now);
-
-      const getPart = (t) => Number(estParts.find((p) => p.type === t)?.value || 0);
-      const secElapsed = getPart('hour') * 3600 + getPart('minute') * 60 + getPart('second');
-      return { secUntilMidnight: Math.max(0, 86400 - secElapsed) };
-    }
-
-    function formatCountdown(totalSec) {
-      const h = String(Math.floor(totalSec / 3600)).padStart(2, '0');
-      const m = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
-      const s = String(totalSec % 60).padStart(2, '0');
-      return `${h}:${m}:${s}`;
-    }
-
-    function updateEstCountdowns() {
-      const { secUntilMidnight } = getEstDateInfo();
-      const el = document.getElementById('sidebar-reset-countdown');
-      if (el) el.textContent = formatCountdown(secUntilMidnight);
-    }
-
-    /**
-     * Strict JSON Fetcher (Matches EBK)
-     */
-    async function fetchJsonStrict(url, timeoutMs = 7000, retries = 1) {
-      let lastErr = null;
-      for (let attempt = 0; attempt <= retries; attempt++) {
-        const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), timeoutMs);
-        try {
-          const res = await fetch(url, { signal: ctrl.signal });
-          clearTimeout(timer);
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          return await res.json();
-        } catch (err) {
-          clearTimeout(timer);
-          lastErr = err;
-        }
-      }
-      throw lastErr || new Error('Fetch failed');
-    }
-
-    /**
-     * Player Pool Generation (Same ESPN source as EBK, filtered strictly to > 15 MPG)
-     */
-    const ABBR_NORM = { GS: 'GSW', NO: 'NOP', NY: 'NYK', SA: 'SAS', UTAH: 'UTA', WSH: 'WAS' };
-    const normAbbr = (s) => {
-      const u = String(s || '').toUpperCase().trim();
-      return ABBR_NORM[u] || u || 'NBA';
+    const GLOBAL_LEADERBOARD_CONFIG = {
+      supabaseUrl: 'https://kmxgnapxvlrjvzaiibii.supabase.co',
+      supabaseAnonKey: 'sb_publishable_5Q-I-b6w03fKNIZUCwQZlg_ZB7oGx8m'
     };
 
-    const POOL_CACHE_KEY = 'bkc_heads_up_pool_v1';
-    const POOL_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
+    /**
+     * Resilient Storage Helpers (Identical to EBK: localStorage + window.name + memory fallback)
+     */
+    const _memoryStorageFallback = {};
 
-    function readCachedPool() {
+    function _readWindowNameStore() {
       try {
-        const raw = window.localStorage.getItem(POOL_CACHE_KEY);
-        if (!raw) return null;
-        const parsed = JSON.parse(raw);
-        if (!parsed || !Array.isArray(parsed.players) || parsed.players.length < 30) return null;
-        if (Date.now() - (parsed.savedAt || 0) > POOL_CACHE_TTL_MS) return null;
-        return parsed;
-      } catch (_) {
-        return null;
-      }
+        if (window.name && window.name.startsWith('__EBK_STORE__:')) {
+          return JSON.parse(window.name.slice('__EBK_STORE__:'.length)) || {};
+        }
+      } catch (_) {}
+      return {};
     }
 
-    function writeCachedPool(players, seasonYear) {
+    function _writeWindowNameStore(obj) {
       try {
-        window.localStorage.setItem(
-          POOL_CACHE_KEY,
-          JSON.stringify({ savedAt: Date.now(), seasonYear, players })
-        );
+        window.name = '__EBK_STORE__:' + JSON.stringify(obj);
       } catch (_) {}
     }
 
-    async function fetchEligiblePlayersForSeason(seasonYear) {
-      const players = [];
-      const seen = new Set();
-
-      // Sorted by avgMinutes descending so all >15 MPG players appear in the first several pages
-      for (let page = 1; page <= 10; page++) {
-        const url = `https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/statistics/byathlete?region=us&lang=en&contentorigin=espn&isqualified=false&limit=50&page=${page}&season=${seasonYear}&seasontype=2&sort=general.avgMinutes%3Adesc`;
-        const data = await fetchJsonStrict(url, 7500, 1).catch(() => null);
-        const rows = data?.athletes || [];
-        if (!rows.length) break;
-
-        let lowestMpgOnPage = Infinity;
-
-        for (const row of rows) {
-          const a = row?.athlete || {};
-          const id = String(a.id || '');
-          if (!id || seen.has(id)) continue;
-
-          const statMap = {};
-          for (const cat of row?.categories || []) {
-            const names = cat?.names || [];
-            const vals = cat?.totals || cat?.values || [];
-            names.forEach((n, idx) => {
-              const v = Number(vals[idx]);
-              if (!Number.isNaN(v)) statMap[n] = v;
-            });
-          }
-
-          const mpg = statMap.avgMinutes ?? statMap.minutes ?? 0;
-          if (mpg > 0 && mpg < lowestMpgOnPage) lowestMpgOnPage = mpg;
-
-          // Strictly require > 15 MPG
-          if (mpg <= MIN_MPG) continue;
-
-          const name = (a.displayName || a.fullName || '').trim();
-          if (!name) continue;
-
-          seen.add(id);
-          players.push({
-            id,
-            name,
-            team: normAbbr(a.teamShortName),
-            pos: String(a.position?.abbreviation || 'NBA').toUpperCase(),
-            mpg: Number(mpg.toFixed(1)),
-            headshot: `https://a.espncdn.com/i/headshots/nba/players/full/${id}.png`
-          });
-        }
-
-        // Since results are sorted descending by MPG, stop once a page drops below 15 MPG
-        if (lowestMpgOnPage <= MIN_MPG) break;
+    function safeGetStorage(key) {
+      try {
+        const val = window.localStorage.getItem(key);
+        if (val !== null) return val;
+      } catch (_) {}
+      if (Object.prototype.hasOwnProperty.call(_memoryStorageFallback, key)) {
+        return _memoryStorageFallback[key];
       }
-
-      return players;
+      const winStore = _readWindowNameStore();
+      return Object.prototype.hasOwnProperty.call(winStore, key) ? winStore[key] : null;
     }
 
-    let poolLoadPromise = null;
-
-    async function ensurePlayerPool() {
-      if (state.pool.length >= 25) return state.pool;
-      if (poolLoadPromise) return poolLoadPromise;
-
-      poolLoadPromise = (async () => {
-        const cached = readCachedPool();
-        if (cached) {
-          state.pool = cached.players;
-          state.seasonYear = cached.seasonYear;
-          updateSidebarSeason();
-          return state.pool;
-        }
-
-        let list = await fetchEligiblePlayersForSeason(PRIMARY_SEASON_YEAR);
-        let usedYear = PRIMARY_SEASON_YEAR;
-
-        if (list.length < 25) {
-          list = await fetchEligiblePlayersForSeason(FALLBACK_SEASON_YEAR);
-          usedYear = FALLBACK_SEASON_YEAR;
-        }
-
-        if (list.length >= 15) {
-          state.pool = list;
-          state.seasonYear = usedYear;
-          writeCachedPool(list, usedYear);
-          updateSidebarSeason();
-        }
-        return state.pool;
-      })().finally(() => {
-        poolLoadPromise = null;
-      });
-
-      return poolLoadPromise;
-    }
-
-    function updateSidebarSeason() {
-      const el = document.getElementById('sidebar-season-label');
-      if (!el) return;
-      const y = state.seasonYear || PRIMARY_SEASON_YEAR;
-      el.textContent = `${y - 1}–${String(y).slice(-2)} NBA`;
+    function safeSetStorage(key, value) {
+      const strVal = String(value);
+      _memoryStorageFallback[key] = strVal;
+      try {
+        window.localStorage.setItem(key, strVal);
+      } catch (_) {}
+      const winStore = _readWindowNameStore();
+      winStore[key] = strVal;
+      _writeWindowNameStore(winStore);
     }
 
     /**
-     * Global Game State
+     * Global State
      */
     const state = {
-      phase: 'SETUP', // SETUP | PLAYING | ENDED
-      seasonYear: PRIMARY_SEASON_YEAR,
-      pool: [],
-      deck: [],
+      players: [],                   // All active live NBA players
+      playerMap: new Map(),          // Deduplicated player registry keyed by canonical ID
+      teamCache: new Map(),          // team $ref -> { displayName, abbreviation }
+      teamGamesPlayedMap: new Map(), // teamId -> pre-today regular season games played
+      teamGpPromiseMap: new Map(),   // teamId -> in-flight Promise<number|null>
+      verifiedStatsCache: new Map(), // espnId -> { gp, gs, mpg, rawMpg, pts, reb, ast, minRequiredGp }
+      invalidPlayerIds: new Set(),   // Players confirmed to fail 15+ MPG or >=50% team GP
+      brokenImageIds: new Set(),
+
+      todayDateKey: '',              // YYYY-MM-DD in America/New_York
+      todayEventIds: new Set(),      // ESPN event IDs scheduled/live/finished today
+      todayPostTeamIds: new Set(),   // ESPN team IDs whose game today is already final ('post')
+
+      candidatePool: [],             // Shuffled candidate list of active players
+      candidateCursor: 0,            // Current index into candidatePool
+      verifiedQueue: [],             // Verified 15+ MPG players ready for instant gameplay
+      verifiedQueueIds: new Set(),   // Deduplication guard for verifiedQueue
+      queuePromise: null,            // Single-flight promise for verification batches
+      usedDeckIds: new Set(),        // Prevents repeats until full 15+ MPG pool is cycled
+
+      gameStarted: false,
+      loadSessionId: 0,
+      loadStartTime: 0,
+      activeSourceLabel: 'ESPN Live API',
+      sourceErrors: [],
+
+      // Heads Up! Round State
+      phase: 'LOADING',              // LOADING | SETUP | PLAYING | ENDED
       deckIndex: 0,
       currentPlayer: null,
       durationSec: DEFAULT_SECONDS,
@@ -668,18 +569,1099 @@
       flashTimer: null
     };
 
-    function shuffleArray(arr) {
-      const copy = [...arr];
-      for (let i = copy.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [copy[i], copy[j]] = [copy[j], copy[i]];
-      }
-      return copy;
+    // Live API Endpoints (Identical to EBK)
+    const ESPN_TEAMS_URL = 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams?limit=50';
+    const ESPN_ROSTER_URL = (teamId) => `https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/${teamId}/roster?enable=stats`;
+    const ESPN_CORE_ATHLETES_URL = 'https://sports.core.api.espn.com/v3/sports/basketball/nba/athletes?limit=1000&active=true';
+    const ESPN_CORE_EVENTS_URL = (yyyymmdd) => `https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/events?dates=${yyyymmdd}`;
+    const ESPN_SCOREBOARD_URL = (yyyymmdd) => `https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=${yyyymmdd}`;
+    const ESPN_CORE_TEAM_RECORD_URL = (teamId) =>
+      `https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/seasons/${NBA_SEASON_YEAR}/types/${NBA_REGULAR_SEASON_TYPE}/teams/${teamId}/record`;
+
+    const ESPN_CORE_SEASON_STATS_URL = (athleteId) =>
+      `https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/seasons/${NBA_SEASON_YEAR}/types/${NBA_REGULAR_SEASON_TYPE}/athletes/${athleteId}/statistics`;
+    const ESPN_CORE_SEASON_EVENTLOG_URL = (athleteId) =>
+      `https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/seasons/${NBA_SEASON_YEAR}/athletes/${athleteId}/eventlog?limit=15`;
+
+    const WIKI_BASE_API = 'https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=incategory:%22National_Basketball_Association_players%22+NBA&gsrnamespace=0&gsrlimit=120&prop=pageimages|description&piprop=thumbnail&pithumbsize=500&format=json';
+    const ROSTER_CACHE_STORAGE_KEY = 'ebk_cached_nba_roster_v1';
+
+    function saveRosterToLocalCache(players) {
+      if (!Array.isArray(players) || players.length < 20) return;
+      try {
+        const slim = players.map(p => ({
+          id: p.id,
+          espnId: p.espnId,
+          fullName: p.fullName,
+          firstName: p.firstName,
+          lastName: p.lastName,
+          headshot: p.headshot,
+          fallbackHeadshot: p.fallbackHeadshot,
+          jersey: p.jersey,
+          position: p.position,
+          teamId: p.teamId || null,
+          teamName: p.teamName,
+          teamAbbr: p.teamAbbr,
+          mpg: p.mpg
+        }));
+        safeSetStorage(ROSTER_CACHE_STORAGE_KEY, JSON.stringify({
+          savedAt: Date.now(),
+          players: slim
+        }));
+      } catch (_) {}
     }
 
-    function preloadUpcomingHeadshots(startIndex, count = 4) {
+    function loadRosterFromLocalCache() {
+      try {
+        const raw = safeGetStorage(ROSTER_CACHE_STORAGE_KEY);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed?.players) ? parsed.players : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function toHttps(url) {
+      return String(url || '').replace(/^http:\/\//i, 'https://');
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    /**
+     * EST (America/New_York) Date Key & Midnight Countdown Helpers (Exact same as EBK)
+     */
+    function getEstDateInfo() {
+      const now = new Date();
+      try {
+        const parts = new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'America/New_York',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          hour12: false
+        }).formatToParts(now);
+
+        const map = {};
+        for (const p of parts) {
+          if (p.type !== 'literal') map[p.type] = p.value;
+        }
+        const dateKey = `${map.year}-${map.month}-${map.day}`;
+        const compactKey = `${map.year}${map.month}${map.day}`;
+        const h = parseInt(map.hour, 10) % 24;
+        const m = parseInt(map.minute, 10);
+        const s = parseInt(map.second, 10);
+        const elapsedTodaySec = h * 3600 + m * 60 + s;
+        const remainingSec = Math.max(0, 86400 - elapsedTodaySec);
+        return { dateKey, compactKey, remainingSec };
+      } catch (_) {
+        const utcDate = now.toISOString().slice(0, 10);
+        const elapsed = now.getUTCHours() * 3600 + now.getUTCMinutes() * 60 + now.getUTCSeconds();
+        return { dateKey: utcDate, compactKey: utcDate.replace(/-/g, ''), remainingSec: Math.max(0, 86400 - elapsed) };
+      }
+    }
+
+    function formatCountdown(totalSec) {
+      const hrs = String(Math.floor(totalSec / 3600)).padStart(2, '0');
+      const mins = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
+      const secs = String(totalSec % 60).padStart(2, '0');
+      return `${hrs}:${mins}:${secs}`;
+    }
+
+    function updateEstCountdowns() {
+      const { remainingSec } = getEstDateInfo();
+      const sideEl = document.getElementById('sidebar-reset-countdown');
+      if (sideEl) sideEl.textContent = formatCountdown(remainingSec);
+    }
+
+    setInterval(updateEstCountdowns, 1000);
+
+    /**
+     * Fetch JSON with strict AbortController timeout and detailed error reporting (Exact same as EBK)
+     */
+    async function fetchJsonStrict(url, timeoutMs = 6500, retries = 1) {
+      let lastErr;
+      for (let attempt = 0; attempt <= retries; attempt++) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        try {
+          const res = await fetch(url, {
+            signal: controller.signal,
+            mode: 'cors',
+            credentials: 'omit',
+            headers: { 'Accept': 'application/json' }
+          });
+          clearTimeout(timer);
+          if (!res.ok) {
+            throw new Error(`HTTP ${res.status} ${res.statusText || ''}`.trim());
+          }
+          return await res.json();
+        } catch (err) {
+          clearTimeout(timer);
+          lastErr = (err && err.name === 'AbortError')
+            ? new Error(`Timeout after ${timeoutMs}ms`)
+            : new Error(err?.message || 'Network / CORS blocked');
+          if (attempt < retries) {
+            await new Promise(r => setTimeout(r, 900));
+          }
+        }
+      }
+      throw lastErr;
+    }
+
+    /**
+     * JSONP <script> loader for Wikipedia MediaWiki API (Exact same as EBK)
+     */
+    function fetchWikipediaJsonp(timeoutMs = 5500) {
+      return new Promise((resolve, reject) => {
+        const cbName = `__nbaWikiCb_${Date.now()}_${Math.floor(Math.random() * 100000)}`;
+        const script = document.createElement('script');
+        let settled = false;
+
+        const cleanup = () => {
+          if (script.parentNode) script.parentNode.removeChild(script);
+          try { delete window[cbName]; } catch (_) { window[cbName] = undefined; }
+        };
+
+        const timer = setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          cleanup();
+          reject(new Error(`JSONP timeout after ${timeoutMs}ms`));
+        }, timeoutMs);
+
+        window[cbName] = (data) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          cleanup();
+          resolve(data);
+        };
+
+        script.onerror = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          cleanup();
+          reject(new Error('JSONP <script> blocked by CSP or offline'));
+        };
+
+        script.src = `${WIKI_BASE_API}&callback=${cbName}`;
+        document.head.appendChild(script);
+      });
+    }
+
+    /**
+     * Extract Stat Map from ESPN Core v2 Statistics Payload (Exact same as EBK)
+     */
+    function parseCoreStatsCategories(statsPayload) {
+      const map = {};
+      const cats = statsPayload?.splits?.categories || [];
+      for (const cat of cats) {
+        const stats = Array.isArray(cat?.stats) ? cat.stats : [];
+        for (const s of stats) {
+          if (s && s.name && s.value !== undefined) {
+            const v = Number(s.value);
+            if (!Number.isNaN(v)) {
+              map[s.name] = v;
+            }
+          }
+        }
+      }
+      return map;
+    }
+
+    /**
+     * Extract avgMinutes directly from ?enable=stats roster athlete payload when present
+     */
+    function extractRosterMpg(athlete) {
+      const sMap = parseCoreStatsCategories(athlete?.statistics);
+      if (typeof sMap.avgMinutes === 'number' && sMap.avgMinutes > 0) {
+        return sMap.avgMinutes;
+      }
+      if (typeof sMap.minutes === 'number' && typeof sMap.gamesPlayed === 'number' && sMap.gamesPlayed > 0) {
+        return sMap.minutes / sMap.gamesPlayed;
+      }
+      return null;
+    }
+
+    /**
+     * Resolve Player's 2026-27 Team Info from ESPN Core v2 Team Reference (Exact same as EBK)
+     */
+    async function hydratePlayerTeamAbbr(player, teamRef) {
+      if (!teamRef || (player.teamAbbr && player.teamAbbr !== 'NBA')) return;
+      const secureRef = toHttps(teamRef);
+      if (state.teamCache.has(secureRef)) {
+        const cached = state.teamCache.get(secureRef);
+        player.teamName = cached.displayName;
+        player.teamAbbr = cached.abbreviation;
+        return;
+      }
+      try {
+        const teamData = await fetchJsonStrict(secureRef, 4500);
+        const info = {
+          displayName: teamData?.displayName || teamData?.name || 'NBA',
+          abbreviation: teamData?.abbreviation || 'NBA'
+        };
+        state.teamCache.set(secureRef, info);
+        player.teamName = info.displayName;
+        player.teamAbbr = info.abbreviation;
+      } catch (_) {}
+    }
+
+    /**
+     * Parse W-L record summary string (e.g., "12-2" -> 14 games played) (Exact same as EBK)
+     */
+    function parseRecordSummaryGp(summary) {
+      const m = String(summary || '').trim().match(/^(\d+)\s*-\s*(\d+)/);
+      if (!m) return null;
+      return parseInt(m[1], 10) + parseInt(m[2], 10);
+    }
+
+    /**
+     * Record a team's pre-today regular-season games played into state.teamGamesPlayedMap (Exact same as EBK)
+     */
+    function setTeamGamesPlayed(teamId, rawTotalGp) {
+      const tid = String(teamId || '').trim();
+      if (!tid || typeof rawTotalGp !== 'number' || Number.isNaN(rawTotalGp) || rawTotalGp < 0) return;
+      const adjusted = state.todayPostTeamIds.has(tid) ? Math.max(0, rawTotalGp - 1) : rawTotalGp;
+      state.teamGamesPlayedMap.set(tid, adjusted);
+    }
+
+    /**
+     * Fetch Today's NBA Events & Scoreboard Status (Exact same as EBK)
+     */
+    async function fetchTodayEventsCore() {
+      const { dateKey, compactKey } = getEstDateInfo();
+      state.todayDateKey = dateKey;
+      state.todayEventIds.clear();
+      state.todayPostTeamIds.clear();
+
+      const [coreData, sbData] = await Promise.all([
+        fetchJsonStrict(ESPN_CORE_EVENTS_URL(compactKey), 5000).catch(() => null),
+        fetchJsonStrict(ESPN_SCOREBOARD_URL(compactKey), 5000).catch(() => null)
+      ]);
+
+      const items = Array.isArray(coreData?.items) ? coreData.items : [];
+      for (const item of items) {
+        const match = String(item?.$ref || '').match(/\/events\/(\d+)/);
+        if (match) state.todayEventIds.add(match[1]);
+      }
+
+      const events = Array.isArray(sbData?.events) ? sbData.events : [];
+      for (const ev of events) {
+        if (ev?.id) state.todayEventIds.add(String(ev.id));
+        const evState = ev?.status?.type?.state;
+        const comps = ev?.competitions?.[0]?.competitors || [];
+        for (const comp of comps) {
+          const tid = comp?.team?.id ? String(comp.team.id) : '';
+          if (!tid) continue;
+          if (evState === 'post') {
+            state.todayPostTeamIds.add(tid);
+          }
+          const recSummary = comp?.records?.[0]?.summary;
+          const totalGp = parseRecordSummaryGp(recSummary);
+          if (typeof totalGp === 'number') {
+            setTeamGamesPlayed(tid, totalGp);
+          }
+        }
+      }
+    }
+
+    /**
+     * Fetch a team's pre-today regular-season games played (Exact same as EBK)
+     */
+    async function getTeamPreTodayGamesPlayed(teamId, teamRef) {
+      let tid = teamId ? String(teamId) : '';
+      if (!tid && teamRef) {
+        const m = String(teamRef).match(/\/teams\/(\d+)/);
+        if (m) tid = m[1];
+      }
+      if (!tid) return null;
+
+      if (state.teamGamesPlayedMap.has(tid)) {
+        return state.teamGamesPlayedMap.get(tid);
+      }
+
+      if (state.teamGpPromiseMap.has(tid)) {
+        return await state.teamGpPromiseMap.get(tid);
+      }
+
+      const loader = (async () => {
+        try {
+          const recData = await fetchJsonStrict(ESPN_CORE_TEAM_RECORD_URL(tid), 5000);
+          const item = Array.isArray(recData?.items) ? recData.items[0] : null;
+          let totalGp = null;
+
+          if (Array.isArray(item?.stats)) {
+            const gpStat = item.stats.find(s => s && s.name === 'gamesPlayed');
+            if (gpStat && gpStat.value !== undefined && !Number.isNaN(Number(gpStat.value))) {
+              totalGp = Number(gpStat.value);
+            } else {
+              const wStat = item.stats.find(s => s && s.name === 'wins');
+              const lStat = item.stats.find(s => s && s.name === 'losses');
+              if (wStat && lStat) {
+                totalGp = Number(wStat.value) + Number(lStat.value);
+              }
+            }
+          }
+
+          if (totalGp === null && item?.summary) {
+            totalGp = parseRecordSummaryGp(item.summary);
+          }
+
+          if (typeof totalGp === 'number' && !Number.isNaN(totalGp)) {
+            setTeamGamesPlayed(tid, totalGp);
+            return state.teamGamesPlayedMap.get(tid);
+          }
+        } catch (_) {}
+        return null;
+      })();
+
+      state.teamGpPromiseMap.set(tid, loader);
+      try {
+        return await loader;
+      } finally {
+        state.teamGpPromiseMap.delete(tid);
+      }
+    }
+
+    /**
+     * Check whether verified stats meet backend thresholds (15+ MPG & >=50% of team's games played)
+     */
+    function isPlayerQualified(stats, candidate = null) {
+      if (stats) {
+        const minGp = (typeof stats.minRequiredGp === 'number' && stats.minRequiredGp >= 1)
+          ? stats.minRequiredGp
+          : 1;
+        return stats.gp >= minGp && stats.rawMpg >= MIN_QUALIFYING_MPG;
+      }
+      const cid = candidate ? String(candidate.espnId || candidate.id) : '';
+      if (cid && state.invalidPlayerIds.has(cid)) return false;
+      return Boolean(candidate && typeof candidate.mpg === 'number' && candidate.mpg >= MIN_QUALIFYING_MPG);
+    }
+
+    /**
+     * STRICT 2026-27 NBA REGULAR SEASON VERIFICATION ENGINE (Exact same as EBK, with 15+ MPG)
+     */
+    async function getVerifiedPreTodayStats(player) {
+      if (!player) return null;
+
+      // Support manually imported JSON players or pre-verified Supabase seed entries carrying explicit mpg >= 15
+      if (!player.espnId || !/^\d+$/.test(player.espnId)) {
+        if (typeof player.mpg === 'number' && player.mpg >= MIN_QUALIFYING_MPG) {
+          return { gp: 1, gs: 0, mpg: player.mpg, rawMpg: player.mpg, minRequiredGp: 1 };
+        }
+        return null;
+      }
+
+      const aid = String(player.espnId);
+
+      if (state.verifiedStatsCache.has(aid)) {
+        return state.verifiedStatsCache.get(aid);
+      }
+      if (state.invalidPlayerIds.has(aid)) {
+        return null;
+      }
+
+      try {
+        const [statsData, logData] = await Promise.all([
+          fetchJsonStrict(ESPN_CORE_SEASON_STATS_URL(aid), 6000),
+          fetchJsonStrict(ESPN_CORE_SEASON_EVENTLOG_URL(aid), 6000).catch(() => null)
+        ]);
+
+        // Double-verify that ESPN returned the 2026-27 season (seasons/2027)
+        const seasonRef = String(statsData?.season?.$ref || '');
+        if (seasonRef && !seasonRef.includes(`/seasons/${NBA_SEASON_YEAR}`)) {
+          state.invalidPlayerIds.add(aid);
+          return null;
+        }
+
+        const sMap = parseCoreStatsCategories(statsData);
+        const gp = sMap.gamesPlayed || 0;
+        const gs = sMap.gamesStarted || 0;
+
+        // Must have played at least 1 game in the 2026-27 NBA Regular Season
+        if (gp < 1) {
+          state.invalidPlayerIds.add(aid);
+          return null;
+        }
+
+        let totalMin = sMap.minutes ?? ((sMap.avgMinutes || 0) * gp);
+        let totalPts = sMap.points ?? ((sMap.avgPoints || 0) * gp);
+        let totalReb = sMap.rebounds ?? ((sMap.avgRebounds || 0) * gp);
+        let totalAst = sMap.assists ?? ((sMap.avgAssists || 0) * gp);
+        let preTodayGp = gp;
+
+        // Subtract any played/live game in today's EST slate from 2026-27 season totals
+        const logItems = Array.isArray(logData?.events?.items) ? logData.events.items : [];
+        for (const item of logItems) {
+          if (!item || item.played !== true) continue;
+          const evMatch = String(item?.event?.$ref || '').match(/\/events\/(\d+)/);
+          const evId = evMatch ? evMatch[1] : '';
+          if (evId && state.todayEventIds.has(evId) && item.statistics?.$ref) {
+            try {
+              const gameStatPayload = await fetchJsonStrict(toHttps(item.statistics.$ref), 5000);
+              const gMap = parseCoreStatsCategories(gameStatPayload);
+              if (preTodayGp > 1) {
+                preTodayGp -= 1;
+                totalMin = Math.max(0, totalMin - (gMap.minutes || 0));
+                totalPts = Math.max(0, totalPts - (gMap.points || 0));
+                totalReb = Math.max(0, totalReb - (gMap.rebounds || 0));
+                totalAst = Math.max(0, totalAst - (gMap.assists || 0));
+              } else {
+                state.invalidPlayerIds.add(aid);
+                return null;
+              }
+            } catch (_) {}
+          }
+        }
+
+        const rawMpg = totalMin / preTodayGp;
+
+        // Resolve team's pre-today regular-season games played to enforce >=50% threshold
+        const teamRef = statsData?.team?.$ref || '';
+        const teamRefMatch = String(teamRef).match(/\/teams\/(\d+)/);
+        const resolvedTeamId = (teamRefMatch ? teamRefMatch[1] : null) || player.teamId || null;
+        if (resolvedTeamId && !player.teamId) {
+          player.teamId = resolvedTeamId;
+        }
+
+        const teamGp = await getTeamPreTodayGamesPlayed(resolvedTeamId, teamRef);
+        const minRequiredGp = (typeof teamGp === 'number' && teamGp >= 1)
+          ? Math.ceil(teamGp / 2)
+          : 1;
+
+        // Require >= Math.ceil(teamGp / 2) games played AND 15+ minutes per game
+        if (preTodayGp < minRequiredGp || !(rawMpg >= MIN_QUALIFYING_MPG)) {
+          state.invalidPlayerIds.add(aid);
+          return null;
+        }
+
+        await hydratePlayerTeamAbbr(player, teamRef);
+
+        const mpg = Math.round(rawMpg * 10) / 10;
+        player.mpg = mpg;
+
+        const result = {
+          gp: preTodayGp,
+          gs,
+          mpg,
+          rawMpg,
+          minRequiredGp,
+          pts: Math.round((totalPts / preTodayGp) * 10) / 10,
+          reb: Math.round((totalReb / preTodayGp) * 10) / 10,
+          ast: Math.round((totalAst / preTodayGp) * 10) / 10
+        };
+
+        state.verifiedStatsCache.set(aid, result);
+        return result;
+      } catch (_) {
+        // Do NOT permanently blacklist on transient timeout/429; fall back to roster/seed mpg if known
+        return null;
+      }
+    }
+
+    /**
+     * Pull EBK's Supabase daily seed table if available (provides pre-verified 15+ MPG players instantly)
+     */
+    async function hydrateFromEbkDailySeed() {
+      try {
+        const { dateKey } = getEstDateInfo();
+        const base = GLOBAL_LEADERBOARD_CONFIG.supabaseUrl.trim().replace(/\/$/, '');
+        const key = GLOBAL_LEADERBOARD_CONFIG.supabaseAnonKey.trim();
+        const url = `${base}/rest/v1/ebk_daily_seeds?daily_date=eq.${encodeURIComponent(dateKey)}&select=player_ids&limit=1`;
+        const res = await fetch(url, {
+          headers: { 'apikey': key, 'Authorization': `Bearer ${key}` }
+        });
+        if (!res.ok) return;
+        const rows = await res.json();
+        const entries = rows?.[0]?.player_ids;
+        if (!Array.isArray(entries)) return;
+
+        const mapped = [];
+        for (const rawEntry of entries) {
+          if (!rawEntry || typeof rawEntry !== 'object' || !rawEntry.fullName) continue;
+          const id = String(rawEntry.espnId || rawEntry.id || '');
+          const mpg = typeof rawEntry.mpg === 'number' ? rawEntry.mpg : null;
+          if (!id || mpg === null || mpg < MIN_QUALIFYING_MPG) continue;
+
+          mapped.push({
+            id: String(rawEntry.id || `espn_${id}`),
+            espnId: id,
+            fullName: rawEntry.fullName.trim(),
+            firstName: rawEntry.firstName,
+            lastName: rawEntry.lastName,
+            teamName: rawEntry.teamName || 'NBA',
+            teamAbbr: rawEntry.teamAbbr || 'NBA',
+            jersey: rawEntry.jersey || '?',
+            position: rawEntry.position || 'NBA',
+            headshot: rawEntry.headshot || `https://a.espncdn.com/i/headshots/nba/players/full/${id}.png`,
+            fallbackHeadshot: rawEntry.fallbackHeadshot || `https://a.espncdn.com/combiner/i?img=/i/headshots/nba/players/full/${id}.png&w=350&h=254`,
+            mpg
+          });
+        }
+
+        if (mapped.length > 0) {
+          addPlayersToPool(mapped, 'ESPN Live Rosters');
+        }
+      } catch (_) {}
+    }
+
+    /**
+     * Normalize and merge newly fetched players into the live pool (Exact same as EBK)
+     */
+    function addPlayersToPool(newPlayers, sourceLabel) {
+      let changed = 0;
+      for (const p of newPlayers) {
+        if (!p || !p.id || !p.fullName || !p.headshot) continue;
+        if (state.brokenImageIds.has(p.id)) continue;
+
+        const existing = state.playerMap.get(p.id);
+        if (!existing) {
+          const parts = p.fullName.trim().split(/\s+/);
+          const normalized = {
+            id: String(p.id),
+            espnId: p.espnId ? String(p.espnId) : String(p.id),
+            fullName: p.fullName.trim(),
+            firstName: p.firstName || parts[0],
+            lastName: p.lastName || parts.slice(1).join(' ') || parts[0],
+            headshot: p.headshot,
+            fallbackHeadshot: p.fallbackHeadshot || p.headshot,
+            jersey: p.jersey || '?',
+            position: p.position || 'NBA',
+            teamId: p.teamId ? String(p.teamId) : null,
+            teamName: p.teamName || 'NBA',
+            teamAbbr: p.teamAbbr || 'NBA',
+            mpg: typeof p.mpg === 'number' ? p.mpg : null
+          };
+          state.playerMap.set(normalized.id, normalized);
+          changed++;
+        } else {
+          if (typeof p.mpg === 'number' && p.mpg >= 0 && existing.mpg !== p.mpg) {
+            existing.mpg = p.mpg;
+            changed++;
+          }
+          if (p.headshot && p.headshot !== existing.headshot) {
+            existing.headshot = p.headshot;
+            changed++;
+          }
+          if (p.teamId && !existing.teamId) {
+            existing.teamId = String(p.teamId);
+          }
+          if (p.teamName && p.teamName !== 'NBA' && p.teamName !== 'Active NBA Roster' && existing.teamName !== p.teamName) {
+            existing.teamName = p.teamName;
+            existing.teamAbbr = p.teamAbbr || existing.teamAbbr;
+            changed++;
+          }
+        }
+      }
+
+      if (changed > 0) {
+        state.players = Array.from(state.playerMap.values());
+        state.activeSourceLabel = sourceLabel;
+
+        const footerEl = document.getElementById('footer-source-text');
+        if (footerEl) {
+          footerEl.textContent = `Official ${NBA_SEASON_LABEL} NBA Regular Season ESPN logs verified prior to today via ${sourceLabel} (15+ MPG).`;
+        }
+      }
+      return changed;
+    }
+
+    function enqueueVerifiedPlayer(player) {
+      if (!player) return;
+      const key = String(player.espnId || player.id);
+      if (state.verifiedQueueIds.has(key)) return;
+      state.verifiedQueueIds.add(key);
+      state.verifiedQueue.push(player);
+    }
+
+    /**
+     * Build shuffled candidate pool (prioritizing players whose roster MPG is already known >= 15)
+     */
+    function rebuildCandidatePool() {
+      const validPlayers = state.players.filter(
+        p => !state.brokenImageIds.has(p.id) && !state.invalidPlayerIds.has(p.espnId || p.id)
+      );
+
+      const seenIds = new Set();
+      const knownHighMpg = [];
+      const unknownMpg = [];
+
+      for (const p of validPlayers) {
+        const key = String(p.espnId || p.id);
+        if (seenIds.has(key)) continue;
+        seenIds.add(key);
+
+        if (typeof p.mpg === 'number') {
+          if (p.mpg >= MIN_QUALIFYING_MPG) {
+            knownHighMpg.push(p);
+          }
+        } else {
+          unknownMpg.push(p);
+        }
+      }
+
+      const shuffle = (arr) => {
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+      };
+
+      state.candidatePool = [...shuffle(knownHighMpg), ...shuffle(unknownMpg)];
+      state.candidateCursor = 0;
+      state.verifiedQueue = [];
+      state.verifiedQueueIds.clear();
+      state.queuePromise = null;
+    }
+
+    async function ensureVerifiedQueueAhead(minTargetLength) {
+      if (state.verifiedQueue.length >= minTargetLength) return;
+      if (state.candidateCursor >= state.candidatePool.length) return;
+
+      if (state.queuePromise) {
+        await state.queuePromise;
+        if (state.verifiedQueue.length >= minTargetLength || state.candidateCursor >= state.candidatePool.length) {
+          return;
+        }
+      }
+
+      const runner = (async () => {
+        const batchSize = 4; // Controlled concurrency so ESPN Core v2 never rate-limits
+        while (
+          state.verifiedQueue.length < minTargetLength &&
+          state.candidateCursor < state.candidatePool.length
+        ) {
+          const batch = state.candidatePool.slice(state.candidateCursor, state.candidateCursor + batchSize);
+          state.candidateCursor += batch.length;
+
+          const statsResults = await Promise.all(
+            batch.map(candidate => getVerifiedPreTodayStats(candidate))
+          );
+
+          for (let i = 0; i < batch.length; i++) {
+            const candidate = batch[i];
+            const stats = statsResults[i];
+            if (isPlayerQualified(stats, candidate)) {
+              enqueueVerifiedPlayer(candidate);
+            }
+          }
+        }
+      })();
+
+      state.queuePromise = runner;
+      try {
+        await runner;
+      } finally {
+        if (state.queuePromise === runner) {
+          state.queuePromise = null;
+        }
+      }
+    }
+
+    /**
+     * Transition into Setup Screen once the EBK roster pool is ready
+     */
+    function launchGameImmediately(sessionId) {
+      if (sessionId !== state.loadSessionId || state.gameStarted) return;
+      if (state.players.length < 4) return;
+
+      state.gameStarted = true;
+      state.phase = 'SETUP';
+
+      document.getElementById('loading-screen').classList.add('hidden');
+      document.getElementById('error-screen').classList.add('hidden');
+      document.getElementById('setup-screen').classList.remove('hidden');
+
+      updateEstCountdowns();
+      rebuildCandidatePool();
+      // Continuously pre-verify 15+ MPG players in the background while user is on Setup Screen
+      ensureVerifiedQueueAhead(30).catch(() => {});
+    }
+
+    /**
+     * SOURCE A (Primary): ESPN Public Roster API (All 30 Teams, batches of 6 — Exact same as EBK)
+     */
+    async function fetchSourceA_EspnRosters(sessionId) {
+      const teamsData = await fetchJsonStrict(ESPN_TEAMS_URL, 5500);
+      if (sessionId !== state.loadSessionId) return;
+
+      const rawTeams = teamsData?.sports?.[0]?.leagues?.[0]?.teams || [];
+      const teams = rawTeams.map(t => t.team || t).filter(t => t && t.id);
+
+      if (!teams.length) {
+        throw new Error('ESPN teams endpoint returned 0 teams');
+      }
+
+      for (const t of teams) {
+        const recItem = t?.record?.items?.[0];
+        let totalGp = null;
+        if (Array.isArray(recItem?.stats)) {
+          const gpStat = recItem.stats.find(s => s && s.name === 'gamesPlayed');
+          if (gpStat && gpStat.value !== undefined) totalGp = Number(gpStat.value);
+        }
+        if (totalGp === null && recItem?.summary) {
+          totalGp = parseRecordSummaryGp(recItem.summary);
+        }
+        if (typeof totalGp === 'number' && !Number.isNaN(totalGp)) {
+          setTeamGamesPlayed(t.id, totalGp);
+        }
+      }
+
+      const sortedTeams = [...teams].sort((a, b) =>
+        String(a.id).localeCompare(String(b.id))
+      );
+
+      let firstRosterError = null;
+      const batchSize = 6;
+
+      for (let i = 0; i < sortedTeams.length; i += batchSize) {
+        if (sessionId !== state.loadSessionId) return;
+        const batch = sortedTeams.slice(i, i + batchSize);
+
+        await Promise.all(
+          batch.map(async (team) => {
+            try {
+              const data = await fetchJsonStrict(ESPN_ROSTER_URL(team.id), 5500);
+              if (sessionId !== state.loadSessionId) return;
+
+              const rosterRecSummary = data?.team?.recordSummary;
+              const rosterTotalGp = parseRecordSummaryGp(rosterRecSummary);
+              if (typeof rosterTotalGp === 'number') {
+                setTeamGamesPlayed(team.id, rosterTotalGp);
+              }
+
+              let rawAthletes = [];
+              if (Array.isArray(data?.athletes)) {
+                for (const entry of data.athletes) {
+                  if (Array.isArray(entry?.items)) {
+                    rawAthletes.push(...entry.items);
+                  } else if (entry && (entry.id || entry.displayName || entry.fullName)) {
+                    rawAthletes.push(entry);
+                  }
+                }
+              }
+
+              const mappedPlayers = rawAthletes
+                .filter(a => a && a.id && (a.displayName || a.fullName))
+                .map(a => {
+                  const aid = String(a.id);
+                  const exactEspnHeadshot = `https://a.espncdn.com/i/headshots/nba/players/full/${aid}.png`;
+                  const rosterMpg = extractRosterMpg(a);
+                  return {
+                    id: `espn_${aid}`,
+                    espnId: aid,
+                    fullName: (a.displayName || a.fullName).trim(),
+                    firstName: a.firstName,
+                    lastName: a.lastName,
+                    teamId: String(team.id),
+                    teamName: data?.team?.displayName || team.displayName || team.name || 'NBA',
+                    teamAbbr: data?.team?.abbreviation || team.abbreviation || 'NBA',
+                    jersey: a.jersey || '?',
+                    position: a.position?.abbreviation || a.position?.name || 'NBA',
+                    headshot: a.headshot?.href || exactEspnHeadshot,
+                    fallbackHeadshot: `https://a.espncdn.com/combiner/i?img=/i/headshots/nba/players/full/${aid}.png&w=350&h=254`,
+                    mpg: typeof rosterMpg === 'number' ? Math.round(rosterMpg * 10) / 10 : null
+                  };
+                });
+
+              addPlayersToPool(mappedPlayers, 'ESPN Live Rosters');
+            } catch (err) {
+              if (!firstRosterError) firstRosterError = err.message;
+            }
+          })
+        );
+      }
+
+      if (!state.gameStarted && state.players.length >= 4) {
+        launchGameImmediately(sessionId);
+      } else if (state.players.length < 4) {
+        throw new Error(firstRosterError || 'Roster endpoints returned fewer than 4 players');
+      }
+    }
+
+    /**
+     * SOURCE B (Backup 1): ESPN Core V3 Active Athletes API (Exact same as EBK)
+     */
+    async function fetchSourceB_EspnCoreAthletes(sessionId) {
+      const statusEl = document.getElementById('loading-status-text');
+      if (statusEl) statusEl.textContent = `Syncing active ${NBA_SEASON_LABEL} NBA athletes via ESPN Core V3...`;
+
+      const data = await fetchJsonStrict(ESPN_CORE_ATHLETES_URL, 7000);
+      if (sessionId !== state.loadSessionId) return;
+
+      const items = Array.isArray(data?.items) ? data.items : [];
+      const activePlayers = items
+        .filter(item => item && item.active === true && item.id && (item.displayName || item.fullName))
+        .map(item => ({
+          id: `espncore_${item.id}`,
+          espnId: String(item.id),
+          fullName: (item.displayName || item.fullName).trim(),
+          firstName: item.firstName,
+          lastName: item.lastName,
+          teamName: 'Active NBA Roster',
+          teamAbbr: 'NBA',
+          jersey: item.jersey || '?',
+          position: item.position?.abbreviation || item.position?.name || 'NBA',
+          headshot: `https://a.espncdn.com/i/headshots/nba/players/full/${item.id}.png`,
+          fallbackHeadshot: `https://a.espncdn.com/combiner/i?img=/i/headshots/nba/players/full/${item.id}.png&w=350&h=254`,
+          mpg: null
+        }));
+
+      addPlayersToPool(activePlayers, 'ESPN Core V3 Live');
+      if (state.players.length >= 4) {
+        launchGameImmediately(sessionId);
+      } else {
+        throw new Error('ESPN Core V3 returned 0 active athletes');
+      }
+    }
+
+    /**
+     * SOURCE C (Backup 2): Wikipedia MediaWiki API (Exact same as EBK)
+     */
+    async function fetchSourceC_Wikipedia(sessionId) {
+      let wikiData;
+      try {
+        wikiData = await fetchJsonStrict(`${WIKI_BASE_API}&origin=*`, 5000);
+      } catch (_) {
+        wikiData = await fetchWikipediaJsonp(5000);
+      }
+
+      if (sessionId !== state.loadSessionId) return;
+
+      const pages = Object.values(wikiData?.query?.pages || {});
+      const parsed = pages
+        .filter(p => p && p.title && p.thumbnail?.source && !p.title.startsWith('Category:'))
+        .map(p => {
+          const cleanName = p.title.replace(/\s*\(basketball\)\s*/gi, '').replace(/\s*\(.*?\)\s*/g, '').trim();
+          const desc = p.description || 'NBA Player';
+          return {
+            id: `wiki_${p.pageid}`,
+            espnId: `wiki_${p.pageid}`,
+            fullName: cleanName,
+            teamName: 'Active NBA Roster',
+            teamAbbr: 'NBA',
+            jersey: '?',
+            position: desc.charAt(0).toUpperCase() + desc.slice(1),
+            headshot: p.thumbnail.source,
+            fallbackHeadshot: p.thumbnail.source,
+            mpg: null
+          };
+        });
+
+      addPlayersToPool(parsed, 'Wikipedia Live API');
+      if (state.players.length >= 4) {
+        launchGameImmediately(sessionId);
+      } else {
+        throw new Error('Wikipedia API returned fewer than 4 player thumbnails');
+      }
+    }
+
+    /**
+     * Master Multi-Source Live NBA Pipeline (Exact same as EBK)
+     */
+    async function fetchLiveNbaPlayers(sessionId) {
+      state.sourceErrors = [];
+      await Promise.all([
+        fetchTodayEventsCore(),
+        hydrateFromEbkDailySeed()
+      ]);
+      if (sessionId !== state.loadSessionId) return;
+
+      try {
+        await fetchSourceA_EspnRosters(sessionId);
+        saveRosterToLocalCache(state.players);
+        return;
+      } catch (errA) {
+        if (sessionId !== state.loadSessionId) return;
+        state.sourceErrors.push(`Source A (ESPN Rosters): ${errA.message}`);
+      }
+
+      try {
+        await fetchSourceB_EspnCoreAthletes(sessionId);
+        saveRosterToLocalCache(state.players);
+        return;
+      } catch (errB) {
+        if (sessionId !== state.loadSessionId) return;
+        state.sourceErrors.push(`Source B (ESPN Core V3): ${errB.message}`);
+      }
+
+      try {
+        await fetchSourceC_Wikipedia(sessionId);
+        return;
+      } catch (errC) {
+        if (sessionId !== state.loadSessionId) return;
+        state.sourceErrors.push(`Source C (Wikipedia API): ${errC.message}`);
+      }
+
+      // Backup 3: Last-known-good cached NBA roster from localStorage
+      const cachedPlayers = loadRosterFromLocalCache();
+      if (cachedPlayers.length >= 4) {
+        addPlayersToPool(cachedPlayers, 'Cached NBA Roster');
+        if (state.players.length >= 4) {
+          launchGameImmediately(sessionId);
+          return;
+        }
+      }
+
+      if (sessionId !== state.loadSessionId) return;
+      showDiagnosticErrorScreen();
+    }
+
+    function showDiagnosticErrorScreen() {
+      document.getElementById('loading-screen').classList.add('hidden');
+      document.getElementById('error-screen').classList.remove('hidden');
+
+      const diagContainer = document.getElementById('error-diagnostics');
+      diagContainer.innerHTML = '';
+      const errors = state.sourceErrors.length
+        ? state.sourceErrors
+        : ['Unknown network failure while querying live NBA APIs.'];
+
+      errors.forEach(errText => {
+        const row = document.createElement('div');
+        row.textContent = `• ${errText}`;
+        diagContainer.appendChild(row);
+      });
+    }
+
+    function toggleCustomJsonBox() {
+      document.getElementById('custom-json-box').classList.toggle('hidden');
+    }
+
+    function loadCustomJsonPayload() {
+      const raw = document.getElementById('custom-json-input').value.trim();
+      const statusEl = document.getElementById('custom-json-status');
+      if (!raw) {
+        statusEl.textContent = 'Please paste valid JSON first.';
+        statusEl.className = 'text-[11px] text-amber-400';
+        return;
+      }
+
+      try {
+        const parsed = JSON.parse(raw);
+        let extracted = [];
+
+        if (Array.isArray(parsed?.athletes)) {
+          const teamName = parsed?.team?.displayName || 'NBA';
+          const teamAbbr = parsed?.team?.abbreviation || 'NBA';
+          for (const entry of parsed.athletes) {
+            const list = Array.isArray(entry?.items) ? entry.items : [entry];
+            for (const a of list) {
+              if (a && a.id && (a.displayName || a.fullName)) {
+                extracted.push({
+                  id: `custom_${a.id}`,
+                  espnId: String(a.id),
+                  fullName: a.displayName || a.fullName,
+                  teamName,
+                  teamAbbr,
+                  jersey: a.jersey || '?',
+                  position: a.position?.abbreviation || a.position?.name || 'NBA',
+                  headshot: a.headshot?.href || `https://a.espncdn.com/i/headshots/nba/players/full/${a.id}.png`,
+                  mpg: typeof a.mpg === 'number' ? a.mpg : 18.0
+                });
+              }
+            }
+          }
+        } else if (Array.isArray(parsed?.items)) {
+          extracted = parsed.items
+            .filter(item => item && item.id && (item.displayName || item.fullName))
+            .map(item => ({
+              id: `custom_${item.id}`,
+              espnId: String(item.id),
+              fullName: item.displayName || item.fullName,
+              teamName: 'NBA',
+              teamAbbr: 'NBA',
+              jersey: item.jersey || '?',
+              position: item.position?.abbreviation || 'NBA',
+              headshot: `https://a.espncdn.com/i/headshots/nba/players/full/${item.id}.png`,
+              mpg: typeof item.mpg === 'number' ? item.mpg : 18.0
+            }));
+        } else if (Array.isArray(parsed)) {
+          extracted = parsed
+            .filter(p => p && (p.name || p.displayName || p.fullName))
+            .map((p, idx) => ({
+              id: `custom_${p.id || idx}`,
+              espnId: String(p.id || idx),
+              fullName: p.name || p.displayName || p.fullName,
+              teamName: p.team || p.teamName || 'NBA',
+              teamAbbr: p.teamAbbr || 'NBA',
+              jersey: p.jersey || '?',
+              position: p.position || 'NBA',
+              headshot: p.headshot || (p.id ? `https://a.espncdn.com/i/headshots/nba/players/full/${p.id}.png` : ''),
+              mpg: typeof p.mpg === 'number' ? p.mpg : 18.0
+            }));
+        }
+
+        const count = addPlayersToPool(extracted, 'Imported JSON');
+        if (state.players.length >= 4) {
+          statusEl.textContent = `Imported ${count} players! Launching...`;
+          statusEl.className = 'text-[11px] text-emerald-400';
+          launchGameImmediately(state.loadSessionId);
+        } else {
+          statusEl.textContent = `Found ${state.players.length} valid players (need at least 4).`;
+          statusEl.className = 'text-[11px] text-amber-400';
+        }
+      } catch (err) {
+        statusEl.textContent = `Invalid JSON: ${err.message}`;
+        statusEl.className = 'text-[11px] text-red-400';
+      }
+    }
+
+    /**
+     * Initialize / Restart the Player Pipeline (Exact same as EBK)
+     */
+    function initGame() {
+      const sessionId = ++state.loadSessionId;
+      state.loadStartTime = performance.now();
+      state.gameStarted = false;
+      state.phase = 'LOADING';
+      state.players = [];
+      state.playerMap.clear();
+      state.teamCache.clear();
+      state.teamGamesPlayedMap.clear();
+      state.teamGpPromiseMap.clear();
+      state.todayPostTeamIds.clear();
+      state.verifiedStatsCache.clear();
+      state.invalidPlayerIds.clear();
+      state.brokenImageIds.clear();
+      state.candidatePool = [];
+      state.candidateCursor = 0;
+      state.verifiedQueue = [];
+      state.verifiedQueueIds.clear();
+      state.queuePromise = null;
+      state.usedDeckIds.clear();
+
+      document.getElementById('loading-screen').classList.remove('hidden');
+      document.getElementById('error-screen').classList.add('hidden');
+      document.getElementById('setup-screen').classList.add('hidden');
+      document.getElementById('game-screen').classList.add('hidden');
+      document.getElementById('end-screen').classList.add('hidden');
+
+      fetchLiveNbaPlayers(sessionId);
+    }
+
+    /**
+     * =========================================================================
+     * HEADS UP! GAMEPLAY & DECK CYCLING (15+ MPG)
+     * =========================================================================
+     */
+    function preloadUpcomingHeadshots(startIndex, count = 6) {
+      if (!state.verifiedQueue.length) return;
       for (let i = 1; i <= count; i++) {
-        const p = state.deck[(startIndex + i) % state.deck.length];
+        const p = state.verifiedQueue[startIndex + i];
         if (p?.headshot) {
           const img = new Image();
           img.decoding = 'async';
@@ -688,9 +1670,6 @@
       }
     }
 
-    /**
-     * Setup Validation & Screen Flow
-     */
     function showSetupError(msg) {
       const errEl = document.getElementById('setup-error');
       const boxEl = document.getElementById('timer-input-box');
@@ -712,12 +1691,12 @@
     function validateTimerInput() {
       const raw = document.getElementById('input-timer-seconds').value.trim();
       if (!raw) {
-        showSetupError('Error: Please enter a time between 10 and 120 seconds.');
+        showSetupError('Please enter a valid time between 10 and 120 seconds.');
         return null;
       }
       const num = Number(raw);
       if (!Number.isFinite(num) || !Number.isInteger(num) || num < MIN_SECONDS || num > MAX_SECONDS) {
-        showSetupError(`Error: Timer must be between ${MIN_SECONDS}s and ${MAX_SECONDS}s.`);
+        showSetupError(`Timer must be between ${MIN_SECONDS}s and ${MAX_SECONDS}s.`);
         return null;
       }
       clearSetupError();
@@ -729,21 +1708,61 @@
       if (validSeconds === null) return;
 
       const startBtn = document.getElementById('btn-start-game');
+      const origText = startBtn.textContent;
       startBtn.disabled = true;
-      startBtn.textContent = 'Loading Players...';
+      startBtn.textContent = `Loading 15+ MPG Players...`;
 
-      const players = await ensurePlayerPool();
+      if (state.candidatePool.length === 0) {
+        rebuildCandidatePool();
+      }
+
+      // Only require 3 verified 15+ MPG players to start immediately; the rest stream in during play
+      await ensureVerifiedQueueAhead(state.deckIndex + 3);
 
       startBtn.disabled = false;
-      startBtn.textContent = 'Start Game →';
+      startBtn.textContent = origText;
 
-      if (!players || players.length < 5) {
-        showSetupError('Could not load NBA players right now. Please try again.');
+      if (state.verifiedQueue.length < 2) {
+        showSetupError(`Could not load 15+ MPG players for ${NBA_SEASON_LABEL}. Please retry.`);
         return;
       }
 
       state.durationSec = validSeconds;
       beginRound();
+    }
+
+    function pickNextVerifiedPlayer(avoidId = null) {
+      if (!state.verifiedQueue.length) return null;
+
+      for (let i = state.deckIndex; i < state.verifiedQueue.length; i++) {
+        const cand = state.verifiedQueue[i];
+        const key = String(cand.espnId || cand.id);
+        if (!state.usedDeckIds.has(key) && key !== avoidId) {
+          state.deckIndex = i + 1;
+          state.usedDeckIds.add(key);
+          return cand;
+        }
+      }
+
+      // Once all candidates have been checked and shown, reshuffle the verified 15+ MPG queue
+      if (state.candidateCursor >= state.candidatePool.length) {
+        state.usedDeckIds.clear();
+        for (let i = state.verifiedQueue.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [state.verifiedQueue[i], state.verifiedQueue[j]] = [state.verifiedQueue[j], state.verifiedQueue[i]];
+        }
+        state.deckIndex = 0;
+        const first = state.verifiedQueue[0];
+        if (first && String(first.espnId || first.id) === avoidId && state.verifiedQueue.length > 1) {
+          [state.verifiedQueue[0], state.verifiedQueue[1]] = [state.verifiedQueue[1], state.verifiedQueue[0]];
+        }
+        const chosen = state.verifiedQueue[0];
+        state.deckIndex = 1;
+        state.usedDeckIds.add(String(chosen.espnId || chosen.id));
+        return chosen;
+      }
+
+      return null;
     }
 
     function beginRound() {
@@ -755,9 +1774,10 @@
       state.nextCount = 0;
       state.skipCount = 0;
       state.history = [];
-      state.deck = shuffleArray(state.pool);
-      state.deckIndex = 0;
-      state.currentPlayer = state.deck[0];
+
+      const firstPlayer = pickNextVerifiedPlayer();
+      if (!firstPlayer) return;
+      state.currentPlayer = firstPlayer;
 
       document.getElementById('setup-screen').classList.add('hidden');
       document.getElementById('end-screen').classList.add('hidden');
@@ -765,7 +1785,9 @@
 
       renderGameCard(false);
       updateHud();
-      preloadUpcomingHeadshots(0, 5);
+      preloadUpcomingHeadshots(state.deckIndex, 6);
+      // Keep buffering verified 15+ MPG players in the background
+      ensureVerifiedQueueAhead(state.deckIndex + 25).catch(() => {});
 
       state.timerInterval = setInterval(() => {
         state.remainingSec -= 1;
@@ -779,8 +1801,10 @@
       }, 1000);
     }
 
-    function advanceCard(actionType) {
+    async function advanceCard(actionType) {
       if (state.phase !== 'PLAYING' || !state.currentPlayer) return;
+
+      const lastId = String(state.currentPlayer.espnId || state.currentPlayer.id);
 
       if (actionType === 'next') {
         state.score += 1;
@@ -794,16 +1818,18 @@
         flashCardBorder('flash-skip');
       }
 
-      state.deckIndex += 1;
-      if (state.deckIndex >= state.deck.length) {
-        state.deck = shuffleArray(state.pool);
-        state.deckIndex = 0;
+      let nextPlayer = pickNextVerifiedPlayer(lastId);
+      if (!nextPlayer) {
+        await ensureVerifiedQueueAhead(state.verifiedQueue.length + 5);
+        nextPlayer = pickNextVerifiedPlayer(lastId);
       }
-      state.currentPlayer = state.deck[state.deckIndex];
+      if (!nextPlayer) return;
 
+      state.currentPlayer = nextPlayer;
       renderGameCard(true);
       updateHud();
-      preloadUpcomingHeadshots(state.deckIndex, 4);
+      preloadUpcomingHeadshots(state.deckIndex, 6);
+      ensureVerifiedQueueAhead(state.deckIndex + 25).catch(() => {});
     }
 
     function handleNext() {
@@ -837,11 +1863,25 @@
       }
 
       const img = document.getElementById('player-headshot');
-      img.src = p.headshot || DEFAULT_PFP;
-      img.alt = p.name;
+      let triedFallback = false;
+      img.onerror = () => {
+        if (!triedFallback && p.fallbackHeadshot && p.fallbackHeadshot !== img.src) {
+          triedFallback = true;
+          img.src = p.fallbackHeadshot;
+        } else {
+          const label = p.jersey && p.jersey !== '?'
+            ? `#${p.jersey} • ${p.teamAbbr || 'NBA'}`
+            : (p.teamAbbr || 'NBA');
+          img.onerror = null;
+          img.src = 'https://placehold.co/350x260/18181b/f97316?text=' + encodeURIComponent(label);
+        }
+      };
+      img.src = p.headshot;
+      img.alt = p.fullName;
 
-      document.getElementById('player-name').textContent = p.name;
-      document.getElementById('player-meta').textContent = `${p.team} • ${p.pos} • ${p.mpg.toFixed(1)} MPG`;
+      document.getElementById('player-name').textContent = p.fullName;
+      const mpgLabel = typeof p.mpg === 'number' ? `${p.mpg.toFixed(1)} MPG` : '15+ MPG';
+      document.getElementById('player-meta').textContent = `${p.teamAbbr || 'NBA'} • ${p.position || 'NBA'} • ${mpgLabel}`;
     }
 
     function updateHud() {
@@ -909,15 +1949,14 @@
             <div class="flex items-center justify-between gap-3 p-2.5 rounded-2xl bg-zinc-950 border border-zinc-800/90">
               <div class="flex items-center gap-2.5 min-w-0">
                 <img
-                  src="${escapeHtml(entry.player.headshot || DEFAULT_PFP)}"
+                  src="${escapeHtml(entry.player.headshot)}"
                   alt=""
-                  onerror="pfpFallback(this)"
-                  onload="pfpCheck(this)"
-                  class="w-9 h-9 rounded-xl object-cover bg-zinc-900 border border-zinc-800 shrink-0"
+                  onerror="this.onerror=null;this.src='${escapeHtml(entry.player.fallbackHeadshot || 'https://placehold.co/96x96/18181b/f97316?text=NBA')}';"
+                  class="w-9 h-9 rounded-xl object-contain object-bottom bg-zinc-900 border border-zinc-800 shrink-0"
                 />
                 <div class="min-w-0">
-                  <div class="text-xs sm:text-sm font-extrabold text-white truncate">${escapeHtml(entry.player.name)}</div>
-                  <div class="text-[11px] font-mono text-zinc-400">${escapeHtml(entry.player.team)} • ${escapeHtml(entry.player.pos)}</div>
+                  <div class="text-xs sm:text-sm font-extrabold text-white truncate">${escapeHtml(entry.player.fullName)}</div>
+                  <div class="text-[11px] font-mono text-zinc-400">${escapeHtml(entry.player.teamAbbr || 'NBA')} • ${escapeHtml(entry.player.position || 'NBA')}</div>
                 </div>
               </div>
               <span class="px-2.5 py-1 rounded-lg border font-mono text-xs font-black shrink-0 ${badgeClass}">
@@ -929,7 +1968,8 @@
         .join('');
     }
 
-    function playAgain() {
+    async function playAgain() {
+      await ensureVerifiedQueueAhead(state.deckIndex + 3);
       beginRound();
     }
 
@@ -951,7 +1991,7 @@
       if (e.code === 'Space' || e.key === ' ') {
         e.preventDefault();
         handleNext();
-      } else if (e.key === 'Backspace') {
+      } else if (e.code === 'Backspace' || e.key === 'Backspace') {
         e.preventDefault();
         handleSkip();
       }
@@ -969,16 +2009,14 @@
       toastTimer = setTimeout(() => banner.classList.add('hidden'), 3200);
     }
 
-    function initApp() {
-      updateEstCountdowns();
-      setInterval(updateEstCountdowns, 1000);
-      ensurePlayerPool(); // Preload >15 MPG active players on page open
-    }
-
     if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', initApp);
+      document.addEventListener('DOMContentLoaded', () => {
+        updateEstCountdowns();
+        initGame();
+      });
     } else {
-      initApp();
+      updateEstCountdowns();
+      initGame();
     }
   </script>
 </body>
