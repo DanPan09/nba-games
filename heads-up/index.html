@@ -219,13 +219,13 @@
       <!-- Main Content Container -->
       <main class="flex-1 w-full max-w-2xl mx-auto px-4 py-6 sm:py-8 flex flex-col items-center justify-center">
 
-        <!-- Loading Screen State (Identical to EBK) -->
+        <!-- Loading Screen State -->
         <div id="loading-screen" class="w-full py-20 flex flex-col items-center justify-center text-center gap-3">
           <div class="w-10 h-10 rounded-full border-4 border-zinc-800 border-t-orange-500 animate-spin" role="status" aria-label="Loading"></div>
           <p id="loading-status-text" class="text-xs font-semibold text-zinc-400">Syncing live 2026-27 NBA players &amp; ESPN stat logs...</p>
         </div>
 
-        <!-- Error / Retry Screen State (Identical to EBK with Diagnostics + Custom JSON Importer) -->
+        <!-- Error / Retry Screen State (with Diagnostics + Custom JSON Importer) -->
         <div id="error-screen" class="hidden w-full bg-zinc-900/90 border border-red-900/50 rounded-2xl p-6 sm:p-8 text-center shadow-2xl">
           <div class="w-12 h-12 mx-auto mb-3 rounded-full bg-red-500/10 text-red-400 flex items-center justify-center">
             <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -267,7 +267,7 @@
               Heads <span class="text-orange-500">Up!</span>
             </h2>
             <p class="text-xs sm:text-sm text-zinc-400 font-medium">
-              Rapid-fire party style player guessing • 15+ MPG
+              Rapid-fire party style player guessing
             </p>
           </div>
 
@@ -363,7 +363,7 @@
                   id="player-meta"
                   class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-zinc-950 border border-zinc-800 font-mono text-xs font-bold text-zinc-400"
                 >
-                  NBA • 15+ MPG
+                  NBA
                 </div>
               </div>
             </div>
@@ -412,14 +412,6 @@
             <div id="final-score-value" class="font-mono text-5xl sm:text-6xl font-black text-orange-400 my-3">
               0
             </div>
-
-            <div class="inline-flex flex-wrap items-center justify-center gap-3 px-4 py-2.5 rounded-2xl bg-zinc-950 border border-zinc-800 text-xs sm:text-sm font-mono font-bold">
-              <span id="final-next-count" class="text-emerald-400">Next: 0 (+0)</span>
-              <span class="text-zinc-600">•</span>
-              <span id="final-skip-count" class="text-red-400">Skip: 0 (-0)</span>
-              <span class="text-zinc-600">•</span>
-              <span id="final-duration" class="text-zinc-300">60s</span>
-            </div>
           </div>
 
           <!-- Round Recap List -->
@@ -455,7 +447,7 @@
 
       <!-- Footer -->
       <footer class="w-full py-3.5 text-center text-xs text-zinc-500 border-t border-zinc-900 px-4">
-        <span id="footer-source-text">Official 2026-27 NBA Regular Season ESPN logs verified prior to today's slate (15+ MPG).</span>
+        <span id="footer-source-text">Official 2026-27 NBA Regular Season ESPN logs verified prior to today's slate.</span>
       </footer>
 
     </div>
@@ -466,12 +458,12 @@
 
   <script>
     /**
-     * 2026-27 NBA Regular Season Constants (Identical to EBK, with 15+ MPG limit)
+     * 2026-27 NBA Regular Season Constants (Hidden qualifying threshold: 15+ minutes & >= 50% of team's pre-today games)
      */
     const NBA_SEASON_YEAR = 2027;
     const NBA_SEASON_LABEL = '2026-27';
     const NBA_REGULAR_SEASON_TYPE = 2;
-    const MIN_QUALIFYING_MPG = 15; // 15+ MPG limit & >= 50% of team's pre-today games played
+    const MIN_QUALIFYING_MINUTES = 15;
 
     const MIN_SECONDS = 10;
     const MAX_SECONDS = 120;
@@ -483,7 +475,7 @@
     };
 
     /**
-     * Resilient Storage Helpers (Identical to EBK: localStorage + window.name + memory fallback)
+     * Resilient Storage Helpers (localStorage + window.name + memory fallback)
      */
     const _memoryStorageFallback = {};
 
@@ -534,8 +526,8 @@
       teamCache: new Map(),          // team $ref -> { displayName, abbreviation }
       teamGamesPlayedMap: new Map(), // teamId -> pre-today regular season games played
       teamGpPromiseMap: new Map(),   // teamId -> in-flight Promise<number|null>
-      verifiedStatsCache: new Map(), // espnId -> { gp, gs, mpg, rawMpg, pts, reb, ast, minRequiredGp }
-      invalidPlayerIds: new Set(),   // Players confirmed to fail 15+ MPG or >=50% team GP
+      verifiedStatsCache: new Map(), // espnId -> { gp, gs, minutesAvg, rawMinutesAvg, pts, reb, ast, minRequiredGp }
+      invalidPlayerIds: new Set(),   // Players confirmed to fail hidden minutes or >=50% team GP threshold
       brokenImageIds: new Set(),
 
       todayDateKey: '',              // YYYY-MM-DD in America/New_York
@@ -544,10 +536,10 @@
 
       candidatePool: [],             // Shuffled candidate list of active players
       candidateCursor: 0,            // Current index into candidatePool
-      verifiedQueue: [],             // Verified 15+ MPG players ready for instant gameplay
+      verifiedQueue: [],             // Verified players ready for instant gameplay
       verifiedQueueIds: new Set(),   // Deduplication guard for verifiedQueue
       queuePromise: null,            // Single-flight promise for verification batches
-      usedDeckIds: new Set(),        // Prevents repeats until full 15+ MPG pool is cycled
+      usedDeckIds: new Set(),        // Prevents repeats until full pool is cycled
 
       gameStarted: false,
       loadSessionId: 0,
@@ -569,7 +561,7 @@
       flashTimer: null
     };
 
-    // Live API Endpoints (Identical to EBK)
+    // Live API Endpoints
     const ESPN_TEAMS_URL = 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams?limit=50';
     const ESPN_ROSTER_URL = (teamId) => `https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/${teamId}/roster?enable=stats`;
     const ESPN_CORE_ATHLETES_URL = 'https://sports.core.api.espn.com/v3/sports/basketball/nba/athletes?limit=1000&active=true';
@@ -602,7 +594,7 @@
           teamId: p.teamId || null,
           teamName: p.teamName,
           teamAbbr: p.teamAbbr,
-          mpg: p.mpg
+          minutesAvg: p.minutesAvg
         }));
         safeSetStorage(ROSTER_CACHE_STORAGE_KEY, JSON.stringify({
           savedAt: Date.now(),
@@ -635,7 +627,7 @@
     }
 
     /**
-     * EST (America/New_York) Date Key & Midnight Countdown Helpers (Exact same as EBK)
+     * EST (America/New_York) Date Key & Midnight Countdown Helpers
      */
     function getEstDateInfo() {
       const now = new Date();
@@ -686,7 +678,7 @@
     setInterval(updateEstCountdowns, 1000);
 
     /**
-     * Fetch JSON with strict AbortController timeout and detailed error reporting (Exact same as EBK)
+     * Fetch JSON with strict AbortController timeout and detailed error reporting
      */
     async function fetchJsonStrict(url, timeoutMs = 6500, retries = 1) {
       let lastErr;
@@ -719,7 +711,7 @@
     }
 
     /**
-     * JSONP <script> loader for Wikipedia MediaWiki API (Exact same as EBK)
+     * JSONP <script> loader for Wikipedia MediaWiki API
      */
     function fetchWikipediaJsonp(timeoutMs = 5500) {
       return new Promise((resolve, reject) => {
@@ -761,7 +753,7 @@
     }
 
     /**
-     * Extract Stat Map from ESPN Core v2 Statistics Payload (Exact same as EBK)
+     * Extract Stat Map from ESPN Core v2 Statistics Payload
      */
     function parseCoreStatsCategories(statsPayload) {
       const map = {};
@@ -783,7 +775,7 @@
     /**
      * Extract avgMinutes directly from ?enable=stats roster athlete payload when present
      */
-    function extractRosterMpg(athlete) {
+    function extractRosterMinutesAvg(athlete) {
       const sMap = parseCoreStatsCategories(athlete?.statistics);
       if (typeof sMap.avgMinutes === 'number' && sMap.avgMinutes > 0) {
         return sMap.avgMinutes;
@@ -795,7 +787,7 @@
     }
 
     /**
-     * Resolve Player's 2026-27 Team Info from ESPN Core v2 Team Reference (Exact same as EBK)
+     * Resolve Player's 2026-27 Team Info from ESPN Core v2 Team Reference
      */
     async function hydratePlayerTeamAbbr(player, teamRef) {
       if (!teamRef || (player.teamAbbr && player.teamAbbr !== 'NBA')) return;
@@ -819,7 +811,7 @@
     }
 
     /**
-     * Parse W-L record summary string (e.g., "12-2" -> 14 games played) (Exact same as EBK)
+     * Parse W-L record summary string (e.g., "12-2" -> 14 games played)
      */
     function parseRecordSummaryGp(summary) {
       const m = String(summary || '').trim().match(/^(\d+)\s*-\s*(\d+)/);
@@ -828,7 +820,7 @@
     }
 
     /**
-     * Record a team's pre-today regular-season games played into state.teamGamesPlayedMap (Exact same as EBK)
+     * Record a team's pre-today regular-season games played into state.teamGamesPlayedMap
      */
     function setTeamGamesPlayed(teamId, rawTotalGp) {
       const tid = String(teamId || '').trim();
@@ -838,7 +830,7 @@
     }
 
     /**
-     * Fetch Today's NBA Events & Scoreboard Status (Exact same as EBK)
+     * Fetch Today's NBA Events & Scoreboard Status
      */
     async function fetchTodayEventsCore() {
       const { dateKey, compactKey } = getEstDateInfo();
@@ -878,7 +870,7 @@
     }
 
     /**
-     * Fetch a team's pre-today regular-season games played (Exact same as EBK)
+     * Fetch a team's pre-today regular-season games played
      */
     async function getTeamPreTodayGamesPlayed(teamId, teamRef) {
       let tid = teamId ? String(teamId) : '';
@@ -936,30 +928,29 @@
     }
 
     /**
-     * Check whether verified stats meet backend thresholds (15+ MPG & >=50% of team's games played)
+     * Check whether verified stats meet hidden backend thresholds
      */
     function isPlayerQualified(stats, candidate = null) {
       if (stats) {
         const minGp = (typeof stats.minRequiredGp === 'number' && stats.minRequiredGp >= 1)
           ? stats.minRequiredGp
           : 1;
-        return stats.gp >= minGp && stats.rawMpg >= MIN_QUALIFYING_MPG;
+        return stats.gp >= minGp && stats.rawMinutesAvg >= MIN_QUALIFYING_MINUTES;
       }
       const cid = candidate ? String(candidate.espnId || candidate.id) : '';
       if (cid && state.invalidPlayerIds.has(cid)) return false;
-      return Boolean(candidate && typeof candidate.mpg === 'number' && candidate.mpg >= MIN_QUALIFYING_MPG);
+      return Boolean(candidate && typeof candidate.minutesAvg === 'number' && candidate.minutesAvg >= MIN_QUALIFYING_MINUTES);
     }
 
     /**
-     * STRICT 2026-27 NBA REGULAR SEASON VERIFICATION ENGINE (Exact same as EBK, with 15+ MPG)
+     * STRICT 2026-27 NBA REGULAR SEASON VERIFICATION ENGINE
      */
     async function getVerifiedPreTodayStats(player) {
       if (!player) return null;
 
-      // Support manually imported JSON players or pre-verified Supabase seed entries carrying explicit mpg >= 15
       if (!player.espnId || !/^\d+$/.test(player.espnId)) {
-        if (typeof player.mpg === 'number' && player.mpg >= MIN_QUALIFYING_MPG) {
-          return { gp: 1, gs: 0, mpg: player.mpg, rawMpg: player.mpg, minRequiredGp: 1 };
+        if (typeof player.minutesAvg === 'number' && player.minutesAvg >= MIN_QUALIFYING_MINUTES) {
+          return { gp: 1, gs: 0, minutesAvg: player.minutesAvg, rawMinutesAvg: player.minutesAvg, minRequiredGp: 1 };
         }
         return null;
       }
@@ -979,7 +970,6 @@
           fetchJsonStrict(ESPN_CORE_SEASON_EVENTLOG_URL(aid), 6000).catch(() => null)
         ]);
 
-        // Double-verify that ESPN returned the 2026-27 season (seasons/2027)
         const seasonRef = String(statsData?.season?.$ref || '');
         if (seasonRef && !seasonRef.includes(`/seasons/${NBA_SEASON_YEAR}`)) {
           state.invalidPlayerIds.add(aid);
@@ -990,7 +980,6 @@
         const gp = sMap.gamesPlayed || 0;
         const gs = sMap.gamesStarted || 0;
 
-        // Must have played at least 1 game in the 2026-27 NBA Regular Season
         if (gp < 1) {
           state.invalidPlayerIds.add(aid);
           return null;
@@ -1002,7 +991,6 @@
         let totalAst = sMap.assists ?? ((sMap.avgAssists || 0) * gp);
         let preTodayGp = gp;
 
-        // Subtract any played/live game in today's EST slate from 2026-27 season totals
         const logItems = Array.isArray(logData?.events?.items) ? logData.events.items : [];
         for (const item of logItems) {
           if (!item || item.played !== true) continue;
@@ -1026,9 +1014,8 @@
           }
         }
 
-        const rawMpg = totalMin / preTodayGp;
+        const rawMinutesAvg = totalMin / preTodayGp;
 
-        // Resolve team's pre-today regular-season games played to enforce >=50% threshold
         const teamRef = statsData?.team?.$ref || '';
         const teamRefMatch = String(teamRef).match(/\/teams\/(\d+)/);
         const resolvedTeamId = (teamRefMatch ? teamRefMatch[1] : null) || player.teamId || null;
@@ -1041,22 +1028,21 @@
           ? Math.ceil(teamGp / 2)
           : 1;
 
-        // Require >= Math.ceil(teamGp / 2) games played AND 15+ minutes per game
-        if (preTodayGp < minRequiredGp || !(rawMpg >= MIN_QUALIFYING_MPG)) {
+        if (preTodayGp < minRequiredGp || !(rawMinutesAvg >= MIN_QUALIFYING_MINUTES)) {
           state.invalidPlayerIds.add(aid);
           return null;
         }
 
         await hydratePlayerTeamAbbr(player, teamRef);
 
-        const mpg = Math.round(rawMpg * 10) / 10;
-        player.mpg = mpg;
+        const minutesAvg = Math.round(rawMinutesAvg * 10) / 10;
+        player.minutesAvg = minutesAvg;
 
         const result = {
           gp: preTodayGp,
           gs,
-          mpg,
-          rawMpg,
+          minutesAvg,
+          rawMinutesAvg,
           minRequiredGp,
           pts: Math.round((totalPts / preTodayGp) * 10) / 10,
           reb: Math.round((totalReb / preTodayGp) * 10) / 10,
@@ -1066,13 +1052,12 @@
         state.verifiedStatsCache.set(aid, result);
         return result;
       } catch (_) {
-        // Do NOT permanently blacklist on transient timeout/429; fall back to roster/seed mpg if known
         return null;
       }
     }
 
     /**
-     * Pull EBK's Supabase daily seed table if available (provides pre-verified 15+ MPG players instantly)
+     * Pull Supabase daily seed table if available
      */
     async function hydrateFromEbkDailySeed() {
       try {
@@ -1092,8 +1077,8 @@
         for (const rawEntry of entries) {
           if (!rawEntry || typeof rawEntry !== 'object' || !rawEntry.fullName) continue;
           const id = String(rawEntry.espnId || rawEntry.id || '');
-          const mpg = typeof rawEntry.mpg === 'number' ? rawEntry.mpg : null;
-          if (!id || mpg === null || mpg < MIN_QUALIFYING_MPG) continue;
+          const minutesVal = typeof rawEntry.mpg === 'number' ? rawEntry.mpg : null;
+          if (!id || minutesVal === null || minutesVal < MIN_QUALIFYING_MINUTES) continue;
 
           mapped.push({
             id: String(rawEntry.id || `espn_${id}`),
@@ -1107,7 +1092,7 @@
             position: rawEntry.position || 'NBA',
             headshot: rawEntry.headshot || `https://a.espncdn.com/i/headshots/nba/players/full/${id}.png`,
             fallbackHeadshot: rawEntry.fallbackHeadshot || `https://a.espncdn.com/combiner/i?img=/i/headshots/nba/players/full/${id}.png&w=350&h=254`,
-            mpg
+            minutesAvg: minutesVal
           });
         }
 
@@ -1118,7 +1103,7 @@
     }
 
     /**
-     * Normalize and merge newly fetched players into the live pool (Exact same as EBK)
+     * Normalize and merge newly fetched players into the live pool
      */
     function addPlayersToPool(newPlayers, sourceLabel) {
       let changed = 0;
@@ -1142,13 +1127,13 @@
             teamId: p.teamId ? String(p.teamId) : null,
             teamName: p.teamName || 'NBA',
             teamAbbr: p.teamAbbr || 'NBA',
-            mpg: typeof p.mpg === 'number' ? p.mpg : null
+            minutesAvg: typeof p.minutesAvg === 'number' ? p.minutesAvg : null
           };
           state.playerMap.set(normalized.id, normalized);
           changed++;
         } else {
-          if (typeof p.mpg === 'number' && p.mpg >= 0 && existing.mpg !== p.mpg) {
-            existing.mpg = p.mpg;
+          if (typeof p.minutesAvg === 'number' && p.minutesAvg >= 0 && existing.minutesAvg !== p.minutesAvg) {
+            existing.minutesAvg = p.minutesAvg;
             changed++;
           }
           if (p.headshot && p.headshot !== existing.headshot) {
@@ -1172,7 +1157,7 @@
 
         const footerEl = document.getElementById('footer-source-text');
         if (footerEl) {
-          footerEl.textContent = `Official ${NBA_SEASON_LABEL} NBA Regular Season ESPN logs verified prior to today via ${sourceLabel} (15+ MPG).`;
+          footerEl.textContent = `Official ${NBA_SEASON_LABEL} NBA Regular Season ESPN logs verified prior to today via ${sourceLabel}.`;
         }
       }
       return changed;
@@ -1187,7 +1172,7 @@
     }
 
     /**
-     * Build shuffled candidate pool (prioritizing players whose roster MPG is already known >= 15)
+     * Build shuffled candidate pool
      */
     function rebuildCandidatePool() {
       const validPlayers = state.players.filter(
@@ -1195,20 +1180,20 @@
       );
 
       const seenIds = new Set();
-      const knownHighMpg = [];
-      const unknownMpg = [];
+      const knownQualifying = [];
+      const unverifiedPool = [];
 
       for (const p of validPlayers) {
         const key = String(p.espnId || p.id);
         if (seenIds.has(key)) continue;
         seenIds.add(key);
 
-        if (typeof p.mpg === 'number') {
-          if (p.mpg >= MIN_QUALIFYING_MPG) {
-            knownHighMpg.push(p);
+        if (typeof p.minutesAvg === 'number') {
+          if (p.minutesAvg >= MIN_QUALIFYING_MINUTES) {
+            knownQualifying.push(p);
           }
         } else {
-          unknownMpg.push(p);
+          unverifiedPool.push(p);
         }
       }
 
@@ -1220,7 +1205,7 @@
         return arr;
       };
 
-      state.candidatePool = [...shuffle(knownHighMpg), ...shuffle(unknownMpg)];
+      state.candidatePool = [...shuffle(knownQualifying), ...shuffle(unverifiedPool)];
       state.candidateCursor = 0;
       state.verifiedQueue = [];
       state.verifiedQueueIds.clear();
@@ -1239,7 +1224,7 @@
       }
 
       const runner = (async () => {
-        const batchSize = 4; // Controlled concurrency so ESPN Core v2 never rate-limits
+        const batchSize = 4;
         while (
           state.verifiedQueue.length < minTargetLength &&
           state.candidateCursor < state.candidatePool.length
@@ -1272,7 +1257,7 @@
     }
 
     /**
-     * Transition into Setup Screen once the EBK roster pool is ready
+     * Transition into Setup Screen once the roster pool is ready
      */
     function launchGameImmediately(sessionId) {
       if (sessionId !== state.loadSessionId || state.gameStarted) return;
@@ -1287,12 +1272,11 @@
 
       updateEstCountdowns();
       rebuildCandidatePool();
-      // Continuously pre-verify 15+ MPG players in the background while user is on Setup Screen
       ensureVerifiedQueueAhead(30).catch(() => {});
     }
 
     /**
-     * SOURCE A (Primary): ESPN Public Roster API (All 30 Teams, batches of 6 — Exact same as EBK)
+     * SOURCE A (Primary): ESPN Public Roster API (All 30 Teams, batches of 6)
      */
     async function fetchSourceA_EspnRosters(sessionId) {
       const teamsData = await fetchJsonStrict(ESPN_TEAMS_URL, 5500);
@@ -1359,7 +1343,7 @@
                 .map(a => {
                   const aid = String(a.id);
                   const exactEspnHeadshot = `https://a.espncdn.com/i/headshots/nba/players/full/${aid}.png`;
-                  const rosterMpg = extractRosterMpg(a);
+                  const rosterMinutes = extractRosterMinutesAvg(a);
                   return {
                     id: `espn_${aid}`,
                     espnId: aid,
@@ -1373,7 +1357,7 @@
                     position: a.position?.abbreviation || a.position?.name || 'NBA',
                     headshot: a.headshot?.href || exactEspnHeadshot,
                     fallbackHeadshot: `https://a.espncdn.com/combiner/i?img=/i/headshots/nba/players/full/${aid}.png&w=350&h=254`,
-                    mpg: typeof rosterMpg === 'number' ? Math.round(rosterMpg * 10) / 10 : null
+                    minutesAvg: typeof rosterMinutes === 'number' ? Math.round(rosterMinutes * 10) / 10 : null
                   };
                 });
 
@@ -1393,7 +1377,7 @@
     }
 
     /**
-     * SOURCE B (Backup 1): ESPN Core V3 Active Athletes API (Exact same as EBK)
+     * SOURCE B (Backup 1): ESPN Core V3 Active Athletes API
      */
     async function fetchSourceB_EspnCoreAthletes(sessionId) {
       const statusEl = document.getElementById('loading-status-text');
@@ -1417,7 +1401,7 @@
           position: item.position?.abbreviation || item.position?.name || 'NBA',
           headshot: `https://a.espncdn.com/i/headshots/nba/players/full/${item.id}.png`,
           fallbackHeadshot: `https://a.espncdn.com/combiner/i?img=/i/headshots/nba/players/full/${item.id}.png&w=350&h=254`,
-          mpg: null
+          minutesAvg: null
         }));
 
       addPlayersToPool(activePlayers, 'ESPN Core V3 Live');
@@ -1429,7 +1413,7 @@
     }
 
     /**
-     * SOURCE C (Backup 2): Wikipedia MediaWiki API (Exact same as EBK)
+     * SOURCE C (Backup 2): Wikipedia MediaWiki API
      */
     async function fetchSourceC_Wikipedia(sessionId) {
       let wikiData;
@@ -1457,7 +1441,7 @@
             position: desc.charAt(0).toUpperCase() + desc.slice(1),
             headshot: p.thumbnail.source,
             fallbackHeadshot: p.thumbnail.source,
-            mpg: null
+            minutesAvg: null
           };
         });
 
@@ -1470,7 +1454,7 @@
     }
 
     /**
-     * Master Multi-Source Live NBA Pipeline (Exact same as EBK)
+     * Master Multi-Source Live NBA Pipeline
      */
     async function fetchLiveNbaPlayers(sessionId) {
       state.sourceErrors = [];
@@ -1570,7 +1554,7 @@
                   jersey: a.jersey || '?',
                   position: a.position?.abbreviation || a.position?.name || 'NBA',
                   headshot: a.headshot?.href || `https://a.espncdn.com/i/headshots/nba/players/full/${a.id}.png`,
-                  mpg: typeof a.mpg === 'number' ? a.mpg : 18.0
+                  minutesAvg: typeof a.mpg === 'number' ? a.mpg : 18.0
                 });
               }
             }
@@ -1587,7 +1571,7 @@
               jersey: item.jersey || '?',
               position: item.position?.abbreviation || 'NBA',
               headshot: `https://a.espncdn.com/i/headshots/nba/players/full/${item.id}.png`,
-              mpg: typeof item.mpg === 'number' ? item.mpg : 18.0
+              minutesAvg: typeof item.mpg === 'number' ? item.mpg : 18.0
             }));
         } else if (Array.isArray(parsed)) {
           extracted = parsed
@@ -1601,7 +1585,7 @@
               jersey: p.jersey || '?',
               position: p.position || 'NBA',
               headshot: p.headshot || (p.id ? `https://a.espncdn.com/i/headshots/nba/players/full/${p.id}.png` : ''),
-              mpg: typeof p.mpg === 'number' ? p.mpg : 18.0
+              minutesAvg: typeof p.mpg === 'number' ? p.mpg : 18.0
             }));
         }
 
@@ -1621,7 +1605,7 @@
     }
 
     /**
-     * Initialize / Restart the Player Pipeline (Exact same as EBK)
+     * Initialize / Restart the Player Pipeline
      */
     function initGame() {
       const sessionId = ++state.loadSessionId;
@@ -1655,7 +1639,7 @@
 
     /**
      * =========================================================================
-     * HEADS UP! GAMEPLAY & DECK CYCLING (15+ MPG)
+     * HEADS UP! GAMEPLAY & DECK CYCLING
      * =========================================================================
      */
     function preloadUpcomingHeadshots(startIndex, count = 6) {
@@ -1710,20 +1694,20 @@
       const startBtn = document.getElementById('btn-start-game');
       const origText = startBtn.textContent;
       startBtn.disabled = true;
-      startBtn.textContent = `Loading 15+ MPG Players...`;
+      startBtn.textContent = 'Loading Players...';
 
       if (state.candidatePool.length === 0) {
         rebuildCandidatePool();
       }
 
-      // Only require 3 verified 15+ MPG players to start immediately; the rest stream in during play
+      // Only require 3 verified players to start immediately; the rest stream in during play
       await ensureVerifiedQueueAhead(state.deckIndex + 3);
 
       startBtn.disabled = false;
       startBtn.textContent = origText;
 
       if (state.verifiedQueue.length < 2) {
-        showSetupError(`Could not load 15+ MPG players for ${NBA_SEASON_LABEL}. Please retry.`);
+        showSetupError(`Could not load players for ${NBA_SEASON_LABEL}. Please retry.`);
         return;
       }
 
@@ -1744,7 +1728,7 @@
         }
       }
 
-      // Once all candidates have been checked and shown, reshuffle the verified 15+ MPG queue
+      // Once all candidates have been checked and shown, reshuffle the verified queue
       if (state.candidateCursor >= state.candidatePool.length) {
         state.usedDeckIds.clear();
         for (let i = state.verifiedQueue.length - 1; i > 0; i--) {
@@ -1786,7 +1770,6 @@
       renderGameCard(false);
       updateHud();
       preloadUpcomingHeadshots(state.deckIndex, 6);
-      // Keep buffering verified 15+ MPG players in the background
       ensureVerifiedQueueAhead(state.deckIndex + 25).catch(() => {});
 
       state.timerInterval = setInterval(() => {
@@ -1880,8 +1863,7 @@
       img.alt = p.fullName;
 
       document.getElementById('player-name').textContent = p.fullName;
-      const mpgLabel = typeof p.mpg === 'number' ? `${p.mpg.toFixed(1)} MPG` : '15+ MPG';
-      document.getElementById('player-meta').textContent = `${p.teamAbbr || 'NBA'} • ${p.position || 'NBA'} • ${mpgLabel}`;
+      document.getElementById('player-meta').textContent = `${p.teamAbbr || 'NBA'} • ${p.position || 'NBA'}`;
     }
 
     function updateHud() {
@@ -1923,10 +1905,6 @@
       } else {
         finalScoreEl.className = 'font-mono text-5xl sm:text-6xl font-black text-orange-400 my-3';
       }
-
-      document.getElementById('final-next-count').textContent = `Next: ${state.nextCount} (+${state.nextCount})`;
-      document.getElementById('final-skip-count').textContent = `Skip: ${state.skipCount} (-${state.skipCount})`;
-      document.getElementById('final-duration').textContent = `${state.durationSec}s`;
 
       const recapContainer = document.getElementById('recap-container');
       const recapList = document.getElementById('round-recap-list');
