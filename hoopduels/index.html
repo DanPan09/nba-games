@@ -1347,12 +1347,18 @@
         const b = duel.ball;
         if (nb.state === 'HELD') {
           b.state = 'HELD';                 // position comes from the carrier's hand (computed locally every frame)
-        } else if (nb.state !== b.state) {
+        } else {
+          // Loose and terminal states come from the offense's authoritative snapshot.
+          // Adopt the full snapshot whenever it changes or when it is still loose, so a
+          // stale local ball cannot remain HELD or run a contradictory second simulation.
           if (nb.state === 'SHOT') {
             // Never re-arm a resolved shot from a stale in-flight sync.
             if (!b.shotResolved) Object.assign(b, nb);
-          } else {
-            Object.assign(b, nb);           // adopt the terminal state (loose ball, net drop...)
+          } else if (nb.state === 'LOOSE' || nb.state === 'NET_BOUNCE' || nb.state === 'NET_DROP') {
+            Object.assign(b, nb);
+            b.shotResolved = true;
+          } else if (nb.state !== b.state) {
+            Object.assign(b, nb);
             b.shotResolved = true;
           }
         }
@@ -1785,6 +1791,8 @@
 
       const carrier = duel.players[getOppColor()];
       knockBallLoose(carrier, me);
+      // Broadcast immediately after knockBallLoose so both clients receive the same initial
+      // state in the same event, rather than waiting for the next 30 Hz ball_sync.
       duel.channel?.send({
         type: 'broadcast',
         event: 'swipe_event',
@@ -2453,6 +2461,20 @@
 
       duel.ball.shotResolved = true;   // never let the same shot resolve twice locally
       duel.possessionId += 1;
+
+      // Loose-ball out of bounds is a possession reset, not a made/missed shot popup.
+      // Applying it immediately on every client prevents the defender from lingering in
+      // POPUP while the offense is already on CHECK.
+      if (payload.kind === 'OOB') {
+        duel.subPhase = 'CHECK';
+        duel.shotMeter.active = false;
+        duel.scores = { ...payload.scores };
+        updateScoreHud();
+        setupPossession(payload.nextOffense);
+        showCallout(payload.title || 'OUT OF BOUNDS', payload.sub || 'CHECK BALL', 900);
+        return;
+      }
+
       duel.subPhase = 'POPUP';
       duel.shotMeter.active = false;
       duel.scores = { ...payload.scores };
@@ -3125,16 +3147,9 @@
         } else if (b.state === 'NET_DROP') {
           stepNetDrop(b, dt);
         } else if (b.state === 'LOOSE' || b.state === 'NET_BOUNCE') {
-          // The offense is sole authority for a loose-ball flight and recovery. The defender
-          // side must only keep the authoritative sync snapshot; simulating or resolving it
-          // locally here would leave the two clients disagreeing about possession.
-          const syncVX = b.vx;
-          const syncVY = b.vy;
-          const syncVZ = b.vz;
-          stepLooseBall(b, dt);
-          b.vx = syncVX;
-          b.vy = syncVY;
-          b.vz = syncVZ;
+          // The offense is sole authority for loose-ball physics and recovery. The defender
+          // never integrates a second copy of the loose ball; it uses ball_sync snapshots.
+          // No local stepLooseBall() call here.
         }
         if (duel.shotMeter.active) {
           duel.shotMeter.progress = Math.min(1, duel.shotMeter.progress + duel.shotMeter.speed * dt);
