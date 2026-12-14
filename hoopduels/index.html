@@ -627,7 +627,8 @@
     const HOOP_Y = COURT_Y + 84;                // 40 + 5.25ft * 16 = 124
     const RIM_RADIUS = 26;                      // Larger rim so the ball clearly fits inside
     const BACKBOARD_Y = COURT_Y + 64;           // 40 + 4ft * 16 = 104
-    const BACKBOARD_HALF_W = 48;                // 3ft * 16 (6ft wide)
+    const BACKBOARD_HALF_W = 64;                // Wider backboard (longer than the original 48)
+    const BACKBOARD_THICKNESS = 14;             // Thicker backboard bar
 
     const PAINT_HALF_W = 128;                   // 8ft * 16 (16ft wide)
     const PAINT_BOTTOM = COURT_Y + 304;         // 40 + 19ft * 16 = 344
@@ -651,6 +652,12 @@
     const RIM_Z = 42;                           // ball height (px) as it passes through the rim
     const BALL_LIFT = 0.6;                      // screen rise per unit of height (shared by ball, rim & net)
     const NET_HANG = 8;                         // extra screen depth the net extends below the rim's floor spot
+
+    // Close-range finish classification (layup / dunk instead of a jumper)
+    const FINISH_SHOT_RANGE = 150;              // Always finish within ~9.5ft of the hoop
+    const FINISH_PAINT_RANGE = 195;             // Finishes inside the paint can start a bit further out
+    const FINISH_SPRINT_RANGE = 245;            // Sprinting downhill at the rim extends finish range
+    const DUNK_MAX_DIST = 115;                  // Must be close enough to throw it down
 
     // Acceleration-based movement (px/s^2)
     const ACCEL = 1050;                         // speeding up from a standstill
@@ -775,7 +782,8 @@
         startZ: 20,
         arcMode: null,       // 'JUMPER' | 'LAYUP' | 'DUNK'
         glassSide: 1,
-        glassHit: false
+        glassHit: false,
+        underNet: false      // true once a made basket has dropped through the net and rests below it
       },
 
       // NBA 2K-style Curved Shot Meter
@@ -1285,22 +1293,28 @@
       duel.shotMeter.active = false;
       duel.shotMeter.progress = 0;
 
-      // Start Check-Ball Bounce Pass from Offense to Defender
+      // Start Check-Ball Bounce Pass from the offense's hands to the defender's hands
+      const offHands = getCheckHandsPoint(offPlayer);
+      const defHands = getCheckHandsPoint(defPlayer);
       duel.ball.state = 'CHECK_PASS';
-      duel.ball.x = offPlayer.x;
-      duel.ball.y = offPlayer.y;
+      duel.ball.x = offHands.x;
+      duel.ball.y = offHands.y;
       duel.ball.z = 0;
       duel.ball.vx = 0;
       duel.ball.vy = 0;
       duel.ball.vz = 0;
       duel.ball.spin = 0;
-      duel.ball.startX = offPlayer.x;
-      duel.ball.startY = offPlayer.y;
-      duel.ball.endX = defPlayer.x;
-      duel.ball.endY = defPlayer.y;
+      duel.ball.startX = offHands.x;
+      duel.ball.startY = offHands.y;
+      duel.ball.endX = defHands.x;
+      duel.ball.endY = defHands.y;
       duel.ball.progress = 0;
       duel.ball.duration = 0.34;
       duel.ball.shotResolved = false;
+      duel.ball.underNet = false;
+      duel.ball.restX = null;
+      duel.ball.restY = null;
+      duel.ball.glassHit = false;
 
       updateScoreHud();
     }
@@ -1519,12 +1533,14 @@
       const distToDef = Math.hypot(p.x - def.x, p.y - def.y);
       const isThree = isThreePointLocation(p.x, p.y);
 
-      // Finishing at the rim: driving downhill, already at the rim, or gathered after a Eurostep
+      // Finishing at the rim: driving downhill, already at the rim, or gathered after a Eurostep.
+      // Anything close to the basket is a layup/dunk attempt, never a "middy".
       const sprintHeld = duel.keys.i && !duel.keys.k;
       const isSprintingDownhill = !p.ballPickedUp && sprintHeld && (p.vy < -20 || distToHoop < 200);
-      const nearRim = !isThree && distToHoop <= 105;
-      const gatheredNearRim = p.ballPickedUp && !isThree && distToHoop <= 150;
-      const isFinishRange = nearRim || gatheredNearRim || (!isThree && distToHoop <= 200 && isSprintingDownhill);
+      const insidePaint = Math.abs(p.x - HOOP_X) <= PAINT_HALF_W && p.y <= PAINT_BOTTOM;
+      const nearRim = !isThree && (distToHoop <= FINISH_SHOT_RANGE || (insidePaint && distToHoop <= FINISH_PAINT_RANGE));
+      const gatheredNearRim = p.ballPickedUp && !isThree && distToHoop <= FINISH_PAINT_RANGE;
+      const isFinishRange = nearRim || gatheredNearRim || (!isThree && distToHoop <= FINISH_SPRINT_RANGE && isSprintingDownhill);
 
       // Carry current momentum into the air (just a bit slower)
       p.airVx = p.vx * 0.62;
@@ -1542,7 +1558,7 @@
 
       if (isFinishRange) {
         // Open lane = dunk, contested = layup
-        const kind = (distToHoop <= 175 && distToDef > 70 && isLaneClear(p, def)) ? 'DUNK' : 'LAYUP';
+        const kind = (distToHoop <= DUNK_MAX_DIST && distToDef > 70 && isLaneClear(p, def)) ? 'DUNK' : 'LAYUP';
         duel.shotMeter.isFinish = true;
         duel.shotMeter.finishKind = kind;
         duel.shotMeter.points = 2;
@@ -1613,7 +1629,7 @@
       // ---- Layup / Dunk: play the finishing animation; the ball leaves the hand at the top of the jump ----
       if (duel.shotMeter.isFinish) {
         let kind = p.finishKind || 'LAYUP';
-        if (kind === 'DUNK' && distToHoop > 150) kind = 'LAYUP';   // too far out to throw it down
+        if (kind === 'DUNK' && distToHoop > DUNK_MAX_DIST + 25) kind = 'LAYUP';   // too far out to throw it down
         p.finishKind = kind;
         duel.shotMeter.shotLabel = kind;
 
@@ -1622,12 +1638,13 @@
         p.finishState = 'AIR';
         p.finishT = 0;
         p.finishReleased = false;
-        p.finishDur = kind === 'DUNK' ? 0.9 : 0.68;
+        p.finishDur = kind === 'DUNK' ? 0.95 : 0.72;
         p.finishSx = p.x;
         p.finishSy = p.y;
 
-        const stop = kind === 'DUNK' ? 54 : 42;
-        const maxTravel = kind === 'DUNK' ? 125 : 105;
+        // End up right at the rim so the finish animation actually reaches the hoop
+        const stop = kind === 'DUNK' ? 50 : 54;
+        const maxTravel = kind === 'DUNK' ? 150 : 125;
         const travel = Math.max(0, Math.min(distToHoop - stop, maxTravel));
         const ux = (HOOP_X - p.x) / (distToHoop || 1);
         const uy = (HOOP_Y - p.y) / (distToHoop || 1);
@@ -1639,6 +1656,7 @@
         duel.ball.shotMade = made;
         duel.ball.shooterColor = getMyColor();
         duel.ball.shotResolved = false;
+        duel.ball.underNet = false;
         return;
       }
 
@@ -1656,6 +1674,7 @@
       b.shotResolved = false;
       b.arcMode = 'JUMPER';
       b.glassHit = false;
+      b.underNet = false;
       b.startX = releasePos.x;
       b.startY = releasePos.y;
       b.startZ = releasePos.z;
@@ -1680,6 +1699,7 @@
       const u = Math.min(1, me.finishT / dur);
       const dunk = me.finishKind === 'DUNK';
 
+      // Drive the last few feet to the rim over the first half of the jump
       const s = smoothstep(u / 0.55);
       const nx = me.finishSx + (me.finishTx - me.finishSx) * s;
       const ny = me.finishSy + (me.finishTy - me.finishSy) * s;
@@ -1690,16 +1710,18 @@
 
       let h;
       if (dunk) {
-        if (u < 0.5) h = Math.sin((u / 0.5) * Math.PI / 2);                  // explosive rise
-        else if (u < 0.8) h = 1 - 0.06 * ((u - 0.5) / 0.3);                  // hang on the rim
-        else h = 0.94 * Math.cos(((u - 0.8) / 0.2) * Math.PI / 2);           // drop back down
+        if (u < 0.46) h = Math.sin((u / 0.46) * Math.PI / 2);                 // explosive rise
+        else if (u < 0.78) h = 1 - 0.04 * ((u - 0.46) / 0.32);                // hang on the rim
+        else h = 0.96 * Math.cos(((u - 0.78) / 0.22) * Math.PI / 2);          // drop back down
       } else {
-        h = Math.sin(u * Math.PI);                                           // soft layup arc
+        // Soft layup arc: rise, reach the high point, then come down through the rim
+        if (u < 0.6) h = Math.sin((u / 0.6) * Math.PI / 2);
+        else h = Math.cos(((u - 0.6) / 0.4) * Math.PI / 2);
       }
-      me.jumpZ = (dunk ? 64 : 40) * h;
+      me.jumpZ = (dunk ? 68 : 46) * h;
       me.jumpVz = 0;
 
-      if (!me.finishReleased && u >= (dunk ? 0.5 : 0.48)) {
+      if (!me.finishReleased && u >= (dunk ? 0.47 : 0.5)) {
         me.finishReleased = true;
         launchFinishShot(me);
       }
@@ -1726,9 +1748,10 @@
       b.endX = aim.x;
       b.endY = aim.y;
       b.arcMode = dunk ? 'DUNK' : 'LAYUP';
-      b.duration = dunk ? 0.16 : 0.42;
+      b.duration = dunk ? 0.18 : 0.46;
       b.arcPeak = 0;
       b.glassSide = p.x >= HOOP_X ? 1 : -1;
+      b.underNet = false;
       p.releaseTimer = 0.4;
       duel.subPhase = 'POPUP';
     }
@@ -1741,29 +1764,35 @@
       const z0 = (typeof b.startZ === 'number') ? b.startZ : 20;
       let x, y, z;
 
-      if (b.arcMode === 'DUNK') {
-        const e = 1 - (1 - t) * (1 - t);
+      if (b.arcMode === 'DUNK' || b.arcMode === 'LAYUP') {
+        // Layups and dunks are animated in screen space so the ball visibly travels from
+        // the carrier's hand to the rim instead of snapping there.
+        const dunk = b.arcMode === 'DUNK';
+        const startScreenY = b.startY - z0 * BALL_LIFT;
+        const endScreenY = b.endY - RIM_Z * BALL_LIFT;
+        const e = dunk ? 1 - (1 - t) * (1 - t) : t;
+
         x = b.startX + (b.endX - b.startX) * e;
-        y = b.startY + (b.endY - b.startY) * e;
-        z = z0 + (RIM_Z - z0) * (t * t);               // slammed down, accelerating
-        b.vz = (2 * (RIM_Z - z0) * t) / T;             // downward speed as it leaves the hand
-        b.spin += dt * 5;
-      } else if (b.arcMode === 'LAYUP') {
-        // Soft arc that kisses the glass on its way into the rim
-        const cx = HOOP_X + (b.glassSide || 1) * 10;
-        const cy = BACKBOARD_Y + 14;
-        const cz = Math.max(z0, RIM_Z) + 36;
-        const k = 1 - t;
-        x = k * k * b.startX + 2 * k * t * cx + t * t * b.endX;
-        y = k * k * b.startY + 2 * k * t * cy + t * t * b.endY;
-        z = k * k * z0 + 2 * k * t * cz + t * t * RIM_Z;
-        // Vertical velocity of the quadratic Bezier (used when it reaches the net)
-        b.vz = (2 * k * (cz - z0) + 2 * t * (RIM_Z - cz)) / T;
-        b.spin += dt * 12;
-        if (t > 0.55 && !b.glassHit) {
-          b.glassHit = true;
-          duel.fx.glass = 0.22;
+        y = b.startY + (b.endY - b.startY) * t;
+
+        let screenY;
+        if (dunk) {
+          // Hang above the rim, then throw it down through the hoop
+          screenY = startScreenY + (endScreenY - startScreenY) * Math.pow(t, 1.8);
+          b.spin += dt * 4;
+        } else {
+          // Soft layup: gentle lift over the front iron, then a drop through the net
+          const lift = Math.sin(Math.PI * t) * 14;
+          screenY = startScreenY + (endScreenY - startScreenY) * t - lift;
+          b.spin += dt * 12;
+          if (t > 0.55 && !b.glassHit) {
+            b.glassHit = true;
+            duel.fx.glass = 0.22;
+          }
         }
+
+        z = (y - screenY) / BALL_LIFT;
+        b.vz = -140;                                  // arrives descending into the net
       } else {
         // Real ballistic flight: constant horizontal speed, gravity only in the air.
         // The launch velocity is solved so the ball arrives exactly at rim height (RIM_Z)
@@ -1784,6 +1813,17 @@
     }
 
     function stepLooseBall(b, dt) {
+      // A made basket that has dropped through the net rests below the mesh until
+      // the next possession begins, so the ball never rolls away out of sight.
+      if (b.underNet) {
+        b.x = (typeof b.restX === 'number') ? b.restX : HOOP_X;
+        b.y = (typeof b.restY === 'number') ? b.restY : HOOP_Y + 38;
+        b.z = 0;
+        b.vx = 0;
+        b.vy = 0;
+        b.vz = 0;
+        return;
+      }
       b.vz -= GRAVITY * dt;
       b.x += b.vx * dt;
       b.y += b.vy * dt;
@@ -1804,37 +1844,37 @@
       }
     }
 
-    // A made basket falls through the net: the mesh catches the ball, bleeds off its
-    // momentum, funnels it toward the center of the hoop and limits how fast it can drop.
+    // A made basket falls through the net: the mesh bleeds off its momentum while the
+    // strands funnel it toward the center, then it settles just below the mesh.
     function stepNetDrop(b, dt) {
-      // Mesh drag: the net is porous, so it resists motion instead of stopping it dead
-      const drag = Math.max(0, 1 - 7.5 * dt);
-      b.vx *= drag;
-      b.vy *= drag;
-      // Slight centering force from the strands, so misses that graze the rim still fall through
-      b.vx += (HOOP_X - b.x) * 14 * dt;
-      b.vy += (HOOP_Y - b.y) * 14 * dt;
-
-      b.vz -= GRAVITY * 0.38 * dt;                // gravity, partly supported by the net
-      b.vz = Math.max(b.vz, -125);                // terminal speed through the mesh
-      b.spin -= dt * 4;
-
-      b.x += b.vx * dt;
-      b.y += b.vy * dt;
+      b.vz -= GRAVITY * 0.5 * dt;                 // gravity, partly supported by the net
+      b.vz = Math.max(b.vz, -140);                // terminal speed through the mesh
       b.z += b.vz * dt;
+      b.spin -= dt * 3;
+
+      // Pick a resting spot just below and slightly to the side of the net so the
+      // finisher (who lands under the rim) does not cover the ball.
+      if (typeof b.restX !== 'number') {
+        const shooter = duel.players[b.shooterColor];
+        const side = (shooter && shooter.x > HOOP_X + 4) ? -1 : 1;
+        b.restX = HOOP_X + side * 22;
+        b.restY = HOOP_Y + 38;
+      }
+
+      // Funnel toward that spot as the ball drops out of the mesh
+      const pull = 1 - Math.exp(-dt * 7);
+      b.x += (b.restX - b.x) * pull;
+      b.y += (b.restY - b.y) * pull;
 
       if (b.z <= 0) {
         b.z = 0;
-        if (Math.abs(b.vz) > 14) {
-          b.vz = -b.vz * 0.36;                    // soft first bounce as it clears the net
-          b.vx *= 0.55;
-          b.vy *= 0.55;
-        } else {
-          b.vz = 0;
-          b.vx *= 0.7;
-          b.vy *= 0.7;
-        }
-        b.state = 'LOOSE';                        // hand the rest of the bounce to the floor physics
+        b.x = b.restX;
+        b.y = b.restY;                            // resting spot under the mesh
+        b.vx = 0;
+        b.vy = 0;
+        b.vz = 0;
+        b.underNet = true;
+        b.state = 'LOOSE';                        // rest below the net until the next possession
       }
     }
 
@@ -1850,6 +1890,7 @@
       duel.ball.vy = 0;
       duel.ball.vz = 80;
       duel.ball.shotResolved = true;
+      duel.ball.underNet = false;
 
       const nextOffense = turnoverColor === 'red' ? 'blue' : 'red';
       const payload = {
@@ -1892,9 +1933,12 @@
         const inVx = ((typeof b.endX === 'number' ? b.endX : HOOP_X) - b.startX) / T;
         const inVy = ((typeof b.endY === 'number' ? b.endY : HOOP_Y) - b.startY) / T;
         const arrivalVz = (typeof b.vz === 'number' && b.vz < -20) ? b.vz : -180;
-        b.vx = isDunk ? (Math.random() - 0.5) * 10 : inVx * 0.16;
-        b.vy = isDunk ? (Math.random() - 0.5) * 10 : inVy * 0.16;
-        b.vz = isDunk ? -140 : Math.max(-105, arrivalVz * 0.2);
+        b.vx = isDunk ? (Math.random() - 0.5) * 8 : inVx * 0.12;
+        b.vy = isDunk ? (Math.random() - 0.5) * 6 : 26;
+        b.vz = isDunk ? -150 : Math.max(-110, arrivalVz * 0.2);
+        b.underNet = false;
+        b.restX = null;
+        b.restY = null;
 
         const nextScores = {
           ...duel.scores,
@@ -1936,6 +1980,7 @@
         b.vx = Math.cos(angle) * kick;
         b.vy = Math.sin(angle) * kick;
         b.vz = isDunk ? 120 : 82;
+        b.underNet = false;
 
         const payload = {
           possessionId: duel.possessionId,
@@ -2053,16 +2098,19 @@
         const t = Math.min(1, duel.ball.progress);
         duel.ball.x = duel.ball.startX + (duel.ball.endX - duel.ball.startX) * t;
         duel.ball.y = duel.ball.startY + (duel.ball.endY - duel.ball.startY) * t;
-        duel.ball.z = Math.abs(Math.cos(t * Math.PI)) * 22;
+        duel.ball.z = Math.abs(Math.cos(t * Math.PI)) * 18;
         duel.ball.spin += dt * 14;
 
         if (t >= 1) {
           if (duel.checkStage === 'TO_DEF') {
             duel.checkStage = 'TO_OFF';
-            duel.ball.startX = defP.x;
-            duel.ball.startY = defP.y;
-            duel.ball.endX = offP.x;
-            duel.ball.endY = offP.y;
+            // Return the check pass from the defender's hands back to the offense's hands
+            const defHands = getCheckHandsPoint(defP);
+            const offHands = getCheckHandsPoint(offP);
+            duel.ball.startX = defHands.x;
+            duel.ball.startY = defHands.y;
+            duel.ball.endX = offHands.x;
+            duel.ball.endY = offHands.y;
             duel.ball.progress = 0;
             duel.ball.duration = 0.34;
           } else {
@@ -2505,23 +2553,34 @@
       let elbowOut = 9;
       let raise = 0;                // how far the hand is lifted above the body (arms up)
 
-      if (isOffense && player.finishState === 'AIR') {
+      if (duel.subPhase === 'CHECK') {
+        // Check-ball: both players present their hands out front to receive / return the pass
+        reachOut = 10;
+        forwardReach = 22;
+        elbowOut = 8;
+        raise = 0;
+      } else if (isOffense && player.finishState === 'AIR') {
         // Layup / dunk: arms carry the ball up, then finish at the rim
         const u = Math.min(1, (player.finishT || 0) / (player.finishDur || 0.7));
-        const rise = Math.min(1, u / 0.5);
-        const after = Math.max(0, Math.min(1, (u - 0.5) / 0.5));
-        if (player.finishKind === 'DUNK') {
-          if (u < 0.5) {
-            reachOut = 6; forwardReach = 14 + 18 * rise; elbowOut = 8; raise = 6 + 12 * rise;
-          } else if (isBallHand) {
-            reachOut = 3; forwardReach = 34; elbowOut = 3; raise = 16 - 8 * Math.max(0, after - 0.6) / 0.4;
+        const dunk = player.finishKind === 'DUNK';
+        const rise = smoothstep(Math.min(1, u / (dunk ? 0.44 : 0.5)));
+        const after = Math.max(0, (u - (dunk ? 0.78 : 0.55)) / (dunk ? 0.22 : 0.45));
+        if (dunk) {
+          // Both arms reach high to the rim, then throw the ball down
+          if (isBallHand) {
+            reachOut = 4; forwardReach = 18 + 18 * rise - 8 * after; elbowOut = 3;
+            raise = 8 + 10 * rise - 9 * after;
           } else {
-            reachOut = 9; forwardReach = 28; elbowOut = 6; raise = 14 - 8 * Math.max(0, after - 0.6) / 0.4;
+            reachOut = 10; forwardReach = 14 + 14 * rise - 8 * after; elbowOut = 6;
+            raise = 6 + 8 * rise - 8 * after;
           }
         } else if (isBallHand) {
-          reachOut = 4; forwardReach = 14 + 22 * rise; elbowOut = 5; raise = 5 + 12 * rise - 7 * after;
+          // Lead hand scoops the ball up toward the rim and drops it softly
+          reachOut = 4; forwardReach = 14 + 22 * rise - 10 * after; elbowOut = 5;
+          raise = 5 + 14 * rise - 9 * after;
         } else {
-          reachOut = 15; forwardReach = 10; elbowOut = 9; raise = 2;
+          // Off hand balances / protects in the air
+          reachOut = 16; forwardReach = 8; elbowOut = 10; raise = 2 + 3 * rise;
         }
       } else if (isReleasing) {
         // Arms extend forward toward the hoop on shot release follow-through
@@ -2593,6 +2652,13 @@
       const elbowY = midY + Math.sin(perpAngle) * elbowOut;
 
       return { shoulderX, shoulderY, elbowX, elbowY, handX, handY, raise };
+    }
+
+    // Midpoint between a player's two hands — where check-ball passes start and end
+    function getCheckHandsPoint(player) {
+      const l = getArmJoints(player, 'L');
+      const r = getArmJoints(player, 'R');
+      return { x: (l.handX + r.handX) * 0.5, y: (l.handY + r.handY) * 0.5 };
     }
 
     // Ball position in world space (x, y on the floor + z height), always derived from the carrier's hands
@@ -2815,14 +2881,16 @@
       ctx.fill();
 
       ctx.strokeStyle = glassFlash ? '#fef3c7' : '#ffffff';
-      ctx.lineWidth = glassFlash ? 10 : 8;
+      ctx.lineWidth = glassFlash ? BACKBOARD_THICKNESS + 3 : BACKBOARD_THICKNESS;
+      ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(HOOP_X - BACKBOARD_HALF_W, BOARD_RENDER_Y);
       ctx.lineTo(HOOP_X + BACKBOARD_HALF_W, BOARD_RENDER_Y);
       ctx.stroke();
+      ctx.lineCap = 'butt';
 
       ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 4;
       ctx.beginPath();
       ctx.moveTo(HOOP_X, BOARD_RENDER_Y);
       ctx.lineTo(HOOP_X, RIM_RENDER_Y - RIM_RADIUS);
@@ -2842,7 +2910,7 @@
       // 5. Render Ball UNDER Players (except when it is airborne or inside the hoop)
       const ball = duel.ball;
       const ballThroughHoop = ball.state === 'NET_DROP' || (ball.state === 'SHOT' && ball.progress > 0.92);
-      const isHighShotInFlight = (ball.z || 0) > 24 || ball.state === 'SHOT' || ball.state === 'NET_DROP';
+      const isHighShotInFlight = (ball.z || 0) > 24 || ball.state === 'SHOT' || ball.state === 'NET_DROP' || ball.underNet;
       if (!isHighShotInFlight) {
         drawBasketball(ctx, ball);
       }
