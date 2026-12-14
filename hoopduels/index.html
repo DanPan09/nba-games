@@ -704,6 +704,7 @@
       phase: 'HOME',        // HOME | WAITING | COUNTDOWN | PLAYING | GAME_OVER
       subPhase: 'CHECK',    // CHECK | LIVE | SHOOTING | POPUP
       possessionId: 0,      // Increments every possession to guarantee single resolution
+      pendingResolution: null, // Offense only: last result, re-sent until the defender acknowledges it
       roomCode: '',
       isHost: false,        // Host = Red, Guest = Blue
       channel: null,
@@ -1056,6 +1057,7 @@
       duel.isHost = false;
       duel.hadOpponent = false;
       duel.gameCounted = false;
+      duel.pendingResolution = null;
       duel.keys = { w: false, a: false, s: false, d: false, i: false, j: false, k: false, l: false, space: false };
 
       releaseBrowserSessionLock();
@@ -1231,24 +1233,37 @@
 
       channel.on('broadcast', { event: 'ball_sync' }, ({ payload }) => {
         if (duel.channel !== channel || !payload || !payload.ball) return;
+
+        // The shooter is the single source of truth for a possession. Its result rides along
+        // with ball_sync until we acknowledge it, so a dropped event can never leave the two
+        // clients disagreeing about who has the ball.
+        if (payload.resolution) {
+          applyPossessionResolution(payload.resolution);
+          channel.send({
+            type: 'broadcast',
+            event: 'possession_ack',
+            payload: { possessionId: payload.resolution.possessionId }
+          });
+        }
+
         // The offense owns the ball. Everyone else only adopts *state changes* (shot launched, loose ball...)
         // and then simulates the flight locally, so the ball never lags or detaches from the carrier.
         if (isMyOffense() || duel.subPhase === 'CHECK') return;
         if (payload.offense && payload.offense !== duel.offenseColor) return;
+        // Ignore state that belongs to a possession we have already closed out.
+        if (typeof payload.possessionId === 'number' && payload.possessionId !== duel.possessionId) return;
 
         const nb = payload.ball;
         const b = duel.ball;
         if (nb.state === 'HELD') {
           b.state = 'HELD';                 // position comes from the carrier's hand (computed locally every frame)
         } else if (nb.state !== b.state) {
-          // The shooter's ball has already finished but we are still simulating the flight.
-          // Resolve locally instead of leaving a dead ball lying on the floor.
-          const awaitingResult = b.state === 'SHOT' && !b.shotResolved;
-          if (awaitingResult && (nb.state === 'LOOSE' || nb.state === 'NET_DROP')) {
-            finalizeShotFlight();
+          if (nb.state === 'SHOT') {
+            // Never re-arm a resolved shot from a stale in-flight sync.
+            if (!b.shotResolved) Object.assign(b, nb);
           } else {
-            Object.assign(b, nb);           // adopt launch parameters once
-            if (nb.state === 'SHOT') b.shotResolved = false;
+            Object.assign(b, nb);           // adopt the terminal state (loose ball, net drop...)
+            b.shotResolved = true;
           }
         }
 
@@ -1276,6 +1291,14 @@
       channel.on('broadcast', { event: 'possession_event' }, ({ payload }) => {
         if (duel.channel !== channel || !payload) return;
         applyPossessionResolution(payload);
+      });
+
+      channel.on('broadcast', { event: 'possession_ack' }, ({ payload }) => {
+        if (duel.channel !== channel || !payload) return;
+        // The defender has the result; stop repeating it in ball_sync.
+        if (duel.pendingResolution && payload.possessionId === duel.pendingResolution.possessionId) {
+          duel.pendingResolution = null;
+        }
       });
 
       channel.on('broadcast', { event: 'rematch_choice' }, ({ payload }) => {
@@ -1357,6 +1380,7 @@
 
     function setupPossession(offenseColor) {
       duel.possessionId += 1;
+      duel.pendingResolution = null;
       duel.offenseColor = offenseColor;
       duel.subPhase = 'CHECK';
       duel.checkStage = 'TO_DEF';
@@ -1988,27 +2012,25 @@
         winner: null
       };
 
-      duel.channel?.send({
-        type: 'broadcast',
-        event: 'possession_event',
-        payload
-      });
-
+      // The shooter is the single authority for possession results. Store the payload and
+      // repeat it in every ball_sync until the defender acknowledges (or the next possession
+      // starts), so a dropped broadcast can never desync the two clients.
+      duel.pendingResolution = payload;
+      duel.channel?.send({ type: 'broadcast', event: 'possession_event', payload });
       applyPossessionResolution(payload);
     }
 
     function finalizeShotFlight() {
       const b = duel.ball;
-      if (b.shotResolved) return;
+      // Only the offense resolves the shot. The defender waits for this result (it is repeated
+      // in ball_sync until acknowledged), so the two clients can never resolve it twice.
+      if (!isMyOffense() || b.shotResolved) return;
       b.shotResolved = true;
 
       const shooter = b.shooterColor;
       // Make-it, take-it: on a made basket the scorer keeps the ball; on a miss it changes hands
       const nextOffense = b.shotMade ? shooter : (shooter === 'red' ? 'blue' : 'red');
       const isDunk = b.arcMode === 'DUNK';
-      // Only the offense broadcasts the result. The defender resolves locally as a fallback
-      // (so a dropped event can never leave the ball dead on the floor).
-      const shouldBroadcast = isMyOffense();
 
       if (b.shotMade) {
         // Ball drops cleanly through the net, keeping a little of its arrival momentum.
@@ -2049,7 +2071,8 @@
           winner: hasWon ? shooter : null
         };
 
-        if (shouldBroadcast) duel.channel?.send({ type: 'broadcast', event: 'possession_event', payload });
+        duel.pendingResolution = payload;
+        duel.channel?.send({ type: 'broadcast', event: 'possession_event', payload });
         applyPossessionResolution(payload);
       } else {
         // Missed shot: clang off the iron and rebound back out toward the court
@@ -2081,7 +2104,8 @@
           winner: null
         };
 
-        if (shouldBroadcast) duel.channel?.send({ type: 'broadcast', event: 'possession_event', payload });
+        duel.pendingResolution = payload;
+        duel.channel?.send({ type: 'broadcast', event: 'possession_event', payload });
         applyPossessionResolution(payload);
       }
     }
@@ -2636,9 +2660,9 @@
           b.z = pos.z;
           b.spin += dt * 6;
         } else if (b.state === 'SHOT') {
+          // The defender simulates the flight for smoothness but never resolves it:
+          // the shooter's authoritative result arrives via ball_sync within a frame or two.
           if (b.progress < 1) stepBallShot(b, dt);
-          // The defender resolves locally too, so a missed possession event can't strand the ball
-          if (b.progress >= 1 && !b.shotResolved) finalizeShotFlight();
         } else if (b.state === 'NET_DROP') {
           stepNetDrop(b, dt);
         } else if (b.state === 'LOOSE' || b.state === 'NET_BOUNCE') {
@@ -2682,6 +2706,9 @@
             event: 'ball_sync',
             payload: {
               offense: duel.offenseColor,
+              possessionId: duel.possessionId,
+              // Repeated until the defender acknowledges, so a lost event can't split possession.
+              resolution: duel.pendingResolution,
               ball: {
                 state: b.state,
                 x: Math.round(b.x * 10) / 10,
