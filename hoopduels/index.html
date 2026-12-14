@@ -14,7 +14,7 @@
       margin: 0;
       padding: 0;
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      background: radial-gradient(circle at top, #18181b 0%, #09090b 100%) !important;
+      background: #09090b !important;
       color: #f4f4f5 !important;
       min-height: 100vh;
       overflow-x: hidden;
@@ -22,33 +22,25 @@
 
     .hidden { display: none !important; }
 
-    .court-bg {
-      background-image:
-        radial-gradient(circle at 50% 0%, rgba(249, 115, 22, 0.14) 0%, transparent 60%),
-        linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
-      background-size: 100% 100%, 40px 40px, 40px 40px;
-    }
-
-    .app-shell { display: flex; flex-direction: column; min-height: 100vh; }
+    .app-shell { display: flex; flex-direction: column; min-height: 100vh; background: #09090b; }
     .app-body-row { display: flex; flex-direction: column; flex: 1; min-height: 0; }
     @media (min-width: 768px) {
       .app-body-row { flex-direction: row; }
       .app-sidebar {
         width: 15rem;
         min-height: calc(100vh - 57px);
-        border-right: 1px solid rgba(39, 39, 42, 0.85);
+        border-right: 1px solid #27272a;
         border-bottom: none;
         flex-direction: column;
       }
     }
     .app-sidebar {
-      background: rgba(9, 9, 11, 0.92);
-      border-bottom: 1px solid rgba(39, 39, 42, 0.85);
+      background: #09090b;
+      border-bottom: 1px solid #27272a;
     }
 
     @keyframes popIn {
-      0% { transform: scale(0.95); opacity: 0; }
+      0% { transform: scale(0.96); opacity: 0; }
       100% { transform: scale(1); opacity: 1; }
     }
 
@@ -59,7 +51,7 @@
     }
 
     .animate-pop {
-      animation: popIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      animation: popIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
 
     .animate-count {
@@ -69,10 +61,10 @@
     button { cursor: pointer; }
   </style>
 </head>
-<body class="court-bg app-shell flex flex-col min-h-screen selection:bg-orange-500 selection:text-white">
+<body class="app-shell flex flex-col min-h-screen selection:bg-white selection:text-zinc-950">
 
   <!-- Top Header -->
-  <header class="w-full border-b border-zinc-800/80 bg-zinc-950/80 backdrop-blur-md sticky top-0 z-40">
+  <header class="w-full border-b border-zinc-800 bg-zinc-950 sticky top-0 z-40">
     <div class="w-full px-4 py-3.5 flex items-center justify-center">
       <div class="flex items-center justify-center text-center">
         <h1 class="text-lg sm:text-xl font-black tracking-tight text-white leading-none">Ball Knowledge Central</h1>
@@ -84,7 +76,7 @@
   <div class="app-body-row flex-1 flex flex-col md:flex-row min-w-0">
 
     <!-- Left Game Switcher Sidebar -->
-    <aside class="app-sidebar w-full md:w-60 bg-zinc-950/90 border-b md:border-b-0 md:border-r border-zinc-800/80 backdrop-blur-md flex flex-row md:flex-col justify-between px-4 py-3 md:p-4 shrink-0 z-30">
+    <aside class="app-sidebar w-full md:w-60 bg-zinc-950 border-b md:border-b-0 md:border-r border-zinc-800 flex flex-row md:flex-col justify-between px-4 py-3 md:p-4 shrink-0 z-30">
       <nav aria-label="Game Switcher" class="flex flex-row md:flex-col gap-1.5 flex-1 md:flex-initial overflow-x-auto">
 
         <!-- Home Tab -->
@@ -180,72 +172,91 @@
           <span class="tracking-wide">Heads Up!</span>
         </a>
 
-        <!-- Active Tab: Hoopduels -->
+        <!-- Active Tab: Hoopduels (Game Controller Icon) -->
         <a
           href="/nba-games/hoopduels/"
-          class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-orange-500/15 border border-orange-500/40 text-white font-bold text-sm shadow-sm transition-all shrink-0"
+          class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-white font-bold text-sm transition-all shrink-0"
         >
-          <span class="w-7 h-7 rounded-lg bg-orange-500 text-white flex items-center justify-center shrink-0 shadow shadow-orange-500/30">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-              <circle cx="8" cy="12" r="4" />
-              <circle cx="16" cy="12" r="4" />
+          <span class="w-7 h-7 rounded-lg bg-white text-zinc-950 flex items-center justify-center shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <rect x="2" y="6" width="20" height="12" rx="4" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 12h4M8 10v4" />
+              <circle cx="15.5" cy="11" r="1" fill="currentColor" stroke="none" />
+              <circle cx="17.5" cy="13" r="1" fill="currentColor" stroke="none" />
             </svg>
           </span>
           <span class="tracking-wide">Hoopduels</span>
-          <span class="ml-auto hidden md:inline-block w-2 h-2 rounded-full bg-orange-400"></span>
+          <span class="ml-auto hidden md:inline-block w-2 h-2 rounded-full bg-white"></span>
         </a>
       </nav>
 
       <!-- Sidebar Footer Info (Desktop) -->
-      <div class="hidden md:block pt-4 border-t border-zinc-800/80 text-[11px] text-zinc-500 space-y-1">
+      <div class="hidden md:block pt-4 border-t border-zinc-800 text-[11px] text-zinc-500 space-y-1">
         <div class="flex items-center justify-between">
-          <span>Mode</span>
-          <span class="text-zinc-300 font-semibold">1v1 Online</span>
+          <span>Games Played</span>
+          <span id="sidebar-games-played" class="text-white font-mono font-bold">0</span>
         </div>
-        <div class="font-mono text-orange-400/90 text-xs">REALTIME LOBBY</div>
+        <div class="font-mono text-zinc-400 text-xs">1V1 ONLINE</div>
       </div>
     </aside>
 
     <!-- Main Workspace Column -->
-    <div class="flex-1 flex flex-col justify-between min-w-0">
+    <div class="flex-1 flex flex-col justify-between min-w-0 bg-zinc-950">
 
       <!-- Main Content Container -->
       <main class="flex-1 w-full max-w-3xl mx-auto px-4 py-6 sm:py-8 flex flex-col items-center justify-center">
 
-        <!-- SCREEN 1: HOME SCREEN (CREATE OR JOIN) -->
-        <section id="home-screen" class="w-full max-w-md bg-zinc-900/90 border border-zinc-800 rounded-3xl p-6 sm:p-8 shadow-2xl animate-pop">
+        <!-- SCREEN 1: HOME SCREEN (STACK OF 4 BUTTONS) -->
+        <section id="home-screen" class="w-full max-w-md bg-zinc-900 border border-zinc-800 rounded-3xl p-6 sm:p-8 animate-pop">
           <div class="text-center mb-6">
             <h2 class="text-3xl sm:text-4xl font-black tracking-tight text-white mb-2">
-              Hoop<span class="text-orange-500">duels</span>
+              Hoop<span class="text-zinc-400">duels</span>
             </h2>
-            <p class="text-xs sm:text-sm text-zinc-400 font-medium">
-              Online 1v1 lobby • Create a room or join a friend
-            </p>
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-zinc-950 border border-zinc-800 font-mono text-xs font-bold text-zinc-300">
+              <span>Games Played:</span>
+              <span id="home-games-played" class="text-white">0</span>
+            </div>
           </div>
 
-          <!-- Primary Create / Join Buttons -->
-          <div class="grid grid-cols-2 gap-3 mb-4">
+          <!-- Stack of Four Menu Buttons -->
+          <div class="flex flex-col gap-3">
             <button
-              id="btn-create-lobby"
+              id="btn-story-mode"
+              type="button"
+              class="w-full py-4 px-5 rounded-2xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 hover:border-zinc-600 text-zinc-200 font-black text-sm sm:text-base uppercase tracking-wider transition-all"
+            >
+              Story Mode
+            </button>
+
+            <button
+              id="btn-my-player"
+              type="button"
+              class="w-full py-4 px-5 rounded-2xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 hover:border-zinc-600 text-zinc-200 font-black text-sm sm:text-base uppercase tracking-wider transition-all"
+            >
+              My Player
+            </button>
+
+            <button
+              id="btn-create-pvp"
               type="button"
               onclick="createLobby()"
-              class="py-4 px-4 rounded-2xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-400 hover:to-amber-400 text-zinc-950 font-black text-sm sm:text-base uppercase tracking-wider shadow-lg shadow-orange-500/20 transition-all"
+              class="w-full py-4 px-5 rounded-2xl bg-white hover:bg-zinc-200 text-zinc-950 font-black text-sm sm:text-base uppercase tracking-wider transition-all"
             >
-              Create
+              Create PVP
             </button>
 
             <button
-              id="btn-toggle-join"
+              id="btn-join-pvp"
               type="button"
               onclick="toggleJoinPanel()"
-              class="py-4 px-4 rounded-2xl bg-zinc-950 hover:bg-zinc-800 border-2 border-zinc-700 hover:border-orange-500/60 text-white font-black text-sm sm:text-base uppercase tracking-wider transition-all"
+              class="w-full py-4 px-5 rounded-2xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 hover:border-zinc-500 text-white font-black text-sm sm:text-base uppercase tracking-wider transition-all"
             >
-              Join
+              Join PVP
             </button>
           </div>
 
-          <!-- Expandable Join Code Box -->
-          <div id="join-panel" class="hidden bg-zinc-950/90 border border-zinc-800 rounded-2xl p-4 space-y-3 animate-pop">
+          <!-- Expandable Join PVP Code Box -->
+          <div id="join-panel" class="hidden mt-4 bg-zinc-950 border border-zinc-800 rounded-2xl p-4 space-y-3 animate-pop">
             <label for="input-room-code" class="block text-[11px] font-black uppercase tracking-wider text-zinc-400">
               Enter 4-Letter Lobby Code
             </label>
@@ -257,31 +268,31 @@
                 placeholder="ABCD"
                 oninput="this.value = this.value.toUpperCase().replace(/[^A-Z0-9]/g, '')"
                 onkeydown="if(event.key === 'Enter') { event.preventDefault(); submitJoinCode(); }"
-                class="flex-1 min-w-0 px-4 py-3 rounded-xl bg-zinc-900 border border-zinc-700 focus:border-orange-500 focus:outline-none text-white font-mono font-black text-xl tracking-[0.25em] text-center uppercase"
+                class="flex-1 min-w-0 px-4 py-3 rounded-xl bg-zinc-900 border border-zinc-700 focus:border-white focus:outline-none text-white font-mono font-black text-xl tracking-[0.25em] text-center uppercase"
               />
               <button
                 id="btn-submit-join"
                 type="button"
                 onclick="submitJoinCode()"
-                class="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs sm:text-sm uppercase tracking-wider transition shrink-0"
+                class="px-5 py-3 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 font-black text-xs sm:text-sm uppercase tracking-wider transition shrink-0"
               >
-                Join Lobby
+                Join
               </button>
             </div>
           </div>
 
-          <p id="home-status-error" class="hidden mt-3 text-center text-xs font-bold text-red-400"></p>
+          <p id="home-status-error" class="hidden mt-3 text-center text-xs font-bold text-zinc-300 bg-zinc-950 border border-zinc-700 rounded-xl py-2.5 px-3"></p>
         </section>
 
-        <!-- SCREEN 2: LOBBY WAITING ROOM (WAITING FOR OPPONENT) -->
-        <section id="waiting-screen" class="hidden w-full max-w-md bg-zinc-900/90 border border-zinc-800 rounded-3xl p-6 sm:p-8 shadow-2xl text-center animate-pop space-y-5">
+        <!-- SCREEN 2: LOBBY WAITING ROOM -->
+        <section id="waiting-screen" class="hidden w-full max-w-md bg-zinc-900 border border-zinc-800 rounded-3xl p-6 sm:p-8 text-center animate-pop space-y-5">
           <div class="space-y-1">
-            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-orange-500/10 border border-orange-500/30 text-orange-400 text-[11px] font-black uppercase tracking-widest">
-              <span class="w-2 h-2 rounded-full bg-orange-400 animate-ping"></span>
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-zinc-950 border border-zinc-700 text-zinc-300 text-[11px] font-black uppercase tracking-widest">
+              <span class="w-2 h-2 rounded-full bg-white animate-ping"></span>
               Waiting for Opponent (1/2)
             </div>
             <h2 class="text-2xl sm:text-3xl font-black text-white pt-1">
-              Lobby Ready
+              PVP Lobby Ready
             </h2>
             <p class="text-xs text-zinc-400">
               Share this code or invite link. Match starts automatically when Player 2 joins.
@@ -291,7 +302,7 @@
           <!-- Big Room Code Display -->
           <div class="bg-zinc-950 border border-zinc-800 rounded-2xl p-4 space-y-3">
             <div class="text-[10px] font-black uppercase tracking-widest text-zinc-500">Room Code</div>
-            <div id="lobby-code-display" class="font-mono text-4xl sm:text-5xl font-black tracking-[0.25em] text-orange-400 pl-2">
+            <div id="lobby-code-display" class="font-mono text-4xl sm:text-5xl font-black tracking-[0.25em] text-white pl-2">
               ----
             </div>
 
@@ -306,7 +317,7 @@
               <button
                 type="button"
                 onclick="copyInviteLink()"
-                class="py-2.5 px-3 rounded-xl bg-orange-500/15 hover:bg-orange-500/25 border border-orange-500/40 text-xs font-bold text-orange-300 transition"
+                class="py-2.5 px-3 rounded-xl bg-white hover:bg-zinc-200 text-xs font-bold text-zinc-950 transition"
               >
                 Copy Join Link
               </button>
@@ -316,7 +327,7 @@
           <button
             type="button"
             onclick="leaveLobbyVoluntarily()"
-            class="w-full py-3 px-4 rounded-xl bg-zinc-950 hover:bg-red-950/40 border border-zinc-800 hover:border-red-500/50 text-zinc-400 hover:text-red-300 text-xs font-bold uppercase tracking-wider transition"
+            class="w-full py-3 px-4 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 hover:border-zinc-600 text-zinc-400 hover:text-white text-xs font-bold uppercase tracking-wider transition"
           >
             Cancel &amp; Return Home
           </button>
@@ -326,12 +337,12 @@
         <section id="arena-screen" class="hidden w-full space-y-4 animate-pop">
 
           <!-- Top Match HUD -->
-          <div class="bg-zinc-900/90 border border-zinc-800 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-xl">
+          <div class="bg-zinc-900 border border-zinc-800 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-3">
               <span class="px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-800 font-mono text-xs font-black text-zinc-300">
-                ROOM: <span id="hud-room-code" class="text-orange-400">----</span>
+                ROOM: <span id="hud-room-code" class="text-white">----</span>
               </span>
-              <span id="hud-player-badge" class="px-2.5 py-1 rounded-lg bg-red-500/15 border border-red-500/40 font-mono text-xs font-black text-red-300">
+              <span id="hud-player-badge" class="px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-700 font-mono text-xs font-black text-white">
                 YOU: RED BALL
               </span>
             </div>
@@ -343,7 +354,7 @@
               <button
                 type="button"
                 onclick="leaveLobbyVoluntarily()"
-                class="px-3 py-1.5 rounded-lg bg-zinc-950 hover:bg-red-950/50 border border-zinc-800 hover:border-red-500/50 text-xs font-bold text-zinc-300 hover:text-red-300 transition"
+                class="px-3 py-1.5 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 hover:border-zinc-600 text-xs font-bold text-zinc-300 hover:text-white transition"
               >
                 Leave
               </button>
@@ -351,18 +362,18 @@
           </div>
 
           <!-- Arena Canvas Wrapper -->
-          <div class="relative w-full aspect-video bg-zinc-950 border-2 border-zinc-800 rounded-3xl overflow-hidden shadow-2xl">
+          <div class="relative w-full aspect-video bg-zinc-950 border-2 border-zinc-800 rounded-3xl overflow-hidden">
             <canvas id="duel-canvas" width="800" height="450" class="w-full h-full block"></canvas>
 
             <!-- 3, 2, 1 Countdown Overlay -->
-            <div id="countdown-overlay" class="hidden absolute inset-0 bg-zinc-950/70 backdrop-blur-[2px] flex flex-col items-center justify-center z-20">
-              <div class="text-xs font-black uppercase tracking-[0.25em] text-zinc-300 mb-2">
+            <div id="countdown-overlay" class="hidden absolute inset-0 bg-zinc-950/80 flex flex-col items-center justify-center z-20">
+              <div class="text-xs font-black uppercase tracking-[0.25em] text-zinc-400 mb-2">
                 Get Ready
               </div>
-              <div id="countdown-number" class="font-mono text-7xl sm:text-8xl font-black text-orange-400 drop-shadow-lg">
+              <div id="countdown-number" class="font-mono text-7xl sm:text-8xl font-black text-white">
                 3
               </div>
-              <div id="countdown-role-hint" class="mt-3 px-3.5 py-1 rounded-full bg-zinc-900/90 border border-zinc-700 text-xs font-bold text-zinc-200">
+              <div id="countdown-role-hint" class="mt-3 px-3.5 py-1 rounded-full bg-zinc-900 border border-zinc-700 text-xs font-bold text-zinc-200">
                 Use W A S D to move
               </div>
             </div>
@@ -374,14 +385,14 @@
 
       <!-- Footer -->
       <footer class="w-full py-3.5 text-center text-xs text-zinc-500 border-t border-zinc-900 px-4">
-        <span>Hoopduels 1v1 Sandbox • Use W A S D to move your ball</span>
+        <span>Hoopduels • Use W A S D to move your ball</span>
       </footer>
 
     </div>
   </div>
 
   <!-- Notification Toast Banner -->
-  <div id="toast-banner" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-xl bg-zinc-950 border border-zinc-700 text-xs sm:text-sm font-bold text-white shadow-2xl text-center max-w-[92vw]"></div>
+  <div id="toast-banner" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-xl bg-zinc-900 border border-zinc-700 text-xs sm:text-sm font-bold text-white text-center max-w-[92vw]"></div>
 
   <script>
     /**
@@ -392,9 +403,154 @@
 
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    const myPlayerId = (window.crypto && crypto.randomUUID)
+    /**
+     * Single-Browser Identity, Cross-Tab Lock & Persistent Games Played Storage
+     */
+    const STORAGE_KEYS = {
+      browserId: 'hoopduels_browser_id_v1',
+      gamesPlayed: 'hoopduels_games_played_v1',
+      activeSession: 'hoopduels_active_session_v1'
+    };
+
+    const _memoryStore = {};
+    const tabId = (window.crypto && crypto.randomUUID)
       ? crypto.randomUUID()
-      : 'p_' + Math.random().toString(36).slice(2) + Date.now();
+      : 'tab_' + Math.random().toString(36).slice(2) + Date.now();
+
+    function readStorage(key) {
+      try {
+        const v = window.localStorage.getItem(key);
+        if (v !== null) return v;
+      } catch (_) {}
+      return Object.prototype.hasOwnProperty.call(_memoryStore, key) ? _memoryStore[key] : null;
+    }
+
+    function writeStorage(key, val) {
+      const str = String(val);
+      _memoryStore[key] = str;
+      try {
+        window.localStorage.setItem(key, str);
+      } catch (_) {}
+    }
+
+    function removeStorage(key) {
+      delete _memoryStore[key];
+      try {
+        window.localStorage.removeItem(key);
+      } catch (_) {}
+    }
+
+    // Persistent ID shared by all tabs in this single browser
+    function getBrowserId() {
+      let id = readStorage(STORAGE_KEYS.browserId);
+      if (!id) {
+        id = (window.crypto && crypto.randomUUID)
+          ? crypto.randomUUID()
+          : 'browser_' + Math.random().toString(36).slice(2) + Date.now();
+        writeStorage(STORAGE_KEYS.browserId, id);
+      }
+      return id;
+    }
+
+    const myBrowserId = getBrowserId();
+
+    // Persistent Games Played counter saved on this browser
+    function getGamesPlayed() {
+      const raw = parseInt(readStorage(STORAGE_KEYS.gamesPlayed) || '0', 10);
+      return Number.isFinite(raw) && raw >= 0 ? raw : 0;
+    }
+
+    function renderGamesPlayed() {
+      const count = String(getGamesPlayed());
+      const homeEl = document.getElementById('home-games-played');
+      const sideEl = document.getElementById('sidebar-games-played');
+      if (homeEl) homeEl.textContent = count;
+      if (sideEl) sideEl.textContent = count;
+    }
+
+    function incrementGamesPlayed() {
+      const next = getGamesPlayed() + 1;
+      writeStorage(STORAGE_KEYS.gamesPlayed, next);
+      renderGamesPlayed();
+      broadcastTabMessage({ type: 'games_updated', count: next });
+    }
+
+    // Cross-tab lock so this browser can only join one lobby/game at a time
+    const LOCK_TTL_MS = 7000;
+    let lockHeartbeatTimer = null;
+    const browserChannel = ('BroadcastChannel' in window)
+      ? new BroadcastChannel('hoopduels_browser_channel')
+      : null;
+
+    function broadcastTabMessage(msg) {
+      try {
+        browserChannel?.postMessage({ ...msg, fromTab: tabId });
+      } catch (_) {}
+    }
+
+    function isAnotherTabActiveInBrowser() {
+      try {
+        const raw = readStorage(STORAGE_KEYS.activeSession);
+        if (!raw) return false;
+        const parsed = JSON.parse(raw);
+        if (!parsed || !parsed.tabId || parsed.tabId === tabId) return false;
+        return (Date.now() - (parsed.updatedAt || 0)) < LOCK_TTL_MS;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function claimBrowserSessionLock(roomCode) {
+      if (isAnotherTabActiveInBrowser()) return false;
+      const payload = { tabId, browserId: myBrowserId, roomCode, updatedAt: Date.now() };
+      writeStorage(STORAGE_KEYS.activeSession, JSON.stringify(payload));
+      clearInterval(lockHeartbeatTimer);
+      lockHeartbeatTimer = setInterval(() => {
+        if (duel.phase === 'HOME') {
+          releaseBrowserSessionLock();
+          return;
+        }
+        writeStorage(STORAGE_KEYS.activeSession, JSON.stringify({
+          tabId,
+          browserId: myBrowserId,
+          roomCode: duel.roomCode,
+          updatedAt: Date.now()
+        }));
+      }, 2000);
+      return true;
+    }
+
+    function releaseBrowserSessionLock() {
+      clearInterval(lockHeartbeatTimer);
+      lockHeartbeatTimer = null;
+      try {
+        const raw = readStorage(STORAGE_KEYS.activeSession);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.tabId === tabId) {
+            removeStorage(STORAGE_KEYS.activeSession);
+          }
+        }
+      } catch (_) {
+        removeStorage(STORAGE_KEYS.activeSession);
+      }
+    }
+
+    if (browserChannel) {
+      browserChannel.onmessage = (e) => {
+        const data = e?.data;
+        if (!data || data.fromTab === tabId) return;
+        if (data.type === 'games_updated') {
+          renderGamesPlayed();
+        }
+      };
+    }
+
+    window.addEventListener('storage', (e) => {
+      if (e.key === STORAGE_KEYS.gamesPlayed) {
+        renderGamesPlayed();
+      }
+    });
 
     /**
      * Arena & Game Constants
@@ -402,7 +558,7 @@
     const ARENA_WIDTH = 800;
     const ARENA_HEIGHT = 450;
     const BALL_RADIUS = 22;
-    const BALL_SPEED = 320; // pixels per second
+    const BALL_SPEED = 320;
 
     const duel = {
       phase: 'HOME',        // HOME | WAITING | COUNTDOWN | PLAYING
@@ -410,6 +566,7 @@
       isHost: false,        // Host = Red Ball, Guest = Blue Ball
       channel: null,
       hadOpponent: false,
+      gameCounted: false,
       joinedAt: 0,
 
       countdownTimer: null,
@@ -419,7 +576,6 @@
 
       keys: { w: false, a: false, s: false, d: false },
 
-      // Red = Host (left spawn), Blue = Guest (right spawn)
       red: { x: 200, y: 225, targetX: 200, targetY: 225 },
       blue: { x: 600, y: 225, targetX: 600, targetY: 225 }
     };
@@ -435,6 +591,7 @@
     }
 
     function toggleJoinPanel() {
+      clearHomeError();
       const panel = document.getElementById('join-panel');
       panel.classList.toggle('hidden');
       if (!panel.classList.contains('hidden')) {
@@ -459,8 +616,8 @@
       const banner = document.getElementById('toast-banner');
       banner.textContent = msg;
       banner.className = isAlert
-        ? 'fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-xl bg-red-950 border border-red-500/70 text-xs sm:text-sm font-bold text-red-100 shadow-2xl text-center max-w-[92vw]'
-        : 'fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-xl bg-zinc-950 border border-zinc-700 text-xs sm:text-sm font-bold text-white shadow-2xl text-center max-w-[92vw]';
+        ? 'fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-xl bg-zinc-900 border border-white text-xs sm:text-sm font-bold text-white text-center max-w-[92vw]'
+        : 'fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-xl bg-zinc-900 border border-zinc-700 text-xs sm:text-sm font-bold text-zinc-100 text-center max-w-[92vw]';
       banner.classList.remove('hidden');
       clearTimeout(toastTimeout);
       toastTimeout = setTimeout(() => banner.classList.add('hidden'), 3600);
@@ -507,16 +664,24 @@
     }
 
     /**
-     * Create & Join Lobby Actions
+     * Create PVP & Join PVP Actions
      */
     function createLobby() {
       clearHomeError();
+      if (isAnotherTabActiveInBrowser()) {
+        showHomeError('You already have an active Hoopduels lobby open in another tab on this browser.');
+        return;
+      }
       const code = generateRoomCode();
       connectToLobby(code, true);
     }
 
     function submitJoinCode() {
       clearHomeError();
+      if (isAnotherTabActiveInBrowser()) {
+        showHomeError('You already have an active Hoopduels lobby open in another tab on this browser.');
+        return;
+      }
       const raw = document.getElementById('input-room-code').value.trim().toUpperCase();
       if (raw.length !== 4) {
         showHomeError('Please enter a valid 4-character room code.');
@@ -545,8 +710,10 @@
       duel.roomCode = '';
       duel.isHost = false;
       duel.hadOpponent = false;
+      duel.gameCounted = false;
       duel.keys = { w: false, a: false, s: false, d: false };
 
+      releaseBrowserSessionLock();
       if (clearUrl) syncUrlRoomParam('');
     }
 
@@ -564,43 +731,67 @@
     }
 
     /**
-     * Connect to Supabase Realtime Channel
+     * Connect to Supabase Realtime Channel (Enforces 1 Join Per Browser)
      */
     async function connectToLobby(code, asHost) {
       await teardownLobby(false);
+
+      if (!claimBrowserSessionLock(code)) {
+        syncUrlRoomParam('');
+        showScreen('home-screen');
+        showHomeError('You can only join Hoopduels once per browser. Close your other active tab first.');
+        return;
+      }
 
       duel.roomCode = code;
       duel.isHost = asHost;
       duel.joinedAt = Date.now();
       duel.phase = 'WAITING';
       duel.hadOpponent = false;
+      duel.gameCounted = false;
 
       syncUrlRoomParam(code);
       document.getElementById('lobby-code-display').textContent = code;
       showScreen('waiting-screen');
 
+      // Key presence by myBrowserId so the same browser can never join twice
       const channel = sb.channel(`hoopduels:${code}`, {
         config: {
-          presence: { key: myPlayerId },
+          presence: { key: myBrowserId },
           broadcast: { self: false }
         }
       });
 
       duel.channel = channel;
 
-      // 1. Presence Sync: Detect 2nd player joining, full rooms, or disconnects
+      // 1. Presence Sync: Enforce 1 browser once, 2-player max, and detect opponent join/leave
       channel.on('presence', { event: 'sync' }, () => {
         if (duel.channel !== channel) return;
         const pState = channel.presenceState();
-        const playerKeys = Object.keys(pState);
+        const browserKeys = Object.keys(pState);
+
+        // Reject if this exact browser already has more than 1 presence entry in this room
+        const myEntries = pState[myBrowserId] || [];
+        if (myEntries.length > 1) {
+          const earliestTab = myEntries.reduce((min, cur) =>
+            (cur.joinedAt || 0) < (min.joinedAt || 0) ? cur : min, myEntries[0]
+          );
+          if (earliestTab.tabId !== tabId) {
+            teardownLobby(true).then(() => {
+              showScreen('home-screen');
+              showHomeError('This browser has already joined this lobby.');
+            });
+            return;
+          }
+        }
 
         // Enforce 2-player maximum
-        if (playerKeys.length > 2) {
-          const sorted = playerKeys
+        if (browserKeys.length > 2) {
+          const sorted = browserKeys
             .map((k) => ({ key: k, joinedAt: pState[k]?.[0]?.joinedAt || 0 }))
             .sort((a, b) => a.joinedAt - b.joinedAt);
           const allowed = sorted.slice(0, 2).map((item) => item.key);
-          if (!allowed.includes(myPlayerId)) {
+          if (!allowed.includes(myBrowserId)) {
             teardownLobby(true).then(() => {
               showScreen('home-screen');
               showNotification('That lobby is already full (2/2 players).', true);
@@ -610,17 +801,16 @@
         }
 
         // Opponent left mid-countdown or mid-game
-        if (duel.hadOpponent && playerKeys.length < 2) {
+        if (duel.hadOpponent && browserKeys.length < 2) {
           handleOpponentLeft();
           return;
         }
 
-        // Both players are present! Start the 3, 2, 1 countdown
-        if (playerKeys.length === 2 && duel.phase === 'WAITING') {
+        // Both distinct browsers are present! Start the 3, 2, 1 countdown
+        if (browserKeys.length === 2 && duel.phase === 'WAITING') {
           duel.hadOpponent = true;
 
-          // Ensure one player is Red (host) and one is Blue (guest) even if both joined via link
-          const sorted = playerKeys
+          const sorted = browserKeys
             .map((k) => ({
               key: k,
               role: pState[k]?.[0]?.role,
@@ -629,13 +819,13 @@
             .sort((a, b) => a.joinedAt - b.joinedAt);
 
           const hostKey = sorted.find((p) => p.role === 'host')?.key || sorted[0].key;
-          duel.isHost = (myPlayerId === hostKey);
+          duel.isHost = (myBrowserId === hostKey);
 
           if (duel.isHost) {
             channel.send({
               type: 'broadcast',
               event: 'match_start',
-              payload: { from: myPlayerId }
+              payload: { from: myBrowserId }
             });
             startCountdownSequence();
           }
@@ -645,7 +835,7 @@
       // 2. Immediate Presence Leave Hook
       channel.on('presence', { event: 'leave' }, ({ key }) => {
         if (duel.channel !== channel) return;
-        if (key && key !== myPlayerId && duel.hadOpponent) {
+        if (key && key !== myBrowserId && duel.hadOpponent) {
           handleOpponentLeft();
         }
       });
@@ -675,6 +865,8 @@
         if (duel.channel !== channel) return;
         if (status === 'SUBSCRIBED') {
           await channel.track({
+            browserId: myBrowserId,
+            tabId,
             role: asHost ? 'host' : 'guest',
             joinedAt: duel.joinedAt
           });
@@ -699,18 +891,20 @@
       duel.phase = 'COUNTDOWN';
       resetBallPositions();
 
-      // Update HUD labels for Red vs Blue
+      if (!duel.gameCounted) {
+        duel.gameCounted = true;
+        incrementGamesPlayed();
+      }
+
       document.getElementById('hud-room-code').textContent = duel.roomCode;
       const badgeEl = document.getElementById('hud-player-badge');
       const hintEl = document.getElementById('countdown-role-hint');
 
       if (duel.isHost) {
         badgeEl.textContent = 'YOU: RED BALL';
-        badgeEl.className = 'px-2.5 py-1 rounded-lg bg-red-500/15 border border-red-500/40 font-mono text-xs font-black text-red-300';
         hintEl.textContent = 'You control the RED ball • Move with W A S D';
       } else {
         badgeEl.textContent = 'YOU: BLUE BALL';
-        badgeEl.className = 'px-2.5 py-1 rounded-lg bg-blue-500/15 border border-blue-500/40 font-mono text-xs font-black text-blue-300';
         hintEl.textContent = 'You control the BLUE ball • Move with W A S D';
       }
 
@@ -784,16 +978,13 @@
       const oppBall = duel.isHost ? duel.blue : duel.red;
       const myColor = duel.isHost ? 'red' : 'blue';
 
-      // Move local ball
       myBall.x = Math.max(BALL_RADIUS, Math.min(ARENA_WIDTH - BALL_RADIUS, myBall.x + vx * BALL_SPEED * dt));
       myBall.y = Math.max(BALL_RADIUS, Math.min(ARENA_HEIGHT - BALL_RADIUS, myBall.y + vy * BALL_SPEED * dt));
 
-      // Smoothly interpolate opponent ball toward latest network target
       const lerpFactor = Math.min(1, dt * 18);
       oppBall.x += (oppBall.targetX - oppBall.x) * lerpFactor;
       oppBall.y += (oppBall.targetY - oppBall.y) * lerpFactor;
 
-      // Broadcast position at ~30Hz when moving (and every 500ms as heartbeat)
       const isMoving = vx !== 0 || vy !== 0;
       const interval = isMoving ? 33 : 500;
       if (duel.channel && now - duel.lastBroadcastTime >= interval) {
@@ -815,53 +1006,42 @@
       if (!canvas) return;
       const ctx = canvas.getContext('2d');
 
-      // Court background
+      // Solid black court background
       ctx.fillStyle = '#09090b';
       ctx.fillRect(0, 0, ARENA_WIDTH, ARENA_HEIGHT);
 
-      // Subtle court lines (half-court line & center circle)
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+      // Monochrome court markings
+      ctx.strokeStyle = '#27272a';
       ctx.lineWidth = 2;
 
-      // Outer border
       ctx.strokeRect(12, 12, ARENA_WIDTH - 24, ARENA_HEIGHT - 24);
 
-      // Half-court line
       ctx.beginPath();
       ctx.moveTo(ARENA_WIDTH / 2, 12);
       ctx.lineTo(ARENA_WIDTH / 2, ARENA_HEIGHT - 12);
       ctx.stroke();
 
-      // Center circle
       ctx.beginPath();
       ctx.arc(ARENA_WIDTH / 2, ARENA_HEIGHT / 2, 60, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Draw Red Ball (Host) & Blue Ball (Guest)
+      // Red Ball (Host) & Blue Ball (Guest)
       drawBall(ctx, duel.red.x, duel.red.y, '#ef4444', '#fca5a5', duel.isHost ? 'YOU' : 'P1');
       drawBall(ctx, duel.blue.x, duel.blue.y, '#3b82f6', '#93c5fd', !duel.isHost ? 'YOU' : 'P2');
     }
 
     function drawBall(ctx, x, y, fillHex, strokeHex, label) {
-      // Soft glow
-      ctx.save();
-      ctx.shadowColor = fillHex;
-      ctx.shadowBlur = 16;
-
       ctx.beginPath();
       ctx.arc(x, y, BALL_RADIUS, 0, Math.PI * 2);
       ctx.fillStyle = fillHex;
       ctx.fill();
-      ctx.restore();
 
-      // Crisp rim
       ctx.beginPath();
       ctx.arc(x, y, BALL_RADIUS, 0, Math.PI * 2);
       ctx.lineWidth = 2.5;
       ctx.strokeStyle = strokeHex;
       ctx.stroke();
 
-      // Label
       ctx.fillStyle = '#ffffff';
       ctx.font = '800 11px Inter, sans-serif';
       ctx.textAlign = 'center';
@@ -899,18 +1079,25 @@
     });
 
     window.addEventListener('beforeunload', () => {
+      releaseBrowserSessionLock();
       if (duel.channel) {
         try { duel.channel.untrack(); } catch (_) {}
       }
     });
 
     /**
-     * Auto-Join if Opened via ?room=XXXX Invite Link
+     * Initialize Saved Stats & Auto-Join if Opened via ?room=XXXX Invite Link
      */
     window.addEventListener('DOMContentLoaded', () => {
+      renderGamesPlayed();
       const urlCode = new URLSearchParams(window.location.search).get('room');
       if (urlCode && /^[A-Za-z0-9]{4}$/.test(urlCode.trim())) {
-        connectToLobby(urlCode.trim().toUpperCase(), false);
+        if (isAnotherTabActiveInBrowser()) {
+          syncUrlRoomParam('');
+          showHomeError('You already have an active Hoopduels lobby open in another tab on this browser.');
+        } else {
+          connectToLobby(urlCode.trim().toUpperCase(), false);
+        }
       }
     });
   </script>
