@@ -1263,6 +1263,7 @@
       player.targetFinishT = 0;
       player.finishDur = 0.7;
       player.finishReleased = false;
+      player.contactPushed = false;
     }
 
     function setupPossession(offenseColor) {
@@ -1395,8 +1396,9 @@
         const dy = HOOP_Y - p.y;
         const len = Math.hypot(dx, dy) || 1;
         p.postUp = false;
+        p.contactPushed = false;
         p.moveType = 'contact';
-        p.moveDuration = 0.32;
+        p.moveDuration = 0.34;
         p.moveTimer = p.moveDuration;
         p.moveProgress = 0;
         p.moveDirX = dx / len;
@@ -1948,6 +1950,7 @@
       if (!opp.ballPickedUp) opp.dribblePhase += dt * (spd > 15 ? 14 : 8.5);
 
       if (opp.releaseTimer > 0) opp.releaseTimer = Math.max(0, opp.releaseTimer - dt);
+      if (opp.stunTimer > 0) opp.stunTimer = Math.max(0, opp.stunTimer - dt);
       if (opp.finishState === 'AIR') {
         opp.finishT += dt;
         if (Math.abs(opp.finishT - (opp.targetFinishT || 0)) > 0.12) opp.finishT = opp.targetFinishT || 0;
@@ -2062,8 +2065,12 @@
 
           if (isMyOffense() && !me.ballPickedUp && !me.moveType) {
             if (postHeld) {
-              me.postUp = true;
-              speed = POST_SPEED;
+              // Post-up only engages while you're actually walking into the defender;
+              // holding K on its own shouldn't snap/pivot the player in place.
+              if (rawLen > 0) {
+                me.postUp = true;
+                speed = POST_SPEED;
+              }
             } else if (sprintHeld) {
               speed = SPRINT_SPEED;
               if (rawLen === 0) {
@@ -2114,19 +2121,25 @@
                 moveVy = perpY * lat2 + fwdY * fwd2;
               }
             } else if (me.moveType === 'contact') {
-              // Double 'I' click: walking speed and pushes defender a small distance away
-              moveVx = me.moveDirX * BASE_SPEED;
-              moveVy = me.moveDirY * BASE_SPEED;
+              // Double 'I' click: shoulder bump. Keep walking under your own control (no auto-lunge),
+              // then shove the defender once per contact when you actually reach him.
+              moveVx = dirX * BASE_SPEED;
+              moveVy = dirY * BASE_SPEED;
 
-              const distDef = Math.hypot(opp.x - me.x, opp.y - me.y);
-              if (distDef < PLAYER_RADIUS * 2.4 && opp.stunTimer <= 0) {
-                opp.stunTimer = 0.22;
-                const pushX = me.moveDirX * 24;
-                const pushY = me.moveDirY * 24;
-                opp.x += pushX;
-                opp.y += pushY;
+              const pushDx = opp.x - me.x;
+              const pushDy = opp.y - me.y;
+              const pushDist = Math.hypot(pushDx, pushDy) || 1;
+              if (!me.contactPushed && pushDist < PLAYER_RADIUS * 2.9) {
+                me.contactPushed = true;
+                opp.stunTimer = Math.max(opp.stunTimer || 0, 0.3);
+
+                const pushX = (pushDx / pushDist) * 32;
+                const pushY = (pushDy / pushDist) * 32;
+                opp.x = Math.max(COURT_X + 4, Math.min(COURT_RIGHT - 4, opp.x + pushX));
+                opp.y = Math.max(COURT_Y + 4, Math.min(COURT_BOTTOM - 4, opp.y + pushY));
                 opp.targetX = opp.x;
                 opp.targetY = opp.y;
+
                 duel.channel?.send({
                   type: 'broadcast',
                   event: 'bump_defender',
@@ -2210,8 +2223,10 @@
           opp.targetX = opp.x;
           opp.targetY = opp.y;
 
-          me.x = opp.x - (toHoopX / hLen) * (minSep - 1);
-          me.y = opp.y - (toHoopY / hLen) * (minSep - 1);
+          // No snapping into place: normal body contact holds the gap,
+          // so you still have to keep walking into the defender to back him down.
+          me.x += (bodyDx / bodyDist) * overlap * 0.55;
+          me.y += (bodyDy / bodyDist) * overlap * 0.55;
 
           if (duel.channel && now - duel.lastBackdownSendTime >= 40) {
             duel.lastBackdownSendTime = now;
@@ -2238,7 +2253,10 @@
       } else {
         let desired;
         if (me.postUp) {
-          desired = Math.atan2(me.y - HOOP_Y, me.x - HOOP_X);
+          // Side-on post stance: chest toward the nearest sideline, shoulder/back to the lane
+          const toHoopAngle = Math.atan2(HOOP_Y - me.y, HOOP_X - me.x);
+          const sideSign = me.x >= HOOP_X ? 1 : -1;
+          desired = toHoopAngle + sideSign * (Math.PI / 2);
         } else if (isMyOffense()) {
           desired = Math.atan2(HOOP_Y - me.y, HOOP_X - me.x);
         } else {
@@ -2650,16 +2668,60 @@
       const shake = duel.fx.rim > 0 ? Math.sin(performance.now() * 0.12) * Math.min(1, duel.fx.rim * 3) * 2.5 : 0;
       const rimX = HOOP_X + shake;
 
-      const netDrop = 11 + (duel.fx.net > 0 ? duel.fx.net * 12 : 0);
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
-      ctx.lineWidth = 1.2;
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2;
+      // Realistic tapered net: larger diamond mesh, tucked back inside the rim and hanging deeper
+      const netPulse = duel.fx.net > 0 ? duel.fx.net : 0;
+      const netSway = netPulse > 0 ? Math.sin(performance.now() * 0.02) * netPulse * 3.5 : 0;
+      const netTopY = HOOP_Y - 0.5;
+      const netDepth = 32 + netPulse * 18;
+      const netTopRx = RIM_RADIUS;
+      const netTopRy = RIM_RADIUS;
+      const netMidY = netTopY + netDepth * 0.5;
+      const netBotY = netTopY + netDepth;
+      const netBotRx = RIM_RADIUS * 0.62;
+      const netBotRy = RIM_RADIUS * 0.26;
+      const netMidRx = (netTopRx + netBotRx) / 2;
+      const netMidRy = (netTopRy + netBotRy) / 2;
+      const netStrands = 12;
+      const netStep = (Math.PI * 2) / netStrands;
+      const netPt = (rx, ry, cy, ang) => ({
+        x: rimX + Math.cos(ang) * rx + (netSway * (cy - netTopY)) / netDepth,
+        y: cy + Math.sin(ang) * ry
+      });
+
+      ctx.strokeStyle = 'rgba(244, 244, 245, 0.62)';
+      ctx.lineWidth = 1.3;
+      ctx.lineJoin = 'round';
+
+      // Diagonal strands cross into a diamond lattice between the rim and the bottom of the net
+      for (let i = 0; i < netStrands; i++) {
+        const top = netPt(netTopRx, netTopRy, netTopY, i * netStep);
+        const midA = netPt(netMidRx, netMidRy, netMidY, (i + 0.5) * netStep);
+        const midB = netPt(netMidRx, netMidRy, netMidY, (i - 0.5) * netStep);
+        const bot = netPt(netBotRx, netBotRy, netBotY, i * netStep);
+
         ctx.beginPath();
-        ctx.moveTo(rimX + Math.cos(a) * RIM_RADIUS, HOOP_Y + Math.sin(a) * RIM_RADIUS);
-        ctx.lineTo(rimX + Math.cos(a) * RIM_RADIUS * 0.55, HOOP_Y + netDrop + Math.sin(a) * RIM_RADIUS * 0.3);
+        ctx.moveTo(top.x, top.y);
+        ctx.lineTo(midA.x, midA.y);
+        ctx.lineTo(bot.x, bot.y);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(top.x, top.y);
+        ctx.lineTo(midB.x, midB.y);
+        ctx.lineTo(bot.x, bot.y);
         ctx.stroke();
       }
+
+      // Horizontal rings close the mesh so it reads as a real basketball net
+      const drawNetRing = (rx, ry, cy, alpha) => {
+        ctx.strokeStyle = `rgba(244, 244, 245, ${alpha})`;
+        ctx.beginPath();
+        ctx.ellipse(rimX + (netSway * (cy - netTopY)) / netDepth, cy, rx, ry, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      };
+      drawNetRing(netTopRx, netTopRy, netTopY, 0.42);
+      drawNetRing(netMidRx, netMidRy, netMidY, 0.38);
+      drawNetRing(netBotRx, netBotRy, netBotY, 0.5);
 
       ctx.strokeStyle = '#f97316';
       ctx.lineWidth = 3.5;
