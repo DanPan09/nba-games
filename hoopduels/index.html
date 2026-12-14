@@ -40,7 +40,7 @@
     }
 
     @keyframes popIn {
-      0% { transform: scale(0.96); opacity: 0; }
+      0% { transform: scale(0.95); opacity: 0; }
       100% { transform: scale(1); opacity: 1; }
     }
 
@@ -50,12 +50,22 @@
       100% { transform: scale(1); opacity: 1; }
     }
 
+    @keyframes calloutPop {
+      0% { transform: scale(0.75); opacity: 0; }
+      25% { transform: scale(1.06); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
     .animate-pop {
       animation: popIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
 
     .animate-count {
       animation: pulseCount 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .animate-callout {
+      animation: calloutPop 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
 
     button { cursor: pointer; }
@@ -196,15 +206,15 @@
           <span>Games Played</span>
           <span id="sidebar-games-played" class="text-white font-mono font-bold">0</span>
         </div>
-        <div class="font-mono text-zinc-400 text-xs">1V1 ONLINE</div>
+        <div class="font-mono text-zinc-400 text-xs">1V1 HALFCOURT</div>
       </div>
     </aside>
 
     <!-- Main Workspace Column -->
     <div class="flex-1 flex flex-col justify-between min-w-0 bg-zinc-950">
 
-      <!-- Main Content Container -->
-      <main class="flex-1 w-full max-w-3xl mx-auto px-4 py-6 sm:py-8 flex flex-col items-center justify-center">
+      <!-- Main Content Container (Expanded Width for Full Halfcourt) -->
+      <main class="flex-1 w-full max-w-5xl mx-auto px-3 sm:px-5 py-4 sm:py-6 flex flex-col items-center justify-center">
 
         <!-- SCREEN 1: HOME SCREEN (STACK OF 4 BUTTONS) -->
         <section id="home-screen" class="w-full max-w-md bg-zinc-900 border border-zinc-800 rounded-3xl p-6 sm:p-8 animate-pop">
@@ -333,40 +343,65 @@
           </button>
         </section>
 
-        <!-- SCREEN 3: ARENA (3-2-1 COUNTDOWN + LIVE WASD 2-BALL MOVEMENT) -->
-        <section id="arena-screen" class="hidden w-full space-y-4 animate-pop">
+        <!-- SCREEN 3: HALFCOURT 1V1 ARENA -->
+        <section id="arena-screen" class="hidden w-full flex flex-col items-center gap-3 animate-pop">
 
-          <!-- Top Match HUD -->
-          <div class="bg-zinc-900 border border-zinc-800 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-            <div class="flex items-center gap-3">
-              <span class="px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-800 font-mono text-xs font-black text-zinc-300">
-                ROOM: <span id="hud-room-code" class="text-white">----</span>
+          <!-- Top Scoreboard & Match HUD -->
+          <div class="w-full max-w-[760px] bg-zinc-900 border border-zinc-800 rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+            <!-- Left: Room & Player Role -->
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-800 font-mono text-xs font-black text-zinc-400">
+                ROOM <span id="hud-room-code" class="text-white">----</span>
               </span>
               <span id="hud-player-badge" class="px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-700 font-mono text-xs font-black text-white">
-                YOU: RED BALL
+                YOU: RED
               </span>
             </div>
 
-            <div class="flex items-center gap-3">
-              <span class="hidden sm:inline-block font-mono text-[11px] font-bold text-zinc-400">
-                MOVE: <span class="text-white">W A S D</span>
+            <!-- Center: First to 11 Score Counter -->
+            <div class="flex items-center gap-3 bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-1.5">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>
+                <span class="font-mono text-xs font-bold text-zinc-400">RED</span>
+                <span id="score-red" class="font-mono text-xl sm:text-2xl font-black text-white leading-none">0</span>
+              </div>
+              <span class="font-mono text-xs font-black text-zinc-600">VS</span>
+              <div class="flex items-center gap-2">
+                <span id="score-blue" class="font-mono text-xl sm:text-2xl font-black text-white leading-none">0</span>
+                <span class="font-mono text-xs font-bold text-zinc-400">BLUE</span>
+                <span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span>
+              </div>
+              <span class="hidden sm:inline-block pl-2 border-l border-zinc-800 font-mono text-[10px] font-black uppercase tracking-wider text-zinc-400">
+                1ST TO 11
+              </span>
+            </div>
+
+            <!-- Right: Possession & Leave -->
+            <div class="flex items-center gap-2">
+              <span id="hud-possession" class="px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-800 font-mono text-[11px] font-black text-zinc-200">
+                RED BALL
               </span>
               <button
                 type="button"
                 onclick="leaveLobbyVoluntarily()"
-                class="px-3 py-1.5 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 hover:border-zinc-600 text-xs font-bold text-zinc-300 hover:text-white transition"
+                class="px-3 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 hover:border-zinc-600 text-xs font-bold text-zinc-300 hover:text-white transition"
               >
                 Leave
               </button>
             </div>
           </div>
 
-          <!-- Arena Canvas Wrapper -->
-          <div class="relative w-full aspect-video bg-zinc-950 border-2 border-zinc-800 rounded-3xl overflow-hidden">
-            <canvas id="duel-canvas" width="800" height="450" class="w-full h-full block"></canvas>
+          <!-- Large NBA Halfcourt Canvas Container (50ft x 47ft + Out-of-Bounds Apron) -->
+          <div class="relative w-full max-w-[760px] bg-zinc-950 border-2 border-zinc-800 rounded-3xl overflow-hidden flex items-center justify-center">
+            <canvas
+              id="duel-canvas"
+              width="880"
+              height="832"
+              class="w-full h-auto max-h-[74vh] block mx-auto"
+            ></canvas>
 
-            <!-- 3, 2, 1 Countdown Overlay -->
-            <div id="countdown-overlay" class="hidden absolute inset-0 bg-zinc-950/80 flex flex-col items-center justify-center z-20">
+            <!-- 3, 2, 1 Match Start Countdown Overlay -->
+            <div id="countdown-overlay" class="hidden absolute inset-0 bg-zinc-950/80 flex flex-col items-center justify-center z-20 pointer-events-none">
               <div class="text-xs font-black uppercase tracking-[0.25em] text-zinc-400 mb-2">
                 Get Ready
               </div>
@@ -374,9 +409,31 @@
                 3
               </div>
               <div id="countdown-role-hint" class="mt-3 px-3.5 py-1 rounded-full bg-zinc-900 border border-zinc-700 text-xs font-bold text-zinc-200">
-                Use W A S D to move
+                WASD Move • IJKL Dribble • SPACE Shoot
               </div>
             </div>
+
+            <!-- Large Shot / Turnover / Winner Callout Popup -->
+            <div id="callout-overlay" class="hidden absolute inset-0 flex items-center justify-center z-30 pointer-events-none px-4">
+              <div id="callout-box" class="bg-zinc-950/95 border-2 border-white rounded-3xl px-8 py-6 text-center">
+                <div id="callout-title" class="font-mono text-4xl sm:text-6xl font-black tracking-tight text-white uppercase">
+                  3 POINTER!
+                </div>
+                <div id="callout-sub" class="mt-1.5 font-mono text-xs sm:text-sm font-bold text-zinc-300 uppercase tracking-widest">
+                  +3 PTS • BLUE BALL NEXT
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Compact Controls Reference Strip -->
+          <div class="w-full max-w-[760px] bg-zinc-900 border border-zinc-800 rounded-2xl px-4 py-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 font-mono text-[11px] text-zinc-400">
+            <span><strong class="text-white">WASD</strong> Move</span>
+            <span><strong class="text-white">J / L</strong> Cross / Float</span>
+            <span><strong class="text-white">2×J / 2×L</strong> Spin / Euro</span>
+            <span><strong class="text-white">Hold I / 2×I</strong> Sprint / Contact</span>
+            <span><strong class="text-white">Hold K / 2×K</strong> Retreat / Stepback</span>
+            <span><strong class="text-white">SPACE</strong> Shot Meter</span>
           </div>
 
         </section>
@@ -384,8 +441,8 @@
       </main>
 
       <!-- Footer -->
-      <footer class="w-full py-3.5 text-center text-xs text-zinc-500 border-t border-zinc-900 px-4">
-        <span>Hoopduels • Use W A S D to move your ball</span>
+      <footer class="w-full py-3 text-center text-xs text-zinc-500 border-t border-zinc-900 px-4">
+        <span>Hoopduels • First to 11 • 2s &amp; 3s</span>
       </footer>
 
     </div>
@@ -440,7 +497,6 @@
       } catch (_) {}
     }
 
-    // Persistent ID shared by all tabs in this single browser
     function getBrowserId() {
       let id = readStorage(STORAGE_KEYS.browserId);
       if (!id) {
@@ -454,7 +510,6 @@
 
     const myBrowserId = getBrowserId();
 
-    // Persistent Games Played counter saved on this browser
     function getGamesPlayed() {
       const raw = parseInt(readStorage(STORAGE_KEYS.gamesPlayed) || '0', 10);
       return Number.isFinite(raw) && raw >= 0 ? raw : 0;
@@ -475,7 +530,6 @@
       broadcastTabMessage({ type: 'games_updated', count: next });
     }
 
-    // Cross-tab lock so this browser can only join one lobby/game at a time
     const LOCK_TTL_MS = 7000;
     let lockHeartbeatTimer = null;
     const browserChannel = ('BroadcastChannel' in window)
@@ -553,32 +607,187 @@
     });
 
     /**
-     * Arena & Game Constants
+     * =========================================================================
+     * NBA HALFCOURT GEOMETRY & PROPORTIONS (16 px = 1 ft | 50ft x 47ft Court)
+     * =========================================================================
      */
-    const ARENA_WIDTH = 800;
-    const ARENA_HEIGHT = 450;
-    const BALL_RADIUS = 22;
-    const BALL_SPEED = 320;
+    const CANVAS_W = 880;
+    const CANVAS_H = 832;
+    const COURT_MARGIN = 40;
+    const COURT_X = COURT_MARGIN;               // 40 (Left Sideline)
+    const COURT_Y = COURT_MARGIN;               // 40 (Top Baseline)
+    const COURT_W = 800;                        // 50 ft * 16 px/ft
+    const COURT_H = 752;                        // 47 ft * 16 px/ft
+    const COURT_RIGHT = COURT_X + COURT_W;      // 840 (Right Sideline)
+    const COURT_BOTTOM = COURT_Y + COURT_H;     // 792 (Halfcourt Line)
 
+    const HOOP_X = COURT_X + COURT_W / 2;       // 440
+    const HOOP_Y = COURT_Y + 84;                // 40 + 5.25ft * 16 = 124
+    const RIM_RADIUS = 12;                      // 0.75ft * 16
+    const BACKBOARD_Y = COURT_Y + 64;           // 40 + 4ft * 16 = 104
+    const BACKBOARD_HALF_W = 48;                // 3ft * 16 (6ft wide)
+
+    const PAINT_HALF_W = 128;                   // 8ft * 16 (16ft wide)
+    const PAINT_BOTTOM = COURT_Y + 304;         // 40 + 19ft * 16 = 344
+    const FT_RADIUS = 96;                       // 6ft * 16
+    const RESTRICTED_RADIUS = 64;               // 4ft * 16
+
+    const THREE_CORNER_X_OFFSET = 352;          // 22ft from center (3ft from sideline)
+    const THREE_CORNER_Y = COURT_Y + 224;       // 40 + 14ft * 16 = 264
+    const THREE_ARC_RADIUS = 380;               // 23.75ft * 16
+    const THREE_ARC_ANGLE = Math.asin((THREE_CORNER_Y - HOOP_Y) / THREE_ARC_RADIUS);
+
+    const PLAYER_RADIUS = 18;
+    const BALL_RADIUS = 10;
+    const BASE_SPEED = 225;
+    const SPRINT_SPEED = 335;
+    const RETREAT_SPEED = 195;
+    const WIN_SCORE = 11;
+
+    /**
+     * Game & Physics State
+     */
     const duel = {
-      phase: 'HOME',        // HOME | WAITING | COUNTDOWN | PLAYING
+      phase: 'HOME',        // HOME | WAITING | COUNTDOWN | PLAYING | GAME_OVER
+      subPhase: 'CHECK',    // CHECK | LIVE | SHOOTING | POPUP
       roomCode: '',
-      isHost: false,        // Host = Red Ball, Guest = Blue Ball
+      isHost: false,        // Host = Red, Guest = Blue
       channel: null,
       hadOpponent: false,
       gameCounted: false,
       joinedAt: 0,
 
       countdownTimer: null,
+      calloutTimer: null,
       rafId: null,
       lastFrameTime: 0,
       lastBroadcastTime: 0,
 
-      keys: { w: false, a: false, s: false, d: false },
+      // Score & Possession
+      scores: { red: 0, blue: 0 },
+      offenseColor: 'red',  // 'red' | 'blue'
+      checkStage: 'TO_DEF', // 'TO_DEF' | 'TO_OFF'
+      checkTimer: 0,
 
-      red: { x: 200, y: 225, targetX: 200, targetY: 225 },
-      blue: { x: 600, y: 225, targetX: 600, targetY: 225 }
+      // Input state
+      keys: { w: false, a: false, s: false, d: false, i: false, j: false, k: false, l: false, space: false },
+      lastTapTime: { i: 0, j: 0, k: 0, l: 0 },
+
+      // Players (Characters with two-part arms)
+      players: {
+        red: {
+          color: 'red',
+          x: HOOP_X,
+          y: 590,
+          targetX: HOOP_X,
+          targetY: 590,
+          vx: 0,
+          vy: 0,
+          facing: -Math.PI / 2,
+          ballHand: 'R',
+          dribblePhase: 0,
+          moveType: null,     // 'crossover' | 'float' | 'spin' | 'euro' | 'stepback' | 'contact' | 'finish'
+          moveTimer: 0,
+          moveDuration: 0,
+          moveDirX: 0,
+          moveDirY: 0,
+          spinAngle: 0,
+          stunTimer: 0
+        },
+        blue: {
+          color: 'blue',
+          x: HOOP_X,
+          y: 505,
+          targetX: HOOP_X,
+          targetY: 505,
+          vx: 0,
+          vy: 0,
+          facing: Math.PI / 2,
+          ballHand: 'R',
+          dribblePhase: 0,
+          moveType: null,
+          moveTimer: 0,
+          moveDuration: 0,
+          moveDirX: 0,
+          moveDirY: 0,
+          spinAngle: 0,
+          stunTimer: 0
+        }
+      },
+
+      // Separate Basketball Entity
+      ball: {
+        state: 'CHECK_PASS', // 'HELD' | 'CHECK_PASS' | 'SHOT' | 'LOOSE'
+        x: HOOP_X,
+        y: 590,
+        z: 0,
+        startX: 0,
+        startY: 0,
+        endX: 0,
+        endY: 0,
+        progress: 0,
+        duration: 0.34,
+        shotType: 'MIDDY',   // '3 POINTER' | 'MIDDY' | 'LAYUP' | 'DUNK'
+        shotPoints: 2,
+        shotMade: false,
+        shooterColor: 'red',
+        bounceTimer: 0,
+        bounceVx: 0,
+        bounceVy: 0
+      },
+
+      // NBA 2K-style Curved Shot Meter
+      shotMeter: {
+        active: false,
+        progress: 0,         // 0 to 1
+        speed: 1.35,         // sweeps full meter in ~0.74s
+        greenStart: 0.68,
+        greenEnd: 0.84,
+        isFinish: false,     // true for 1-2 step layup/dunk
+        finishKind: 'LAYUP', // 'LAYUP' | 'DUNK'
+        startX: 0,
+        startY: 0,
+        targetX: HOOP_X,
+        targetY: HOOP_Y,
+        points: 2,
+        shotLabel: 'MIDDY'
+      }
     };
+
+    function getMyColor() {
+      return duel.isHost ? 'red' : 'blue';
+    }
+
+    function getOppColor() {
+      return duel.isHost ? 'blue' : 'red';
+    }
+
+    function isMyOffense() {
+      return duel.offenseColor === getMyColor();
+    }
+
+    /**
+     * Check whether (x, y) is behind the NBA 3-Point Line
+     */
+    function isThreePointLocation(x, y) {
+      if (y <= THREE_CORNER_Y) {
+        return Math.abs(x - HOOP_X) >= THREE_CORNER_X_OFFSET;
+      }
+      const dist = Math.hypot(x - HOOP_X, y - HOOP_Y);
+      return dist >= THREE_ARC_RADIUS;
+    }
+
+    /**
+     * Check whether (x, y) is Out of Bounds
+     */
+    function isOutOfBounds(x, y) {
+      return (
+        x < COURT_X ||
+        x > COURT_RIGHT ||
+        y < COURT_Y ||
+        y > COURT_BOTTOM
+      );
+    }
 
     /**
      * UI Screen Management
@@ -621,6 +830,39 @@
       banner.classList.remove('hidden');
       clearTimeout(toastTimeout);
       toastTimeout = setTimeout(() => banner.classList.add('hidden'), 3600);
+    }
+
+    function updateScoreHud() {
+      document.getElementById('score-red').textContent = String(duel.scores.red);
+      document.getElementById('score-blue').textContent = String(duel.scores.blue);
+      const possEl = document.getElementById('hud-possession');
+      possEl.textContent = duel.offenseColor === 'red' ? 'RED BALL' : 'BLUE BALL';
+    }
+
+    function showCallout(title, sub, durationMs = 1450, onComplete = null) {
+      clearTimeout(duel.calloutTimer);
+      const overlay = document.getElementById('callout-overlay');
+      const box = document.getElementById('callout-box');
+      const titleEl = document.getElementById('callout-title');
+      const subEl = document.getElementById('callout-sub');
+
+      titleEl.textContent = title;
+      subEl.textContent = sub;
+
+      box.classList.remove('animate-callout');
+      void box.offsetWidth;
+      box.classList.add('animate-callout');
+      overlay.classList.remove('hidden');
+
+      duel.calloutTimer = setTimeout(() => {
+        overlay.classList.add('hidden');
+        if (typeof onComplete === 'function') onComplete();
+      }, durationMs);
+    }
+
+    function hideCallout() {
+      clearTimeout(duel.calloutTimer);
+      document.getElementById('callout-overlay').classList.add('hidden');
     }
 
     /**
@@ -693,6 +935,7 @@
     async function teardownLobby(clearUrl = true) {
       clearInterval(duel.countdownTimer);
       duel.countdownTimer = null;
+      hideCallout();
 
       if (duel.rafId) {
         cancelAnimationFrame(duel.rafId);
@@ -707,11 +950,12 @@
       }
 
       duel.phase = 'HOME';
+      duel.subPhase = 'CHECK';
       duel.roomCode = '';
       duel.isHost = false;
       duel.hadOpponent = false;
       duel.gameCounted = false;
-      duel.keys = { w: false, a: false, s: false, d: false };
+      duel.keys = { w: false, a: false, s: false, d: false, i: false, j: false, k: false, l: false, space: false };
 
       releaseBrowserSessionLock();
       if (clearUrl) syncUrlRoomParam('');
@@ -731,7 +975,7 @@
     }
 
     /**
-     * Connect to Supabase Realtime Channel (Enforces 1 Join Per Browser)
+     * Connect to Supabase Realtime Channel
      */
     async function connectToLobby(code, asHost) {
       await teardownLobby(false);
@@ -754,7 +998,6 @@
       document.getElementById('lobby-code-display').textContent = code;
       showScreen('waiting-screen');
 
-      // Key presence by myBrowserId so the same browser can never join twice
       const channel = sb.channel(`hoopduels:${code}`, {
         config: {
           presence: { key: myBrowserId },
@@ -764,13 +1007,13 @@
 
       duel.channel = channel;
 
-      // 1. Presence Sync: Enforce 1 browser once, 2-player max, and detect opponent join/leave
+      // 1. Presence Sync
       channel.on('presence', { event: 'sync' }, () => {
         if (duel.channel !== channel) return;
         const pState = channel.presenceState();
         const browserKeys = Object.keys(pState);
 
-        // Reject if this exact browser already has more than 1 presence entry in this room
+        // Enforce 1 browser once
         const myEntries = pState[myBrowserId] || [];
         if (myEntries.length > 1) {
           const earliestTab = myEntries.reduce((min, cur) =>
@@ -800,13 +1043,13 @@
           }
         }
 
-        // Opponent left mid-countdown or mid-game
+        // Opponent left
         if (duel.hadOpponent && browserKeys.length < 2) {
           handleOpponentLeft();
           return;
         }
 
-        // Both distinct browsers are present! Start the 3, 2, 1 countdown
+        // Both players connected
         if (browserKeys.length === 2 && duel.phase === 'WAITING') {
           duel.hadOpponent = true;
 
@@ -832,7 +1075,7 @@
         }
       });
 
-      // 2. Immediate Presence Leave Hook
+      // 2. Presence Leave Hook
       channel.on('presence', { event: 'leave' }, ({ key }) => {
         if (duel.channel !== channel) return;
         if (key && key !== myBrowserId && duel.hadOpponent) {
@@ -840,7 +1083,7 @@
         }
       });
 
-      // 3. Broadcast Events: Match Start & Live Ball Positions
+      // 3. Broadcast Events
       channel.on('broadcast', { event: 'match_start' }, () => {
         if (duel.channel !== channel) return;
         duel.hadOpponent = true;
@@ -849,15 +1092,38 @@
         }
       });
 
-      channel.on('broadcast', { event: 'ball_pos' }, ({ payload }) => {
+      channel.on('broadcast', { event: 'player_sync' }, ({ payload }) => {
         if (duel.channel !== channel || !payload) return;
-        if (payload.color === 'red') {
-          duel.red.targetX = payload.x;
-          duel.red.targetY = payload.y;
-        } else if (payload.color === 'blue') {
-          duel.blue.targetX = payload.x;
-          duel.blue.targetY = payload.y;
+        const p = duel.players[payload.color];
+        if (!p) return;
+        p.targetX = payload.x;
+        p.targetY = payload.y;
+        p.facing = payload.facing;
+        p.ballHand = payload.ballHand;
+        p.moveType = payload.moveType;
+        p.spinAngle = payload.spinAngle || 0;
+        p.dribblePhase = payload.dribblePhase || 0;
+      });
+
+      channel.on('broadcast', { event: 'ball_sync' }, ({ payload }) => {
+        if (duel.channel !== channel || !payload) return;
+        Object.assign(duel.ball, payload.ball);
+        if (payload.shotMeter) {
+          Object.assign(duel.shotMeter, payload.shotMeter);
         }
+      });
+
+      channel.on('broadcast', { event: 'bump_defender' }, ({ payload }) => {
+        if (duel.channel !== channel || !payload) return;
+        const me = duel.players[getMyColor()];
+        me.x = Math.max(COURT_X + 4, Math.min(COURT_RIGHT - 4, me.x + payload.dx));
+        me.y = Math.max(COURT_Y + 4, Math.min(COURT_BOTTOM - 4, me.y + payload.dy));
+        me.stunTimer = 0.25;
+      });
+
+      channel.on('broadcast', { event: 'possession_event' }, ({ payload }) => {
+        if (duel.channel !== channel || !payload) return;
+        applyPossessionResolution(payload);
       });
 
       // 4. Subscribe & Track Presence
@@ -879,33 +1145,87 @@
     }
 
     /**
-     * 3, 2, 1 Countdown Sequence
+     * =========================================================================
+     * POSSESSION & CHECK-BALL SETUP
+     * =========================================================================
      */
-    function resetBallPositions() {
-      duel.red = { x: 200, y: 225, targetX: 200, targetY: 225 };
-      duel.blue = { x: 600, y: 225, targetX: 600, targetY: 225 };
+    function setupPossession(offenseColor) {
+      duel.offenseColor = offenseColor;
+      duel.subPhase = 'CHECK';
+      duel.checkStage = 'TO_DEF';
+      duel.checkTimer = 0;
+
+      const defenseColor = offenseColor === 'red' ? 'blue' : 'red';
+      const offPlayer = duel.players[offenseColor];
+      const defPlayer = duel.players[defenseColor];
+
+      // Reset Offense at top of key beyond 3pt arc; Defense checking just ahead
+      offPlayer.x = HOOP_X;
+      offPlayer.y = 585;
+      offPlayer.targetX = HOOP_X;
+      offPlayer.targetY = 585;
+      offPlayer.vx = 0;
+      offPlayer.vy = 0;
+      offPlayer.facing = -Math.PI / 2;
+      offPlayer.ballHand = 'R';
+      offPlayer.moveType = null;
+      offPlayer.moveTimer = 0;
+      offPlayer.spinAngle = 0;
+      offPlayer.stunTimer = 0;
+
+      defPlayer.x = HOOP_X;
+      defPlayer.y = 500;
+      defPlayer.targetX = HOOP_X;
+      defPlayer.targetY = 500;
+      defPlayer.vx = 0;
+      defPlayer.vy = 0;
+      defPlayer.facing = Math.PI / 2;
+      defPlayer.moveType = null;
+      defPlayer.moveTimer = 0;
+      defPlayer.spinAngle = 0;
+      defPlayer.stunTimer = 0;
+
+      // Reset shot meter
+      duel.shotMeter.active = false;
+      duel.shotMeter.progress = 0;
+
+      // Start Check-Ball Bounce Pass from Offense to Defender
+      duel.ball.state = 'CHECK_PASS';
+      duel.ball.x = offPlayer.x;
+      duel.ball.y = offPlayer.y;
+      duel.ball.z = 0;
+      duel.ball.startX = offPlayer.x;
+      duel.ball.startY = offPlayer.y;
+      duel.ball.endX = defPlayer.x;
+      duel.ball.endY = defPlayer.y;
+      duel.ball.progress = 0;
+      duel.ball.duration = 0.34;
+
+      updateScoreHud();
     }
 
     function startCountdownSequence() {
       clearInterval(duel.countdownTimer);
       duel.phase = 'COUNTDOWN';
-      resetBallPositions();
+      duel.scores = { red: 0, blue: 0 };
 
       if (!duel.gameCounted) {
         duel.gameCounted = true;
         incrementGamesPlayed();
       }
 
+      setupPossession('red');
+
       document.getElementById('hud-room-code').textContent = duel.roomCode;
       const badgeEl = document.getElementById('hud-player-badge');
       const hintEl = document.getElementById('countdown-role-hint');
 
       if (duel.isHost) {
-        badgeEl.textContent = 'YOU: RED BALL';
-        hintEl.textContent = 'You control the RED ball • Move with W A S D';
+        badgeEl.textContent = 'YOU: RED';
+        hintEl.textContent = 'You are RED • Starting with the ball';
       } else {
-        badgeEl.textContent = 'YOU: BLUE BALL';
-        hintEl.textContent = 'You control the BLUE ball • Move with W A S D';
+        badgeEl.textContent = 'YOU: BLUE';
+        hintEl.textContent = 'You are BLUE • Checking ball first';
       }
 
       showScreen('arena-screen');
@@ -938,7 +1258,289 @@
     }
 
     /**
-     * Live 2-Ball WASD Movement & Canvas Rendering
+     * =========================================================================
+     * OFFENSIVE MOVES (IJKL) & SHOT METER (SPACE)
+     * =========================================================================
+     */
+    function triggerDribbleMove(key, isDoubleTap) {
+      if (duel.phase !== 'PLAYING' || duel.subPhase !== 'LIVE' || !isMyOffense()) return;
+      const p = duel.players[getMyColor()];
+      if (p.moveType === 'finish') return;
+
+      // Double-tap K => Step Back (away from hoop)
+      if (key === 'k' && isDoubleTap) {
+        const dx = p.x - HOOP_X;
+        const dy = p.y - HOOP_Y;
+        const len = Math.hypot(dx, dy) || 1;
+        p.moveType = 'stepback';
+        p.moveDuration = 0.28;
+        p.moveTimer = p.moveDuration;
+        p.moveDirX = dx / len;
+        p.moveDirY = dy / len;
+        return;
+      }
+
+      // Double-tap I => Contact Move (surge toward hoop and bump defenders)
+      if (key === 'i' && isDoubleTap) {
+        const dx = HOOP_X - p.x;
+        const dy = HOOP_Y - p.y;
+        const len = Math.hypot(dx, dy) || 1;
+        p.moveType = 'contact';
+        p.moveDuration = 0.34;
+        p.moveTimer = p.moveDuration;
+        p.moveDirX = dx / len;
+        p.moveDirY = dy / len;
+        return;
+      }
+
+      // J (Left) & L (Right)
+      if (key === 'j' || key === 'l') {
+        const dirSign = key === 'j' ? -1 : 1; // -1 = Left, +1 = Right
+        const targetHand = key === 'j' ? 'L' : 'R';
+        const isSameHand = (p.ballHand === targetHand);
+
+        if (isDoubleTap) {
+          if (isSameHand) {
+            // Same hand double-tap => Eurostep
+            p.moveType = 'euro';
+            p.moveDuration = 0.42;
+            p.moveTimer = p.moveDuration;
+            p.moveDirX = dirSign;
+            p.moveDirY = -1; // toward basket
+          } else {
+            // Opposite hand double-tap => Spin Move
+            p.moveType = 'spin';
+            p.moveDuration = 0.38;
+            p.moveTimer = p.moveDuration;
+            p.moveDirX = dirSign;
+            p.moveDirY = -0.55;
+            p.ballHand = targetHand;
+          }
+        } else {
+          if (isSameHand) {
+            // Same hand single-tap => Float Dribble outward
+            p.moveType = 'float';
+            p.moveDuration = 0.26;
+            p.moveTimer = p.moveDuration;
+            p.moveDirX = dirSign;
+            p.moveDirY = 0;
+          } else {
+            // Opposite hand single-tap => Crossover
+            p.ballHand = targetHand;
+            p.moveType = 'crossover';
+            p.moveDuration = 0.22;
+            p.moveTimer = p.moveDuration;
+            p.moveDirX = dirSign;
+            p.moveDirY = -0.2;
+          }
+        }
+      }
+    }
+
+    function startShotAttempt() {
+      if (duel.phase !== 'PLAYING' || duel.subPhase !== 'LIVE' || !isMyOffense()) return;
+
+      const p = duel.players[getMyColor()];
+      const def = duel.players[getOppColor()];
+
+      const distToHoop = Math.hypot(p.x - HOOP_X, p.y - HOOP_Y);
+      const distToDef = Math.hypot(p.x - def.x, p.y - def.y);
+      const isThree = isThreePointLocation(p.x, p.y);
+
+      // Check for Downhill Sprint 1-2 Step Layup or Dunk
+      const isSprintingDownhill = duel.keys.i && (p.vy < -20 || distToHoop < 190);
+      const isFinishRange = !isThree && distToHoop <= 195 && (isSprintingDownhill || distToHoop <= 115);
+
+      duel.subPhase = 'SHOOTING';
+      duel.shotMeter.active = true;
+      duel.shotMeter.progress = 0;
+      duel.shotMeter.startX = p.x;
+      duel.shotMeter.startY = p.y;
+      duel.shotMeter.targetX = HOOP_X;
+      duel.shotMeter.targetY = HOOP_Y;
+
+      if (isFinishRange) {
+        const isOpen = distToDef > 92;
+        const finishKind = isOpen ? 'DUNK' : 'LAYUP';
+        duel.shotMeter.isFinish = true;
+        duel.shotMeter.finishKind = finishKind;
+        duel.shotMeter.points = 2;
+        duel.shotMeter.shotLabel = finishKind;
+        duel.shotMeter.speed = 1.45;
+
+        // Generous green window for layups & dunks, slightly wider when open
+        const windowSize = isOpen ? 0.28 : 0.21;
+        duel.shotMeter.greenStart = 0.62;
+        duel.shotMeter.greenEnd = 0.62 + windowSize;
+
+        // Trigger 1-2 step drive toward the hoop
+        p.moveType = 'finish';
+        p.moveDuration = 0.65;
+        p.moveTimer = p.moveDuration;
+        const dx = HOOP_X - p.x;
+        const dy = (HOOP_Y + 26) - p.y;
+        const len = Math.hypot(dx, dy) || 1;
+        p.moveDirX = dx / len;
+        p.moveDirY = dy / len;
+      } else {
+        // Jumper: 3 Pointer or Middy
+        duel.shotMeter.isFinish = false;
+        duel.shotMeter.finishKind = isThree ? '3 POINTER' : 'MIDDY';
+        duel.shotMeter.points = isThree ? 3 : 2;
+        duel.shotMeter.shotLabel = isThree ? '3 POINTER' : 'MIDDY';
+        duel.shotMeter.speed = 1.32;
+
+        // Green zone size scales inversely with distance from the net
+        const normDist = Math.max(0, Math.min(1, (distToHoop - 95) / 360));
+        const spaceBonus = (p.moveType === 'stepback' || distToDef > 105) ? 0.035 : 0;
+        const greenWidth = Math.max(0.085, 0.22 - normDist * 0.115 + spaceBonus);
+
+        duel.shotMeter.greenStart = 0.68;
+        duel.shotMeter.greenEnd = Math.min(0.95, 0.68 + greenWidth);
+        p.moveType = null;
+      }
+    }
+
+    function releaseShotMeter() {
+      if (duel.phase !== 'PLAYING' || duel.subPhase !== 'SHOOTING' || !isMyOffense()) return;
+      if (!duel.shotMeter.active) return;
+
+      const prog = duel.shotMeter.progress;
+      const made = prog >= duel.shotMeter.greenStart && prog <= duel.shotMeter.greenEnd;
+
+      duel.shotMeter.active = false;
+      duel.subPhase = 'POPUP';
+
+      const p = duel.players[getMyColor()];
+      p.moveType = null;
+
+      // Launch basketball toward the rim
+      duel.ball.state = 'SHOT';
+      duel.ball.startX = p.x;
+      duel.ball.startY = p.y;
+      duel.ball.endX = HOOP_X;
+      duel.ball.endY = HOOP_Y;
+      duel.ball.progress = 0;
+      duel.ball.duration = duel.shotMeter.isFinish ? 0.24 : 0.48;
+      duel.ball.shotType = duel.shotMeter.shotLabel;
+      duel.ball.shotPoints = duel.shotMeter.points;
+      duel.ball.shotMade = made;
+      duel.ball.shooterColor = getMyColor();
+    }
+
+    /**
+     * Resolve Shot / Turnover / Win Popup & Next Possession
+     */
+    function triggerTurnover(turnoverColor) {
+      if (duel.subPhase === 'POPUP') return;
+      duel.subPhase = 'POPUP';
+      duel.shotMeter.active = false;
+
+      const nextOffense = turnoverColor === 'red' ? 'blue' : 'red';
+      const payload = {
+        kind: 'TURNOVER',
+        title: 'TURNOVER',
+        sub: `OUT OF BOUNDS • ${nextOffense.toUpperCase()} BALL`,
+        scores: { ...duel.scores },
+        nextOffense,
+        winner: null
+      };
+
+      duel.channel?.send({
+        type: 'broadcast',
+        event: 'possession_event',
+        payload
+      });
+
+      applyPossessionResolution(payload);
+    }
+
+    function finalizeShotFlight() {
+      const b = duel.ball;
+      const shooter = b.shooterColor;
+      const nextOffense = shooter === 'red' ? 'blue' : 'red';
+
+      if (b.shotMade) {
+        duel.scores[shooter] += b.shotPoints;
+        updateScoreHud();
+
+        const hasWon = duel.scores[shooter] >= WIN_SCORE;
+        const label = `${b.shotType}!`;
+        const subText = hasWon
+          ? `${shooter.toUpperCase()} WINS ${duel.scores.red} - ${duel.scores.blue}!`
+          : `+${b.shotPoints} PTS • ${nextOffense.toUpperCase()} BALL NEXT`;
+
+        const payload = {
+          kind: 'MAKE',
+          title: label,
+          sub: subText,
+          scores: { ...duel.scores },
+          nextOffense,
+          winner: hasWon ? shooter : null
+        };
+
+        duel.channel?.send({
+          type: 'broadcast',
+          event: 'possession_event',
+          payload
+        });
+
+        applyPossessionResolution(payload);
+      } else {
+        // Missed shot: bounce off rim and reset possession to defender
+        b.state = 'LOOSE';
+        b.x = HOOP_X;
+        b.y = HOOP_Y;
+        b.z = 16;
+        const angle = (Math.random() * 0.8 + 0.1) * Math.PI;
+        b.bounceVx = Math.cos(angle) * 140;
+        b.bounceVy = Math.sin(angle) * 140;
+
+        const payload = {
+          kind: 'MISS',
+          title: 'MISS',
+          sub: `${nextOffense.toUpperCase()} BALL NEXT`,
+          scores: { ...duel.scores },
+          nextOffense,
+          winner: null
+        };
+
+        duel.channel?.send({
+          type: 'broadcast',
+          event: 'possession_event',
+          payload
+        });
+
+        applyPossessionResolution(payload);
+      }
+    }
+
+    function applyPossessionResolution(payload) {
+      duel.subPhase = 'POPUP';
+      duel.shotMeter.active = false;
+      duel.scores = { ...payload.scores };
+      updateScoreHud();
+
+      if (payload.winner) {
+        duel.phase = 'GAME_OVER';
+        showCallout(payload.title, payload.sub, 2800, async () => {
+          await teardownLobby(true);
+          showScreen('home-screen');
+        });
+        return;
+      }
+
+      showCallout(payload.title, payload.sub, 1400, () => {
+        if (duel.phase === 'PLAYING') {
+          setupPossession(payload.nextOffense);
+        }
+      });
+    }
+
+    /**
+     * =========================================================================
+     * MAIN 60FPS PHYSICS & SIMULATION LOOP
+     * =========================================================================
      */
     function beginGameplayLoop() {
       duel.phase = 'PLAYING';
@@ -946,12 +1548,12 @@
       duel.lastBroadcastTime = 0;
 
       function loop(now) {
-        if (duel.phase !== 'PLAYING') return;
+        if (duel.phase !== 'PLAYING' && duel.phase !== 'GAME_OVER') return;
 
         const dt = Math.min(0.05, (now - duel.lastFrameTime) / 1000);
         duel.lastFrameTime = now;
 
-        updatePhysics(dt, now);
+        updateSimulation(dt, now);
         drawArena();
 
         duel.rafId = requestAnimationFrame(loop);
@@ -960,122 +1562,659 @@
       duel.rafId = requestAnimationFrame(loop);
     }
 
-    function updatePhysics(dt, now) {
-      let vx = 0;
-      let vy = 0;
-      if (duel.keys.w) vy -= 1;
-      if (duel.keys.s) vy += 1;
-      if (duel.keys.a) vx -= 1;
-      if (duel.keys.d) vx += 1;
+    function updateSimulation(dt, now) {
+      const myColor = getMyColor();
+      const oppColor = getOppColor();
+      const me = duel.players[myColor];
+      const opp = duel.players[oppColor];
 
-      if (vx !== 0 && vy !== 0) {
-        const inv = 1 / Math.SQRT2;
-        vx *= inv;
-        vy *= inv;
+      // 1. Check-Ball Bounce Pass Sequence at start of every possession
+      if (duel.subPhase === 'CHECK') {
+        const offP = duel.players[duel.offenseColor];
+        const defP = duel.players[duel.offenseColor === 'red' ? 'blue' : 'red'];
+
+        duel.ball.progress += dt / duel.ball.duration;
+        const t = Math.min(1, duel.ball.progress);
+        duel.ball.x = duel.ball.startX + (duel.ball.endX - duel.ball.startX) * t;
+        duel.ball.y = duel.ball.startY + (duel.ball.endY - duel.ball.startY) * t;
+        // Bounce arc hits floor at t = 0.5
+        duel.ball.z = Math.abs(Math.cos(t * Math.PI)) * 18;
+
+        if (t >= 1) {
+          if (duel.checkStage === 'TO_DEF') {
+            // Defender bounce-passes back to Offense
+            duel.checkStage = 'TO_OFF';
+            duel.ball.startX = defP.x;
+            duel.ball.startY = defP.y;
+            duel.ball.endX = offP.x;
+            duel.ball.endY = offP.y;
+            duel.ball.progress = 0;
+            duel.ball.duration = 0.34;
+          } else {
+            // Check complete -> Live 1v1 play begins!
+            duel.subPhase = 'LIVE';
+            duel.ball.state = 'HELD';
+            duel.ball.z = 0;
+          }
+        }
+        return;
       }
 
-      const myBall = duel.isHost ? duel.red : duel.blue;
-      const oppBall = duel.isHost ? duel.blue : duel.red;
-      const myColor = duel.isHost ? 'red' : 'blue';
-
-      myBall.x = Math.max(BALL_RADIUS, Math.min(ARENA_WIDTH - BALL_RADIUS, myBall.x + vx * BALL_SPEED * dt));
-      myBall.y = Math.max(BALL_RADIUS, Math.min(ARENA_HEIGHT - BALL_RADIUS, myBall.y + vy * BALL_SPEED * dt));
-
+      // 2. Smoothly interpolate remote opponent position
       const lerpFactor = Math.min(1, dt * 18);
-      oppBall.x += (oppBall.targetX - oppBall.x) * lerpFactor;
-      oppBall.y += (oppBall.targetY - oppBall.y) * lerpFactor;
+      opp.x += (opp.targetX - opp.x) * lerpFactor;
+      opp.y += (opp.targetY - opp.y) * lerpFactor;
 
-      const isMoving = vx !== 0 || vy !== 0;
-      const interval = isMoving ? 33 : 500;
-      if (duel.channel && now - duel.lastBroadcastTime >= interval) {
+      // 3. Local Player Movement & Special Moves
+      if (me.stunTimer > 0) {
+        me.stunTimer = Math.max(0, me.stunTimer - dt);
+      }
+
+      let moveVx = 0;
+      let moveVy = 0;
+
+      if (duel.subPhase === 'LIVE' && me.stunTimer <= 0) {
+        let inX = (duel.keys.d ? 1 : 0) - (duel.keys.a ? 1 : 0);
+        let inY = (duel.keys.s ? 1 : 0) - (duel.keys.w ? 1 : 0);
+        if (inX !== 0 && inY !== 0) {
+          const inv = 1 / Math.SQRT2;
+          inX *= inv;
+          inY *= inv;
+        }
+
+        let speed = BASE_SPEED;
+        if (isMyOffense()) {
+          if (duel.keys.i) {
+            // Sprint forward toward hoop / movement direction
+            speed = SPRINT_SPEED;
+            if (inX === 0 && inY === 0) {
+              const dx = HOOP_X - me.x;
+              const dy = HOOP_Y - me.y;
+              const len = Math.hypot(dx, dy) || 1;
+              inX = dx / len;
+              inY = dy / len;
+            }
+          } else if (duel.keys.k) {
+            // Retreat dribble outward away from hoop
+            speed = RETREAT_SPEED;
+            const dx = me.x - HOOP_X;
+            const dy = me.y - HOOP_Y;
+            const len = Math.hypot(dx, dy) || 1;
+            inX = dx / len;
+            inY = dy / len;
+          }
+        }
+
+        moveVx = inX * speed;
+        moveVy = inY * speed;
+
+        // Apply active IJKL skill move override
+        if (me.moveType && me.moveTimer > 0) {
+          me.moveTimer = Math.max(0, me.moveTimer - dt);
+          const progress = 1 - (me.moveTimer / me.moveDuration);
+
+          if (me.moveType === 'crossover') {
+            moveVx += me.moveDirX * 260;
+            moveVy += me.moveDirY * 140;
+          } else if (me.moveType === 'float') {
+            moveVx += me.moveDirX * 220;
+          } else if (me.moveType === 'stepback') {
+            moveVx = me.moveDirX * 430 * (1 - progress * 0.5);
+            moveVy = me.moveDirY * 430 * (1 - progress * 0.5);
+          } else if (me.moveType === 'spin') {
+            me.spinAngle = progress * Math.PI * 2;
+            moveVx = me.moveDirX * 310;
+            moveVy = me.moveDirY * 290;
+          } else if (me.moveType === 'euro') {
+            // First half: wide step to ball side; second half: hard cut toward rim
+            if (progress < 0.5) {
+              moveVx = me.moveDirX * 340;
+              moveVy = -140;
+            } else {
+              const toRimX = HOOP_X - me.x;
+              const toRimY = HOOP_Y - me.y;
+              const len = Math.hypot(toRimX, toRimY) || 1;
+              moveVx = (toRimX / len) * 360;
+              moveVy = (toRimY / len) * 360;
+            }
+          } else if (me.moveType === 'contact') {
+            moveVx = me.moveDirX * 440;
+            moveVy = me.moveDirY * 440;
+
+            // Bump defender if within contact range
+            const distDef = Math.hypot(opp.x - me.x, opp.y - me.y);
+            if (distDef < PLAYER_RADIUS * 2.4 && opp.stunTimer <= 0) {
+              opp.stunTimer = 0.25;
+              const pushX = me.moveDirX * 38;
+              const pushY = me.moveDirY * 38;
+              opp.x += pushX;
+              opp.y += pushY;
+              opp.targetX = opp.x;
+              opp.targetY = opp.y;
+              duel.channel?.send({
+                type: 'broadcast',
+                event: 'bump_defender',
+                payload: { dx: pushX, dy: pushY }
+              });
+            }
+          }
+
+          if (me.moveTimer <= 0) {
+            me.moveType = null;
+            me.spinAngle = 0;
+          }
+        }
+      } else if (duel.subPhase === 'SHOOTING' && isMyOffense() && me.moveType === 'finish') {
+        // 1-2 step layup or dunk drive toward the rim while meter fills
+        me.moveTimer = Math.max(0, me.moveTimer - dt);
+        moveVx = me.moveDirX * 260;
+        moveVy = me.moveDirY * 260;
+      }
+
+      me.vx = moveVx;
+      me.vy = moveVy;
+      me.x += moveVx * dt;
+      me.y += moveVy * dt;
+
+      // Soft body separation between Red & Blue characters
+      const bodyDx = me.x - opp.x;
+      const bodyDy = me.y - opp.y;
+      const bodyDist = Math.hypot(bodyDx, bodyDy);
+      const minSep = PLAYER_RADIUS * 2;
+      if (bodyDist > 0 && bodyDist < minSep && me.moveType !== 'spin') {
+        const overlap = (minSep - bodyDist) * 0.5;
+        me.x += (bodyDx / bodyDist) * overlap;
+        me.y += (bodyDy / bodyDist) * overlap;
+      }
+
+      // Face toward the hoop on offense, or toward the offense on defense
+      if (me.moveType === 'spin') {
+        me.facing = -Math.PI / 2 + me.spinAngle;
+      } else if (isMyOffense()) {
+        me.facing = Math.atan2(HOOP_Y - me.y, HOOP_X - me.x);
+      } else {
+        me.facing = Math.atan2(opp.y - me.y, opp.x - me.x);
+      }
+
+      // Dribble animation phase
+      const speedMag = Math.hypot(me.vx, me.vy);
+      me.dribblePhase += dt * (speedMag > 15 ? 13 : 7.5);
+
+      // Keep defender inside arena apron; check Out of Bounds turnover on Offense
+      if (!isMyOffense()) {
+        me.x = Math.max(18, Math.min(CANVAS_W - 18, me.x));
+        me.y = Math.max(18, Math.min(CANVAS_H - 18, me.y));
+      } else if (duel.subPhase === 'LIVE') {
+        const handPos = getHandWorldPosition(me, me.ballHand);
+        if (isOutOfBounds(me.x, me.y) || isOutOfBounds(handPos.x, handPos.y)) {
+          triggerTurnover(myColor);
+          return;
+        }
+      }
+
+      // 4. Update Shot Meter & Ball Physics (controlled by current Offense client)
+      if (isMyOffense()) {
+        if (duel.subPhase === 'LIVE' && duel.ball.state === 'HELD') {
+          const handPos = getHandWorldPosition(me, me.ballHand);
+          duel.ball.x = handPos.x;
+          duel.ball.y = handPos.y;
+          duel.ball.z = Math.abs(Math.sin(me.dribblePhase)) * 12;
+        } else if (duel.subPhase === 'SHOOTING' && duel.shotMeter.active) {
+          duel.shotMeter.progress += duel.shotMeter.speed * dt;
+          const handPos = getHandWorldPosition(me, me.ballHand);
+          duel.ball.x = handPos.x;
+          duel.ball.y = handPos.y;
+          duel.ball.z = 16;
+
+          // Auto-release as a miss if held all the way past the end of the meter
+          if (duel.shotMeter.progress >= 1) {
+            duel.shotMeter.progress = 1;
+            releaseShotMeter();
+          }
+        } else if (duel.ball.state === 'SHOT') {
+          duel.ball.progress += dt / duel.ball.duration;
+          const t = Math.min(1, duel.ball.progress);
+          duel.ball.x = duel.ball.startX + (duel.ball.endX - duel.ball.startX) * t;
+          duel.ball.y = duel.ball.startY + (duel.ball.endY - duel.ball.startY) * t;
+          duel.ball.z = Math.sin(t * Math.PI) * (duel.shotMeter.isFinish ? 22 : 48);
+
+          if (t >= 1) {
+            finalizeShotFlight();
+          }
+        } else if (duel.ball.state === 'LOOSE') {
+          duel.ball.x += duel.ball.bounceVx * dt;
+          duel.ball.y += duel.ball.bounceVy * dt;
+          duel.ball.z = Math.max(0, duel.ball.z - 25 * dt);
+        }
+      }
+
+      // 5. Broadcast Network State (~30Hz)
+      if (duel.channel && now - duel.lastBroadcastTime >= 33) {
         duel.lastBroadcastTime = now;
         duel.channel.send({
           type: 'broadcast',
-          event: 'ball_pos',
+          event: 'player_sync',
           payload: {
             color: myColor,
-            x: Math.round(myBall.x * 10) / 10,
-            y: Math.round(myBall.y * 10) / 10
+            x: Math.round(me.x * 10) / 10,
+            y: Math.round(me.y * 10) / 10,
+            facing: Math.round(me.facing * 100) / 100,
+            ballHand: me.ballHand,
+            moveType: me.moveType,
+            spinAngle: Math.round(me.spinAngle * 100) / 100,
+            dribblePhase: Math.round(me.dribblePhase * 10) / 10
           }
         });
+
+        if (isMyOffense()) {
+          duel.channel.send({
+            type: 'broadcast',
+            event: 'ball_sync',
+            payload: {
+              ball: {
+                state: duel.ball.state,
+                x: Math.round(duel.ball.x * 10) / 10,
+                y: Math.round(duel.ball.y * 10) / 10,
+                z: Math.round(duel.ball.z * 10) / 10,
+                shotType: duel.ball.shotType,
+                shotMade: duel.ball.shotMade
+              },
+              shotMeter: {
+                active: duel.shotMeter.active,
+                progress: Math.round(duel.shotMeter.progress * 1000) / 1000,
+                greenStart: duel.shotMeter.greenStart,
+                greenEnd: duel.shotMeter.greenEnd
+              }
+            }
+          });
+        }
       }
     }
 
+    /**
+     * =========================================================================
+     * TWO-PART ARMS & HAND KINEMATICS
+     * =========================================================================
+     */
+    function getArmJoints(player, side) {
+      // side: 'L' or 'R' relative to player's facing direction
+      const sideSign = side === 'L' ? -1 : 1;
+      const perpAngle = player.facing + sideSign * (Math.PI / 2);
+
+      const shoulderX = player.x + Math.cos(perpAngle) * (PLAYER_RADIUS - 2);
+      const shoulderY = player.y + Math.sin(perpAngle) * (PLAYER_RADIUS - 2);
+
+      const isBallHand = (duel.offenseColor === player.color) && (player.ballHand === side);
+      const isShooting = isBallHand && (duel.subPhase === 'SHOOTING');
+
+      let reachOut = 15;
+      let forwardReach = 9;
+      let elbowBend = sideSign * 0.55;
+
+      if (isShooting) {
+        // Both arms reach forward/up toward hoop during shot/dunk
+        reachOut = 8;
+        forwardReach = 22;
+        elbowBend = sideSign * 0.25;
+      } else if (isBallHand) {
+        // Active dribbling arm pumps with dribble bounce
+        const pump = Math.sin(player.dribblePhase) * 3.5;
+        reachOut = 17 + pump;
+        forwardReach = 12;
+        elbowBend = sideSign * 0.45;
+      } else if (player.moveType === 'contact') {
+        // Forearm tucked forward on contact drive
+        reachOut = 11;
+        forwardReach = 18;
+        elbowBend = sideSign * 0.85;
+      }
+
+      const handX = player.x + Math.cos(perpAngle) * reachOut + Math.cos(player.facing) * forwardReach;
+      const handY = player.y + Math.sin(perpAngle) * reachOut + Math.sin(player.facing) * forwardReach;
+
+      // Compute two-part elbow position midway with outward anatomical bend
+      const midX = (shoulderX + handX) * 0.5;
+      const midY = (shoulderY + handY) * 0.5;
+      const elbowX = midX + Math.cos(perpAngle) * (6 * Math.abs(elbowBend));
+      const elbowY = midY + Math.sin(perpAngle) * (6 * Math.abs(elbowBend));
+
+      return { shoulderX, shoulderY, elbowX, elbowY, handX, handY };
+    }
+
+    function getHandWorldPosition(player, side) {
+      const joints = getArmJoints(player, side);
+      return { x: joints.handX, y: joints.handY };
+    }
+
+    /**
+     * =========================================================================
+     * CANVAS RENDERING: NBA HALFCOURT, CHARACTERS, BALL & 2K SHOT METER
+     * =========================================================================
+     */
     function drawArena() {
       const canvas = document.getElementById('duel-canvas');
       if (!canvas) return;
       const ctx = canvas.getContext('2d');
 
-      // Solid black court background
+      // 1. Out-of-bounds apron background
       ctx.fillStyle = '#09090b';
-      ctx.fillRect(0, 0, ARENA_WIDTH, ARENA_HEIGHT);
+      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
-      // Monochrome court markings
-      ctx.strokeStyle = '#27272a';
-      ctx.lineWidth = 2;
+      // 2. Hardwood / Court Interior Surface (Monochrome dark slate)
+      ctx.fillStyle = '#121215';
+      ctx.fillRect(COURT_X, COURT_Y, COURT_W, COURT_H);
 
-      ctx.strokeRect(12, 12, ARENA_WIDTH - 24, ARENA_HEIGHT - 24);
+      // Subtle painted key fill
+      ctx.fillStyle = '#18181c';
+      ctx.fillRect(HOOP_X - PAINT_HALF_W, COURT_Y, PAINT_HALF_W * 2, PAINT_BOTTOM - COURT_Y);
 
+      // 3. Crisp White NBA Court Lines
+      ctx.strokeStyle = '#e4e4e7';
+      ctx.lineWidth = 3;
+
+      // Outer Boundary (Sidelines, Top Baseline, Halfcourt Line)
+      ctx.strokeRect(COURT_X, COURT_Y, COURT_W, COURT_H);
+
+      // Halfcourt Center Circle (top half visible inside halfcourt)
       ctx.beginPath();
-      ctx.moveTo(ARENA_WIDTH / 2, 12);
-      ctx.lineTo(ARENA_WIDTH / 2, ARENA_HEIGHT - 12);
+      ctx.arc(HOOP_X, COURT_BOTTOM, FT_RADIUS, Math.PI, Math.PI * 2);
       ctx.stroke();
 
+      // Key / Paint Rectangle (16ft x 19ft)
+      ctx.strokeRect(HOOP_X - PAINT_HALF_W, COURT_Y, PAINT_HALF_W * 2, PAINT_BOTTOM - COURT_Y);
+
+      // Free Throw Circle (Solid top half, dashed bottom half)
       ctx.beginPath();
-      ctx.arc(ARENA_WIDTH / 2, ARENA_HEIGHT / 2, 60, 0, Math.PI * 2);
+      ctx.arc(HOOP_X, PAINT_BOTTOM, FT_RADIUS, 0, Math.PI);
       ctx.stroke();
 
-      // Red Ball (Host) & Blue Ball (Guest)
-      drawBall(ctx, duel.red.x, duel.red.y, '#ef4444', '#fca5a5', duel.isHost ? 'YOU' : 'P1');
-      drawBall(ctx, duel.blue.x, duel.blue.y, '#3b82f6', '#93c5fd', !duel.isHost ? 'YOU' : 'P2');
+      ctx.save();
+      ctx.setLineDash([8, 8]);
+      ctx.beginPath();
+      ctx.arc(HOOP_X, PAINT_BOTTOM, FT_RADIUS, Math.PI, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // Restricted Area Arc (4ft radius around hoop)
+      ctx.beginPath();
+      ctx.arc(HOOP_X, HOOP_Y, RESTRICTED_RADIUS, 0, Math.PI);
+      ctx.stroke();
+
+      // NBA Three-Point Line (14ft corner straight lines + 23.75ft arc)
+      ctx.beginPath();
+      ctx.moveTo(HOOP_X - THREE_CORNER_X_OFFSET, COURT_Y);
+      ctx.lineTo(HOOP_X - THREE_CORNER_X_OFFSET, THREE_CORNER_Y);
+      ctx.arc(
+        HOOP_X,
+        HOOP_Y,
+        THREE_ARC_RADIUS,
+        Math.PI - THREE_ARC_ANGLE,
+        THREE_ARC_ANGLE,
+        true
+      );
+      ctx.lineTo(HOOP_X + THREE_CORNER_X_OFFSET, COURT_Y);
+      ctx.stroke();
+
+      // Lane Hash Marks
+      const laneTicks = [COURT_Y + 112, COURT_Y + 160, COURT_Y + 208, COURT_Y + 256];
+      for (const ty of laneTicks) {
+        ctx.beginPath();
+        ctx.moveTo(HOOP_X - PAINT_HALF_W - 8, ty);
+        ctx.lineTo(HOOP_X - PAINT_HALF_W, ty);
+        ctx.moveTo(HOOP_X + PAINT_HALF_W, ty);
+        ctx.lineTo(HOOP_X + PAINT_HALF_W + 8, ty);
+        ctx.stroke();
+      }
+
+      // 4. Backboard & Rim (Facing Up at Top of Court)
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(HOOP_X - BACKBOARD_HALF_W, BACKBOARD_Y);
+      ctx.lineTo(HOOP_X + BACKBOARD_HALF_W, BACKBOARD_Y);
+      ctx.stroke();
+
+      // Rim Connector Neck
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(HOOP_X, BACKBOARD_Y);
+      ctx.lineTo(HOOP_X, HOOP_Y - RIM_RADIUS);
+      ctx.stroke();
+
+      // Rim Circle
+      ctx.strokeStyle = '#f97316';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(HOOP_X, HOOP_Y, RIM_RADIUS, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 5. Draw Both Characters (Red & Blue Balls with Thin Two-Part Arms)
+      drawPlayerCharacter(ctx, duel.players.red, '#ef4444', '#fca5a5', duel.isHost ? 'YOU' : 'RED');
+      drawPlayerCharacter(ctx, duel.players.blue, '#3b82f6', '#93c5fd', !duel.isHost ? 'YOU' : 'BLUE');
+
+      // 6. Draw Separate Basketball Entity
+      drawBasketball(ctx, duel.ball);
+
+      // 7. Draw NBA 2K-Style Curved Shot Meter when Shooting
+      if (duel.shotMeter.active) {
+        const shooter = duel.players[duel.offenseColor];
+        drawShotMeter(ctx, shooter, duel.shotMeter);
+      }
+
+      // 8. Subtle Check-Ball Banner if in Check Sequence
+      if (duel.phase === 'PLAYING' && duel.subPhase === 'CHECK') {
+        ctx.fillStyle = 'rgba(9, 9, 11, 0.85)';
+        ctx.fillRect(HOOP_X - 86, 425, 172, 30);
+        ctx.strokeStyle = '#52525b';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(HOOP_X - 86, 425, 172, 30);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '800 12px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('CHECKING BALL...', HOOP_X, 440);
+      }
     }
 
-    function drawBall(ctx, x, y, fillHex, strokeHex, label) {
+    function drawPlayerCharacter(ctx, player, fillHex, rimHex, label) {
+      // Draw Thin Two-Part Arms (Left & Right) underneath body rim
+      ['L', 'R'].forEach((side) => {
+        const arm = getArmJoints(player, side);
+
+        ctx.strokeStyle = rimHex;
+        ctx.lineWidth = 3;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        ctx.beginPath();
+        ctx.moveTo(arm.shoulderX, arm.shoulderY);
+        ctx.lineTo(arm.elbowX, arm.elbowY);
+        ctx.lineTo(arm.handX, arm.handY);
+        ctx.stroke();
+
+        // Elbow joint dot
+        ctx.fillStyle = rimHex;
+        ctx.beginPath();
+        ctx.arc(arm.elbowX, arm.elbowY, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Hand circle
+        ctx.fillStyle = fillHex;
+        ctx.beginPath();
+        ctx.arc(arm.handX, arm.handY, 3.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+      });
+
+      // Body Circle
       ctx.beginPath();
-      ctx.arc(x, y, BALL_RADIUS, 0, Math.PI * 2);
+      ctx.arc(player.x, player.y, PLAYER_RADIUS, 0, Math.PI * 2);
       ctx.fillStyle = fillHex;
       ctx.fill();
 
-      ctx.beginPath();
-      ctx.arc(x, y, BALL_RADIUS, 0, Math.PI * 2);
       ctx.lineWidth = 2.5;
-      ctx.strokeStyle = strokeHex;
+      ctx.strokeStyle = rimHex;
       ctx.stroke();
 
+      // Label
       ctx.fillStyle = '#ffffff';
-      ctx.font = '800 11px Inter, sans-serif';
+      ctx.font = '800 10px Inter, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(label, x, y);
+      ctx.fillText(label, player.x, player.y);
+    }
+
+    function drawBasketball(ctx, ball) {
+      const visualScale = 1 + (ball.z || 0) * 0.012;
+      const r = BALL_RADIUS * visualScale;
+
+      // Ground shadow
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+      ctx.beginPath();
+      ctx.ellipse(ball.x, ball.y + 4, BALL_RADIUS * 0.9, BALL_RADIUS * 0.55, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Orange basketball body
+      ctx.beginPath();
+      ctx.arc(ball.x, ball.y - (ball.z || 0) * 0.25, r, 0, Math.PI * 2);
+      ctx.fillStyle = '#f97316';
+      ctx.fill();
+
+      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = '#18181b';
+      ctx.stroke();
+
+      // Basketball seam lines
+      const by = ball.y - (ball.z || 0) * 0.25;
+      ctx.beginPath();
+      ctx.moveTo(ball.x - r + 1, by);
+      ctx.lineTo(ball.x + r - 1, by);
+      ctx.moveTo(ball.x, by - r + 1);
+      ctx.lineTo(ball.x, by + r - 1);
+      ctx.stroke();
     }
 
     /**
-     * WASD Keyboard Controls
+     * NBA 2K-Style Curved Shot Meter with Distance-Scaled Green Zone
      */
-    function setKeyState(code, isDown) {
-      if (code === 'KeyW') duel.keys.w = isDown;
-      if (code === 'KeyA') duel.keys.a = isDown;
-      if (code === 'KeyS') duel.keys.s = isDown;
-      if (code === 'KeyD') duel.keys.d = isDown;
+    function drawShotMeter(ctx, shooter, meter) {
+      const meterRadius = 42;
+      const startAngle = -Math.PI * 0.85;
+      const endAngle = -Math.PI * 0.15;
+      const totalSpan = endAngle - startAngle;
+
+      // 1. Dark background curved track
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 10;
+      ctx.strokeStyle = '#18181b';
+      ctx.beginPath();
+      ctx.arc(shooter.x, shooter.y, meterRadius, startAngle, endAngle);
+      ctx.stroke();
+
+      // Inner white border track
+      ctx.lineWidth = 7;
+      ctx.strokeStyle = '#3f3f46';
+      ctx.beginPath();
+      ctx.arc(shooter.x, shooter.y, meterRadius, startAngle, endAngle);
+      ctx.stroke();
+
+      // 2. Dynamic Fill Bar (White -> Bright Green inside green window)
+      const clampedProg = Math.max(0, Math.min(1, meter.progress));
+      const inGreen = clampedProg >= meter.greenStart && clampedProg <= meter.greenEnd;
+      const fillEndAngle = startAngle + totalSpan * clampedProg;
+
+      ctx.lineWidth = 7;
+      ctx.strokeStyle = inGreen ? '#22c55e' : '#ffffff';
+      ctx.beginPath();
+      ctx.arc(shooter.x, shooter.y, meterRadius, startAngle, fillEndAngle);
+      ctx.stroke();
+
+      // 3. Green Release Window Segment
+      const gStartAngle = startAngle + totalSpan * meter.greenStart;
+      const gEndAngle = startAngle + totalSpan * meter.greenEnd;
+
+      ctx.lineWidth = 9;
+      ctx.strokeStyle = '#22c55e';
+      ctx.beginPath();
+      ctx.arc(shooter.x, shooter.y, meterRadius, gStartAngle, gEndAngle);
+      ctx.stroke();
+
+      // 4. Crisp Needle Marker at Current Timing Position
+      const nx = shooter.x + Math.cos(fillEndAngle) * meterRadius;
+      const ny = shooter.y + Math.sin(fillEndAngle) * meterRadius;
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(nx, ny, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = '#09090b';
+      ctx.stroke();
+
+      ctx.restore();
     }
 
+    /**
+     * =========================================================================
+     * KEYBOARD INPUT HANDLING (WASD, IJKL SINGLE/DOUBLE TAP, SPACE SHOT METER)
+     * =========================================================================
+     */
+    const DOUBLE_TAP_MS = 270;
+
     window.addEventListener('keydown', (e) => {
-      if (['KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(e.code)) {
-        if (duel.phase === 'PLAYING' || duel.phase === 'COUNTDOWN') {
-          e.preventDefault();
-        }
-        setKeyState(e.code, true);
+      if (duel.phase !== 'PLAYING' && duel.phase !== 'COUNTDOWN') return;
+
+      const code = e.code;
+      if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyI', 'KeyJ', 'KeyK', 'KeyL', 'Space'].includes(code)) {
+        e.preventDefault();
+      }
+
+      if (e.repeat) return;
+
+      if (code === 'KeyW') duel.keys.w = true;
+      if (code === 'KeyA') duel.keys.a = true;
+      if (code === 'KeyS') duel.keys.s = true;
+      if (code === 'KeyD') duel.keys.d = true;
+
+      if (code === 'KeyI' || code === 'KeyJ' || code === 'KeyK' || code === 'KeyL') {
+        const k = code.slice(3).toLowerCase();
+        duel.keys[k] = true;
+
+        const now = performance.now();
+        const isDoubleTap = (now - duel.lastTapTime[k]) <= DOUBLE_TAP_MS;
+        duel.lastTapTime[k] = isDoubleTap ? 0 : now;
+
+        triggerDribbleMove(k, isDoubleTap);
+      }
+
+      if (code === 'Space') {
+        duel.keys.space = true;
+        startShotAttempt();
       }
     });
 
     window.addEventListener('keyup', (e) => {
-      if (['KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(e.code)) {
-        setKeyState(e.code, false);
+      const code = e.code;
+      if (code === 'KeyW') duel.keys.w = false;
+      if (code === 'KeyA') duel.keys.a = false;
+      if (code === 'KeyS') duel.keys.s = false;
+      if (code === 'KeyD') duel.keys.d = false;
+      if (code === 'KeyI') duel.keys.i = false;
+      if (code === 'KeyJ') duel.keys.j = false;
+      if (code === 'KeyK') duel.keys.k = false;
+      if (code === 'KeyL') duel.keys.l = false;
+
+      if (code === 'Space') {
+        duel.keys.space = false;
+        releaseShotMeter();
       }
     });
 
     window.addEventListener('blur', () => {
-      duel.keys = { w: false, a: false, s: false, d: false };
+      duel.keys = { w: false, a: false, s: false, d: false, i: false, j: false, k: false, l: false, space: false };
     });
 
     window.addEventListener('beforeunload', () => {
