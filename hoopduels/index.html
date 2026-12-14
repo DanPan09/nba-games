@@ -435,6 +435,7 @@
             <span><strong class="text-white">Hold I / 2×I</strong> Sprint / Contact</span>
             <span><strong class="text-white">Hold K / 2×K</strong> Post Up / Stepback</span>
             <span><strong class="text-white">SPACE</strong> Shot Meter</span>
+            <span><strong class="text-white">Sprint to rim + SPACE</strong> Layup / Dunk</span>
           </div>
 
         </section>
@@ -647,6 +648,14 @@
     const GRAVITY = 560;                        // Basketball gravity (px/s^2)
     const BOUNCE_RESTITUTION = 0.72;            // Floor bounce elasticity
     const WIN_SCORE = 11;
+    const RIM_Z = 36;                           // ball height (px) as it passes through the rim
+
+    // Acceleration-based movement (px/s^2)
+    const ACCEL = 1050;                         // speeding up from a standstill
+    const BRAKE = 1400;                         // slowing down / stopping
+    const TURN_ACCEL = 1900;                    // sharp direction changes
+    const MOVE_ACCEL = 3600;                    // skill-move bursts (crossover, spin, step-back...)
+    const FACING_TURN_RATE = 15;                // rad/s body turn speed
 
     /**
      * Game & Physics State
@@ -677,6 +686,7 @@
       // Input state
       keys: { w: false, a: false, s: false, d: false, i: false, j: false, k: false, l: false, space: false },
       lastTapTime: { i: 0, j: 0, k: 0, l: 0 },
+      fx: { rim: 0, glass: 0, net: 0 },
 
       // Players (Perfect circles with thin two-part arms)
       players: {
@@ -759,7 +769,11 @@
         shotPoints: 2,
         shotMade: false,
         shotResolved: false,
-        shooterColor: 'red'
+        shooterColor: 'red',
+        startZ: 20,
+        arcMode: null,       // 'JUMPER' | 'LAYUP' | 'DUNK'
+        glassSide: 1,
+        glassHit: false
       },
 
       // NBA 2K-style Curved Shot Meter
@@ -1121,27 +1135,61 @@
       channel.on('broadcast', { event: 'player_sync' }, ({ payload }) => {
         if (duel.channel !== channel || !payload) return;
         const p = duel.players[payload.color];
-        if (!p) return;
+        if (!p || payload.color === getMyColor()) return;
+
+        // Remember how fast the opponent is moving so we can glide instead of stepping at 30 Hz
+        const nowMs = performance.now();
+        const gap = Math.max(0.016, Math.min(0.2, (nowMs - (p.lastSyncAt || nowMs - 33)) / 1000));
+        p.lastSyncAt = nowMs;
+        const clampV = (v) => Math.max(-450, Math.min(450, v));
+        p.rvx = (p.rvx || 0) * 0.5 + clampV((payload.x - p.targetX) / gap) * 0.5;
+        p.rvy = (p.rvy || 0) * 0.5 + clampV((payload.y - p.targetY) / gap) * 0.5;
+
         p.targetX = payload.x;
         p.targetY = payload.y;
-        p.facing = payload.facing;
+        p.targetFacing = payload.facing;
+        p.targetJumpZ = payload.jumpZ || 0;
         p.ballHand = payload.ballHand;
         p.ballPickedUp = Boolean(payload.ballPickedUp);
         p.postUp = Boolean(payload.postUp);
-        p.jumpZ = payload.jumpZ || 0;
         p.releaseTimer = payload.releaseTimer || 0;
+        if (payload.moveType !== p.moveType || (payload.moveProgress || 0) < p.moveProgress - 0.3) {
+          p.moveProgress = payload.moveProgress || 0;
+        }
         p.moveType = payload.moveType;
-        p.moveProgress = payload.moveProgress || 0;
+        p.targetMoveProgress = payload.moveProgress || 0;
         p.crossFromHand = payload.crossFromHand || p.ballHand;
         p.spinAngle = payload.spinAngle || 0;
-        p.dribblePhase = payload.dribblePhase || 0;
+        if (payload.finishState === 'AIR' && p.finishState !== 'AIR') p.finishT = payload.finishT || 0;
+        p.finishState = payload.finishState || null;
+        p.finishKind = payload.finishKind || null;
+        p.finishDur = payload.finishDur || 0.7;
+        p.targetFinishT = payload.finishT || 0;
       });
 
       channel.on('broadcast', { event: 'ball_sync' }, ({ payload }) => {
-        if (duel.channel !== channel || !payload) return;
-        Object.assign(duel.ball, payload.ball);
+        if (duel.channel !== channel || !payload || !payload.ball) return;
+        // The offense owns the ball. Everyone else only adopts *state changes* (shot launched, loose ball...)
+        // and then simulates the flight locally, so the ball never lags or detaches from the carrier.
+        if (isMyOffense() || duel.subPhase === 'CHECK') return;
+        if (payload.offense && payload.offense !== duel.offenseColor) return;
+
+        const nb = payload.ball;
+        const b = duel.ball;
+        if (nb.state === 'HELD') {
+          b.state = 'HELD';                 // position comes from the carrier's hand (computed locally every frame)
+        } else if (nb.state !== b.state) {
+          Object.assign(b, nb);             // adopt launch parameters once
+        }
+
         if (payload.shotMeter) {
-          Object.assign(duel.shotMeter, payload.shotMeter);
+          const sm = payload.shotMeter;
+          const wasActive = duel.shotMeter.active;
+          const localProg = duel.shotMeter.progress;
+          Object.assign(duel.shotMeter, sm);
+          if (wasActive && sm.active && Math.abs(sm.progress - localProg) < 0.25) {
+            duel.shotMeter.progress = localProg;   // keep our smooth local sweep
+          }
         }
       });
 
@@ -1196,6 +1244,11 @@
       player.jumpVz = 0;
       player.releaseTimer = 0;
       player.facing = facing;
+      player.targetFacing = facing;
+      player.targetJumpZ = 0;
+      player.targetMoveProgress = 0;
+      player.rvx = 0;
+      player.rvy = 0;
       player.ballHand = 'R';
       player.ballPickedUp = false;
       player.postUp = false;
@@ -1204,6 +1257,12 @@
       player.moveProgress = 0;
       player.spinAngle = 0;
       player.stunTimer = 0;
+      player.finishState = null;      // null | 'DRIVE' | 'AIR'
+      player.finishKind = null;       // 'LAYUP' | 'DUNK'
+      player.finishT = 0;
+      player.targetFinishT = 0;
+      player.finishDur = 0.7;
+      player.finishReleased = false;
     }
 
     function setupPossession(offenseColor) {
@@ -1398,6 +1457,54 @@
       }
     }
 
+    function smoothstep(t) {
+      const x = Math.max(0, Math.min(1, t));
+      return x * x * (3 - 2 * x);
+    }
+
+    function turnToward(cur, target, maxStep) {
+      let d = target - cur;
+      while (d > Math.PI) d -= Math.PI * 2;
+      while (d < -Math.PI) d += Math.PI * 2;
+      if (Math.abs(d) <= maxStep) return target;
+      return cur + Math.sign(d) * maxStep;
+    }
+
+    // Accelerate / brake the velocity toward a target velocity (this is what makes movement feel weighty)
+    function steerVelocity(p, tx, ty, dt, accel, brake, turn) {
+      const curSp = Math.hypot(p.vx, p.vy);
+      const tgtSp = Math.hypot(tx, ty);
+      let rate = accel;
+      if (tgtSp < curSp - 1) rate = brake;
+      if (curSp > 30 && tgtSp > 30) {
+        const cos = (p.vx * tx + p.vy * ty) / (curSp * tgtSp);
+        if (cos < 0.3) rate = Math.max(rate, turn);
+      }
+      const dx = tx - p.vx;
+      const dy = ty - p.vy;
+      const dist = Math.hypot(dx, dy);
+      const step = rate * dt;
+      if (dist <= step || dist === 0) {
+        p.vx = tx;
+        p.vy = ty;
+      } else {
+        p.vx += (dx / dist) * step;
+        p.vy += (dy / dist) * step;
+      }
+    }
+
+    // Is there a clear lane between the ball handler and the rim?
+    function isLaneClear(p, def) {
+      const abx = HOOP_X - p.x;
+      const aby = HOOP_Y - p.y;
+      const len2 = abx * abx + aby * aby || 1;
+      const t = ((def.x - p.x) * abx + (def.y - p.y) * aby) / len2;
+      if (t < 0.05 || t > 1.05) return true;
+      const cx = p.x + abx * t;
+      const cy = p.y + aby * t;
+      return Math.hypot(def.x - cx, def.y - cy) > 40;
+    }
+
     function startShotAttempt() {
       if (duel.phase !== 'PLAYING' || duel.subPhase !== 'LIVE' || !isMyOffense()) return;
 
@@ -1408,11 +1515,14 @@
       const distToDef = Math.hypot(p.x - def.x, p.y - def.y);
       const isThree = isThreePointLocation(p.x, p.y);
 
+      // Finishing at the rim: driving downhill, already at the rim, or gathered after a Eurostep
       const sprintHeld = duel.keys.i && !duel.keys.k;
       const isSprintingDownhill = !p.ballPickedUp && sprintHeld && (p.vy < -20 || distToHoop < 200);
-      const isFinishRange = !isThree && distToHoop <= 200 && isSprintingDownhill;
+      const nearRim = !isThree && distToHoop <= 105;
+      const gatheredNearRim = p.ballPickedUp && !isThree && distToHoop <= 150;
+      const isFinishRange = nearRim || gatheredNearRim || (!isThree && distToHoop <= 200 && isSprintingDownhill);
 
-      // Carry current walking/moving momentum into the air (just a bit slower)
+      // Carry current momentum into the air (just a bit slower)
       p.airVx = p.vx * 0.62;
       p.airVy = p.vy * 0.62;
       p.ballPickedUp = true;
@@ -1427,30 +1537,30 @@
       duel.shotMeter.targetY = HOOP_Y;
 
       if (isFinishRange) {
-        const isOpen = distToDef > 92;
-        const finishKind = isOpen ? 'DUNK' : 'LAYUP';
+        // Open lane = dunk, contested = layup
+        const kind = (distToHoop <= 175 && distToDef > 70 && isLaneClear(p, def)) ? 'DUNK' : 'LAYUP';
         duel.shotMeter.isFinish = true;
-        duel.shotMeter.finishKind = finishKind;
+        duel.shotMeter.finishKind = kind;
         duel.shotMeter.points = 2;
-        duel.shotMeter.shotLabel = finishKind;
+        duel.shotMeter.shotLabel = kind;
         duel.shotMeter.speed = 1.85;
 
-        const windowSize = isOpen ? 0.27 : 0.20;
+        const windowSize = kind === 'DUNK' ? 0.28 : (distToDef > 92 ? 0.25 : 0.20);
         duel.shotMeter.greenStart = 0.62;
         duel.shotMeter.greenEnd = 0.62 + windowSize;
 
-        // 1-2 step drive toward the hoop before jumping at the rim
+        // 1-2 step drive toward the rim; the jump animation plays on release
+        p.finishState = 'DRIVE';
+        p.finishKind = kind;
+        p.finishReleased = false;
+        p.finishT = 0;
         p.moveType = 'finish';
-        p.moveDuration = 0.56;
-        p.moveTimer = p.moveDuration;
+        p.moveDuration = 0.5;
+        p.moveTimer = 0.5;
         p.moveProgress = 0;
-        const dx = HOOP_X - p.x;
-        const dy = (HOOP_Y + 26) - p.y;
-        const len = Math.hypot(dx, dy) || 1;
-        p.moveDirX = dx / len;
-        p.moveDirY = dy / len;
-        p.jumpZ = 1;
-        p.jumpVz = 105;
+        p.ballHand = p.x < HOOP_X ? 'R' : 'L';
+        p.jumpZ = 0;
+        p.jumpVz = 0;
       } else {
         // Jumper: 3 Pointer or Middy — player jumps upward into their shot
         duel.shotMeter.isFinish = false;
@@ -1467,7 +1577,6 @@
         duel.shotMeter.greenEnd = Math.min(0.95, 0.68 + greenWidth);
         p.moveType = null;
 
-        // Launch upward jump
         p.jumpZ = 1;
         p.jumpVz = 115;
       }
@@ -1481,36 +1590,186 @@
       const made = prog >= duel.shotMeter.greenStart && prog <= duel.shotMeter.greenEnd;
 
       duel.shotMeter.active = false;
-      duel.subPhase = 'POPUP';
 
       const p = duel.players[getMyColor()];
+      const distToHoop = Math.hypot(p.x - HOOP_X, p.y - HOOP_Y);
+
+      // ---- Layup / Dunk: play the finishing animation; the ball leaves the hand at the top of the jump ----
+      if (duel.shotMeter.isFinish) {
+        let kind = p.finishKind || 'LAYUP';
+        if (kind === 'DUNK' && distToHoop > 150) kind = 'LAYUP';   // too far out to throw it down
+        p.finishKind = kind;
+        duel.shotMeter.shotLabel = kind;
+
+        duel.subPhase = 'FINISH';
+        p.moveType = null;
+        p.finishState = 'AIR';
+        p.finishT = 0;
+        p.finishReleased = false;
+        p.finishDur = kind === 'DUNK' ? 0.9 : 0.68;
+        p.finishSx = p.x;
+        p.finishSy = p.y;
+
+        const stop = kind === 'DUNK' ? 54 : 42;
+        const maxTravel = kind === 'DUNK' ? 125 : 105;
+        const travel = Math.max(0, Math.min(distToHoop - stop, maxTravel));
+        const ux = (HOOP_X - p.x) / (distToHoop || 1);
+        const uy = (HOOP_Y - p.y) / (distToHoop || 1);
+        p.finishTx = p.x + ux * travel;
+        p.finishTy = p.y + uy * travel;
+
+        duel.ball.shotType = kind;
+        duel.ball.shotPoints = 2;
+        duel.ball.shotMade = made;
+        duel.ball.shooterColor = getMyColor();
+        duel.ball.shotResolved = false;
+        return;
+      }
+
+      // ---- Jumper ----
+      duel.subPhase = 'POPUP';
       p.moveType = null;
       p.ballPickedUp = true;
-      // Trigger forward arm extension follow-through while airborne
-      p.releaseTimer = 0.44;
-      if (p.jumpZ < 14) {
-        p.jumpZ = 16;
-      }
+      p.releaseTimer = 0.44;                       // forward arm extension follow-through
+      if (p.jumpZ < 14) p.jumpZ = 16;
       p.jumpVz = Math.min(p.jumpVz, -20);
 
-      const distToHoop = Math.hypot(p.x - HOOP_X, p.y - HOOP_Y);
-      const isFinish = duel.shotMeter.isFinish;
-
-      // Launch basketball from the player's extended forward release hand
       const releasePos = getDribbleBallWorldPosition(p);
-      duel.ball.state = 'SHOT';
-      duel.ball.shotResolved = false;
-      duel.ball.startX = releasePos.x;
-      duel.ball.startY = releasePos.y;
-      duel.ball.endX = HOOP_X;
-      duel.ball.endY = HOOP_Y;
-      duel.ball.progress = 0;
-      duel.ball.duration = isFinish ? 0.26 : Math.max(0.45, Math.min(0.75, 0.42 + distToHoop * 0.00065));
-      duel.ball.arcPeak = isFinish ? 58 : Math.max(95, Math.min(175, 78 + distToHoop * 0.22));
-      duel.ball.shotType = duel.shotMeter.shotLabel;
-      duel.ball.shotPoints = duel.shotMeter.points;
-      duel.ball.shotMade = made;
-      duel.ball.shooterColor = getMyColor();
+      const b = duel.ball;
+      b.state = 'SHOT';
+      b.shotResolved = false;
+      b.arcMode = 'JUMPER';
+      b.glassHit = false;
+      b.startX = releasePos.x;
+      b.startY = releasePos.y;
+      b.startZ = releasePos.z;
+      b.endX = HOOP_X;
+      b.endY = HOOP_Y;
+      b.progress = 0;
+      b.duration = Math.max(0.45, Math.min(0.75, 0.42 + distToHoop * 0.00065));
+      b.arcPeak = Math.max(95, Math.min(175, 78 + distToHoop * 0.22));
+      b.shotType = duel.shotMeter.shotLabel;
+      b.shotPoints = duel.shotMeter.points;
+      b.shotMade = made;
+      b.shooterColor = getMyColor();
+    }
+
+    // Layup / dunk jump: kinematic so the shooter always ends up at the rim
+    function updateFinishAir(me, dt) {
+      me.finishT += dt;
+      const dur = me.finishDur || 0.7;
+      const u = Math.min(1, me.finishT / dur);
+      const dunk = me.finishKind === 'DUNK';
+
+      const s = smoothstep(u / 0.55);
+      const nx = me.finishSx + (me.finishTx - me.finishSx) * s;
+      const ny = me.finishSy + (me.finishTy - me.finishSy) * s;
+      me.vx = (nx - me.x) / Math.max(dt, 0.001);
+      me.vy = (ny - me.y) / Math.max(dt, 0.001);
+      me.x = nx;
+      me.y = ny;
+
+      let h;
+      if (dunk) {
+        if (u < 0.5) h = Math.sin((u / 0.5) * Math.PI / 2);                  // explosive rise
+        else if (u < 0.8) h = 1 - 0.06 * ((u - 0.5) / 0.3);                  // hang on the rim
+        else h = 0.94 * Math.cos(((u - 0.8) / 0.2) * Math.PI / 2);           // drop back down
+      } else {
+        h = Math.sin(u * Math.PI);                                           // soft layup arc
+      }
+      me.jumpZ = (dunk ? 64 : 40) * h;
+      me.jumpVz = 0;
+
+      if (!me.finishReleased && u >= (dunk ? 0.5 : 0.48)) {
+        me.finishReleased = true;
+        launchFinishShot(me);
+      }
+      if (u >= 1) {
+        me.finishState = null;
+        me.jumpZ = 0;
+        me.vx = 0;
+        me.vy = 0;
+      }
+    }
+
+    function launchFinishShot(p) {
+      const rel = getDribbleBallWorldPosition(p);
+      const b = duel.ball;
+      const dunk = p.finishKind === 'DUNK';
+      b.state = 'SHOT';
+      b.shotResolved = false;
+      b.progress = 0;
+      b.glassHit = false;
+      b.startX = rel.x;
+      b.startY = rel.y;
+      b.startZ = rel.z;
+      b.endX = HOOP_X;
+      b.endY = HOOP_Y;
+      b.arcMode = dunk ? 'DUNK' : 'LAYUP';
+      b.duration = dunk ? 0.16 : 0.42;
+      b.arcPeak = 0;
+      b.glassSide = p.x >= HOOP_X ? 1 : -1;
+      p.releaseTimer = 0.4;
+      duel.subPhase = 'POPUP';
+    }
+
+    // Shared by both clients so every screen sees the same smooth ball flight
+    function stepBallShot(b, dt) {
+      b.progress += dt / b.duration;
+      const t = Math.min(1, b.progress);
+      const z0 = (typeof b.startZ === 'number') ? b.startZ : 20;
+      let x, y, z;
+
+      if (b.arcMode === 'DUNK') {
+        const e = 1 - (1 - t) * (1 - t);
+        x = b.startX + (b.endX - b.startX) * e;
+        y = b.startY + (b.endY - b.startY) * e;
+        z = z0 + (RIM_Z - z0) * (t * t);               // slammed down, accelerating
+        b.spin += dt * 5;
+      } else if (b.arcMode === 'LAYUP') {
+        // Soft arc that kisses the glass on its way into the rim
+        const cx = HOOP_X + (b.glassSide || 1) * 10;
+        const cy = BACKBOARD_Y + 14;
+        const cz = Math.max(z0, RIM_Z) + 36;
+        const k = 1 - t;
+        x = k * k * b.startX + 2 * k * t * cx + t * t * b.endX;
+        y = k * k * b.startY + 2 * k * t * cy + t * t * b.endY;
+        z = k * k * z0 + 2 * k * t * cz + t * t * RIM_Z;
+        b.spin += dt * 12;
+        if (t > 0.55 && !b.glassHit) {
+          b.glassHit = true;
+          duel.fx.glass = 0.22;
+        }
+      } else {
+        x = b.startX + (b.endX - b.startX) * t;
+        y = b.startY + (b.endY - b.startY) * t;
+        z = z0 + (RIM_Z - z0) * t + Math.sin(t * Math.PI) * b.arcPeak;
+        b.spin += dt * 18;
+      }
+      b.x = x;
+      b.y = y;
+      b.z = z;
+    }
+
+    function stepLooseBall(b, dt) {
+      b.vz -= GRAVITY * dt;
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      b.z += b.vz * dt;
+      b.spin += dt * (Math.hypot(b.vx, b.vy) * 0.08 + 2);
+
+      if (b.z <= 0) {
+        b.z = 0;
+        if (Math.abs(b.vz) > 16) {
+          b.vz = -b.vz * BOUNCE_RESTITUTION;
+          b.vx *= 0.86;
+          b.vy *= 0.86;
+        } else {
+          b.vz = 0;
+          b.vx *= 0.92;
+          b.vy *= 0.92;
+        }
+      }
     }
 
     /**
@@ -1553,16 +1812,17 @@
 
       const shooter = b.shooterColor;
       const nextOffense = shooter === 'red' ? 'blue' : 'red';
+      const isDunk = b.arcMode === 'DUNK';
 
       if (b.shotMade) {
         // Ball drops through the net and keeps bouncing on the ground until next possession starts
         b.state = 'NET_BOUNCE';
         b.x = HOOP_X;
         b.y = HOOP_Y;
-        b.z = 36;
+        b.z = RIM_Z;
         b.vx = (Math.random() - 0.5) * 44;
         b.vy = 34 + Math.random() * 24;
-        b.vz = -75;
+        b.vz = isDunk ? -170 : -75;
 
         const nextScores = {
           ...duel.scores,
@@ -1577,6 +1837,7 @@
         const payload = {
           possessionId: duel.possessionId,
           kind: 'MAKE',
+          shotType: b.shotType,
           title: label,
           sub: subText,
           scores: nextScores,
@@ -1584,27 +1845,24 @@
           winner: hasWon ? shooter : null
         };
 
-        duel.channel?.send({
-          type: 'broadcast',
-          event: 'possession_event',
-          payload
-        });
-
+        duel.channel?.send({ type: 'broadcast', event: 'possession_event', payload });
         applyPossessionResolution(payload);
       } else {
-        // Missed shot: bounce off rim and keep bouncing until next possession starts
+        // Missed shot: bounce off the rim and keep bouncing until next possession starts
         b.state = 'LOOSE';
         b.x = HOOP_X;
         b.y = HOOP_Y;
-        b.z = 36;
+        b.z = RIM_Z;
         const angle = (Math.random() * 0.7 + 0.15) * Math.PI;
-        b.vx = Math.cos(angle) * 145;
-        b.vy = Math.sin(angle) * 145;
-        b.vz = 95;
+        const kick = isDunk ? 190 : 145;
+        b.vx = Math.cos(angle) * kick;
+        b.vy = Math.sin(angle) * kick;
+        b.vz = isDunk ? 150 : 95;
 
         const payload = {
           possessionId: duel.possessionId,
           kind: 'MISS',
+          shotType: b.shotType,
           title: 'MISS',
           sub: `${nextOffense.toUpperCase()} BALL NEXT`,
           scores: { ...duel.scores },
@@ -1612,12 +1870,7 @@
           winner: null
         };
 
-        duel.channel?.send({
-          type: 'broadcast',
-          event: 'possession_event',
-          payload
-        });
-
+        duel.channel?.send({ type: 'broadcast', event: 'possession_event', payload });
         applyPossessionResolution(payload);
       }
     }
@@ -1631,6 +1884,12 @@
       duel.shotMeter.active = false;
       duel.scores = { ...payload.scores };
       updateScoreHud();
+      if (payload.kind === 'MAKE') {
+        duel.fx.net = 0.55;
+        duel.fx.rim = payload.shotType === 'DUNK' ? 0.55 : 0.22;
+      } else if (payload.kind === 'MISS') {
+        duel.fx.rim = 0.5;
+      }
 
       if (payload.winner) {
         duel.phase = 'GAME_OVER';
@@ -1673,11 +1932,38 @@
       duel.rafId = requestAnimationFrame(loop);
     }
 
+    // Smoothly follow the remote player: glide between 30 Hz network packets instead of stepping
+    function stepRemotePlayer(opp, dt) {
+      const k = 1 - Math.exp(-dt * 20);
+      const px = opp.x;
+      const py = opp.y;
+      opp.x += (opp.targetX + (opp.rvx || 0) * 0.035 - opp.x) * k;
+      opp.y += (opp.targetY + (opp.rvy || 0) * 0.035 - opp.y) * k;
+      opp.facing = turnToward(opp.facing, (typeof opp.targetFacing === 'number') ? opp.targetFacing : opp.facing, 26 * dt);
+      opp.jumpZ += (((typeof opp.targetJumpZ === 'number') ? opp.targetJumpZ : opp.jumpZ) - opp.jumpZ) * (1 - Math.exp(-dt * 28));
+      opp.moveProgress += (((typeof opp.targetMoveProgress === 'number') ? opp.targetMoveProgress : opp.moveProgress) - opp.moveProgress) * (1 - Math.exp(-dt * 26));
+
+      const spd = Math.hypot(opp.x - px, opp.y - py) / Math.max(dt, 0.001);
+      if (!opp.ballPickedUp) opp.dribblePhase += dt * (spd > 15 ? 14 : 8.5);
+
+      if (opp.releaseTimer > 0) opp.releaseTimer = Math.max(0, opp.releaseTimer - dt);
+      if (opp.finishState === 'AIR') {
+        opp.finishT += dt;
+        if (Math.abs(opp.finishT - (opp.targetFinishT || 0)) > 0.12) opp.finishT = opp.targetFinishT || 0;
+      }
+    }
+
     function updateSimulation(dt, now) {
       const myColor = getMyColor();
       const oppColor = getOppColor();
       const me = duel.players[myColor];
       const opp = duel.players[oppColor];
+
+      // Visual effect timers (rim shake, glass flash, net swish)
+      const fx = duel.fx;
+      fx.rim = Math.max(0, fx.rim - dt);
+      fx.glass = Math.max(0, fx.glass - dt);
+      fx.net = Math.max(0, fx.net - dt);
 
       // 1. Check-Ball Bounce Pass Sequence at start of every possession
       if (duel.subPhase === 'CHECK') {
@@ -1709,17 +1995,15 @@
         return;
       }
 
-      // 2. Smoothly interpolate remote opponent position
-      const lerpFactor = Math.min(1, dt * 18);
-      opp.x += (opp.targetX - opp.x) * lerpFactor;
-      opp.y += (opp.targetY - opp.y) * lerpFactor;
+      // 2. Smooth the remote opponent
+      stepRemotePlayer(opp, dt);
 
       // 3. Local Player Jump & Follow-Through Timers
       if (me.releaseTimer > 0) {
         me.releaseTimer = Math.max(0, me.releaseTimer - dt);
       }
 
-      if (me.jumpZ > 0 || me.jumpVz > 0) {
+      if (me.finishState !== 'AIR' && (me.jumpZ > 0 || me.jumpVz > 0)) {
         // While charging shot meter, hold near jump apex; after release, fall with gravity
         if (duel.subPhase === 'SHOOTING') {
           me.jumpVz -= 190 * dt;
@@ -1743,156 +2027,165 @@
 
       let moveVx = 0;
       let moveVy = 0;
+      let burst = false;
       me.postUp = false;
 
-      // If I and K are both pressed, neither is active
       const sprintHeld = duel.keys.i && !duel.keys.k;
       const postHeld = duel.keys.k && !duel.keys.i;
 
-      if (duel.subPhase === 'LIVE' && me.stunTimer <= 0) {
-        // Normalize raw WASD input so diagonal speed is identical to cardinal speed
-        let rawX = (duel.keys.d ? 1 : 0) - (duel.keys.a ? 1 : 0);
-        let rawY = (duel.keys.s ? 1 : 0) - (duel.keys.w ? 1 : 0);
-        const rawLen = Math.hypot(rawX, rawY);
-        let dirX = rawLen > 0 ? rawX / rawLen : 0;
-        let dirY = rawLen > 0 ? rawY / rawLen : 0;
+      if (me.finishState === 'AIR') {
+        // Layup / dunk jump animation drives the player directly
+        updateFinishAir(me, dt);
+      } else {
+        if (duel.subPhase === 'LIVE' && me.stunTimer <= 0) {
+          // Normalize raw WASD input so diagonal speed is identical to cardinal speed
+          let rawX = (duel.keys.d ? 1 : 0) - (duel.keys.a ? 1 : 0);
+          let rawY = (duel.keys.s ? 1 : 0) - (duel.keys.w ? 1 : 0);
+          const rawLen = Math.hypot(rawX, rawY);
+          let dirX = rawLen > 0 ? rawX / rawLen : 0;
+          let dirY = rawLen > 0 ? rawY / rawLen : 0;
 
-        // If ball has been picked up (after stepback / eurostep / 1-2 step), player cannot walk
-        if (me.ballPickedUp && !me.moveType) {
-          dirX = 0;
-          dirY = 0;
-        }
-
-        // Unit vector toward the hoop
-        const toHoopX = HOOP_X - me.x;
-        const toHoopY = HOOP_Y - me.y;
-        const hoopDist = Math.hypot(toHoopX, toHoopY) || 1;
-        const unitToHoopX = toHoopX / hoopDist;
-        const unitToHoopY = toHoopY / hoopDist;
-
-        // Constant walking speed in all directions unless sprinting or posting up
-        let speed = BASE_SPEED;
-
-        if (isMyOffense() && !me.ballPickedUp && !me.moveType) {
-          if (postHeld) {
-            // Holding K: Enter post-up position (slower speed, back to hoop, can back down defender)
-            me.postUp = true;
-            speed = POST_SPEED;
-          } else if (sprintHeld) {
-            // Holding I: Sprint forward
-            speed = SPRINT_SPEED;
-            if (rawLen === 0) {
-              dirX = unitToHoopX;
-              dirY = unitToHoopY;
-            }
+          // Once the ball is picked up (after stepback / eurostep), the player cannot walk
+          if (me.ballPickedUp && !me.moveType) {
+            dirX = 0;
+            dirY = 0;
           }
-        }
 
-        moveVx = dirX * speed;
-        moveVy = dirY * speed;
+          const toHoopX = HOOP_X - me.x;
+          const toHoopY = HOOP_Y - me.y;
+          const hoopDist = Math.hypot(toHoopX, toHoopY) || 1;
+          const unitToHoopX = toHoopX / hoopDist;
+          const unitToHoopY = toHoopY / hoopDist;
 
-        // Apply active IJKL skill move override
-        if (me.moveType && me.moveTimer > 0) {
-          me.moveTimer = Math.max(0, me.moveTimer - dt);
-          const progress = 1 - (me.moveTimer / me.moveDuration);
-          me.moveProgress = progress;
+          let speed = BASE_SPEED;
 
-          if (me.moveType === 'crossover') {
-            moveVx += me.moveDirX * 255;
-            moveVy += me.moveDirY * 130;
-          } else if (me.moveType === 'float') {
-            moveVx += me.moveDirX * 225;
-          } else if (me.moveType === 'stepback') {
-            moveVx = me.moveDirX * 430 * (1 - progress * 0.45);
-            moveVy = me.moveDirY * 430 * (1 - progress * 0.45);
-          } else if (me.moveType === 'spin') {
-            me.spinAngle = progress * Math.PI * 2;
-            moveVx = me.moveDirX * 310;
-            moveVy = me.moveDirY * 290;
-          } else if (me.moveType === 'euro') {
-            // Eurostep: small slide one way (0..0.38), then larger slide the opposite way (0.38..1.0)
-            const fwdX = unitToHoopX;
-            const fwdY = unitToHoopY;
-            const perpX = -fwdY;
-            const perpY = fwdX;
-
-            if (progress < 0.38) {
-              const lat1 = me.moveDirX * 195;
-              const fwd1 = 150;
-              moveVx = perpX * lat1 + fwdX * fwd1;
-              moveVy = perpY * lat1 + fwdY * fwd1;
-            } else {
-              const lat2 = -me.moveDirX * 365;
-              const fwd2 = 275;
-              moveVx = perpX * lat2 + fwdX * fwd2;
-              moveVy = perpY * lat2 + fwdY * fwd2;
-            }
-          } else if (me.moveType === 'contact') {
-            // Double 'I' click: normal walking speed and pushes defender a small distance away
-            moveVx = me.moveDirX * BASE_SPEED;
-            moveVy = me.moveDirY * BASE_SPEED;
-
-            const distDef = Math.hypot(opp.x - me.x, opp.y - me.y);
-            if (distDef < PLAYER_RADIUS * 2.4 && opp.stunTimer <= 0) {
-              opp.stunTimer = 0.22;
-              const pushX = me.moveDirX * 24;
-              const pushY = me.moveDirY * 24;
-              opp.x += pushX;
-              opp.y += pushY;
-              opp.targetX = opp.x;
-              opp.targetY = opp.y;
-              duel.channel?.send({
-                type: 'broadcast',
-                event: 'bump_defender',
-                payload: { dx: pushX, dy: pushY, isBackdown: false }
-              });
+          if (isMyOffense() && !me.ballPickedUp && !me.moveType) {
+            if (postHeld) {
+              me.postUp = true;
+              speed = POST_SPEED;
+            } else if (sprintHeld) {
+              speed = SPRINT_SPEED;
+              if (rawLen === 0) {
+                dirX = unitToHoopX;
+                dirY = unitToHoopY;
+              }
             }
           }
 
-          if (me.moveTimer <= 0) {
-            const finishedMove = me.moveType;
-            me.moveType = null;
-            me.moveProgress = 0;
-            me.spinAngle = 0;
-            if (finishedMove === 'euro' || finishedMove === 'stepback') {
-              me.ballPickedUp = true;
-              moveVx = 0;
-              moveVy = 0;
+          moveVx = dirX * speed;
+          moveVy = dirY * speed;
+
+          // Active IJKL skill move override
+          if (me.moveType && me.moveTimer > 0) {
+            burst = true;
+            me.moveTimer = Math.max(0, me.moveTimer - dt);
+            const progress = 1 - (me.moveTimer / me.moveDuration);
+            me.moveProgress = progress;
+
+            if (me.moveType === 'crossover') {
+              moveVx += me.moveDirX * 255;
+              moveVy += me.moveDirY * 130;
+            } else if (me.moveType === 'float') {
+              moveVx += me.moveDirX * 225;
+            } else if (me.moveType === 'stepback') {
+              moveVx = me.moveDirX * 430 * (1 - progress * 0.45);
+              moveVy = me.moveDirY * 430 * (1 - progress * 0.45);
+            } else if (me.moveType === 'spin') {
+              me.spinAngle = progress * Math.PI * 2;
+              moveVx = me.moveDirX * 310;
+              moveVy = me.moveDirY * 290;
+            } else if (me.moveType === 'euro') {
+              // Eurostep: small slide one way, then a larger slide the opposite way
+              const fwdX = unitToHoopX;
+              const fwdY = unitToHoopY;
+              const perpX = -fwdY;
+              const perpY = fwdX;
+
+              if (progress < 0.38) {
+                const lat1 = me.moveDirX * 195;
+                const fwd1 = 150;
+                moveVx = perpX * lat1 + fwdX * fwd1;
+                moveVy = perpY * lat1 + fwdY * fwd1;
+              } else {
+                const lat2 = -me.moveDirX * 365;
+                const fwd2 = 275;
+                moveVx = perpX * lat2 + fwdX * fwd2;
+                moveVy = perpY * lat2 + fwdY * fwd2;
+              }
+            } else if (me.moveType === 'contact') {
+              // Double 'I' click: walking speed and pushes defender a small distance away
+              moveVx = me.moveDirX * BASE_SPEED;
+              moveVy = me.moveDirY * BASE_SPEED;
+
+              const distDef = Math.hypot(opp.x - me.x, opp.y - me.y);
+              if (distDef < PLAYER_RADIUS * 2.4 && opp.stunTimer <= 0) {
+                opp.stunTimer = 0.22;
+                const pushX = me.moveDirX * 24;
+                const pushY = me.moveDirY * 24;
+                opp.x += pushX;
+                opp.y += pushY;
+                opp.targetX = opp.x;
+                opp.targetY = opp.y;
+                duel.channel?.send({
+                  type: 'broadcast',
+                  event: 'bump_defender',
+                  payload: { dx: pushX, dy: pushY, isBackdown: false }
+                });
+              }
+            }
+
+            if (me.moveTimer <= 0) {
+              const finishedMove = me.moveType;
+              me.moveType = null;
+              me.moveProgress = 0;
+              me.spinAngle = 0;
+              if (finishedMove === 'euro' || finishedMove === 'stepback') {
+                me.ballPickedUp = true;
+                moveVx = 0;
+                moveVy = 0;
+              }
             }
           }
-        }
-      } else if (duel.subPhase === 'SHOOTING' && isMyOffense()) {
-        if (me.moveType === 'finish') {
-          // 1-2 step layup or dunk drive toward the rim
-          me.moveTimer = Math.max(0, me.moveTimer - dt);
-          me.moveProgress = 1 - (me.moveTimer / me.moveDuration);
-          if (me.moveTimer > 0) {
-            const stepSway = Math.sin(me.moveProgress * Math.PI * 2) * 55;
-            const perpX = -me.moveDirY;
-            const perpY = me.moveDirX;
-            moveVx = me.moveDirX * 255 + perpX * stepSway;
-            moveVy = me.moveDirY * 255 + perpY * stepSway;
+        } else if (duel.subPhase === 'SHOOTING' && isMyOffense()) {
+          if (me.finishState === 'DRIVE') {
+            // 1-2 step drive toward the rim before the jump
+            me.moveTimer = Math.max(0, me.moveTimer - dt);
+            me.moveProgress = 1 - (me.moveTimer / me.moveDuration);
+            const toX = HOOP_X - me.x;
+            const toY = HOOP_Y - me.y;
+            const d = Math.hypot(toX, toY) || 1;
+            const stop = me.finishKind === 'DUNK' ? 70 : 56;
+            if (d > stop && me.moveTimer > 0) {
+              moveVx = (toX / d) * 255;
+              moveVy = (toY / d) * 255;
+            }
           } else {
-            me.moveType = null;
-            me.ballPickedUp = true;
+            // Momentum carries while jumping to shoot (same direction, slightly slower)
             moveVx = me.airVx;
             moveVy = me.airVy;
           }
-        } else {
-          // Momentum carries while jumping to shoot (same direction, slightly slower)
+        } else if (me.jumpZ > 0) {
           moveVx = me.airVx;
           moveVy = me.airVy;
         }
-      } else if (me.jumpZ > 0) {
-        // Continue carrying airborne momentum after shot release until landing
-        moveVx = me.airVx;
-        moveVy = me.airVy;
-      }
 
-      me.vx = moveVx;
-      me.vy = moveVy;
-      me.x += moveVx * dt;
-      me.y += moveVy * dt;
+        // ---- Acceleration-based integration ----
+        const airborne = me.jumpZ > 0.5 || (duel.subPhase === 'SHOOTING' && me.finishState !== 'DRIVE');
+        if (airborne) {
+          // In the air momentum is kept (with a little drag)
+          me.vx = moveVx;
+          me.vy = moveVy;
+          const drag = Math.max(0, 1 - 1.4 * dt);
+          me.airVx *= drag;
+          me.airVy *= drag;
+        } else {
+          const accel = burst ? MOVE_ACCEL : (sprintHeld ? ACCEL * 0.72 : ACCEL);
+          const brake = burst ? MOVE_ACCEL : BRAKE;
+          steerVelocity(me, moveVx, moveVy, dt, accel, brake, burst ? MOVE_ACCEL : TURN_ACCEL);
+        }
+        me.x += me.vx * dt;
+        me.y += me.vy * dt;
+      }
 
       // Body Collision & Post-Up Back-Down Mechanic
       const bodyDx = me.x - opp.x;
@@ -1904,7 +2197,7 @@
         const overlap = minSep - bodyDist;
 
         if (isMyOffense() && me.postUp && (moveVx !== 0 || moveVy !== 0)) {
-          // Post-up back-down: nudge defender slowly toward the net!
+          // Post-up back-down: nudge defender slowly toward the net
           const toHoopX = HOOP_X - opp.x;
           const toHoopY = HOOP_Y - opp.y;
           const hLen = Math.hypot(toHoopX, toHoopY) || 1;
@@ -1916,7 +2209,6 @@
           opp.targetX = opp.x;
           opp.targetY = opp.y;
 
-          // Keep offensive player pressed cleanly against defender's back
           me.x = opp.x - (toHoopX / hLen) * (minSep - 1);
           me.y = opp.y - (toHoopY / hLen) * (minSep - 1);
 
@@ -1939,16 +2231,19 @@
         }
       }
 
-      // Character Facing Orientation
+      // Character facing: the body turns toward its target instead of snapping
       if (me.moveType === 'spin') {
         me.facing = -Math.PI / 2 + me.spinAngle;
-      } else if (me.postUp) {
-        // Post-up position: back to the net (facing away from hoop)
-        me.facing = Math.atan2(me.y - HOOP_Y, me.x - HOOP_X);
-      } else if (isMyOffense()) {
-        me.facing = Math.atan2(HOOP_Y - me.y, HOOP_X - me.x);
       } else {
-        me.facing = Math.atan2(opp.y - me.y, opp.x - me.x);
+        let desired;
+        if (me.postUp) {
+          desired = Math.atan2(me.y - HOOP_Y, me.x - HOOP_X);
+        } else if (isMyOffense()) {
+          desired = Math.atan2(HOOP_Y - me.y, HOOP_X - me.x);
+        } else {
+          desired = Math.atan2(opp.y - me.y, opp.x - me.x);
+        }
+        me.facing = turnToward(me.facing, desired, FACING_TURN_RATE * dt);
       }
 
       // Dribble animation phase (pauses when ball is picked up)
@@ -1958,7 +2253,7 @@
       }
 
       // Out-of-bounds rule: Cannot be out of bounds while in the air!
-      const isAirborne = (me.jumpZ > 0.5) || (duel.subPhase === 'SHOOTING');
+      const isAirborne = (me.jumpZ > 0.5) || duel.subPhase === 'SHOOTING' || duel.subPhase === 'FINISH';
 
       if (!isMyOffense()) {
         me.x = Math.max(18, Math.min(CANVAS_W - 18, me.x));
@@ -1971,56 +2266,48 @@
         }
       }
 
-      // 5. Update Shot Meter & Ball Physics (controlled by current Offense client)
+      // 5. Ball
+      const b = duel.ball;
       if (isMyOffense()) {
-        if (duel.subPhase === 'LIVE' && duel.ball.state === 'HELD') {
-          const ballWorldPos = getDribbleBallWorldPosition(me);
-          duel.ball.x = ballWorldPos.x;
-          duel.ball.y = ballWorldPos.y;
-          duel.ball.z = ballWorldPos.z;
-          duel.ball.spin += dt * (speedMag > 15 ? 10 : 4);
+        // I own the ball: the carrier's hand drives it, shots and loose balls are simulated here
+        if ((duel.subPhase === 'LIVE' || duel.subPhase === 'FINISH') && b.state === 'HELD') {
+          const pos = getDribbleBallWorldPosition(me);
+          b.x = pos.x;
+          b.y = pos.y;
+          b.z = pos.z;
+          b.spin += dt * (speedMag > 15 ? 10 : 4);
         } else if (duel.subPhase === 'SHOOTING' && duel.shotMeter.active) {
           duel.shotMeter.progress += duel.shotMeter.speed * dt;
-          const ballWorldPos = getDribbleBallWorldPosition(me);
-          duel.ball.x = ballWorldPos.x;
-          duel.ball.y = ballWorldPos.y;
-          duel.ball.z = 18 + me.jumpZ;
+          const pos = getDribbleBallWorldPosition(me);
+          b.x = pos.x;
+          b.y = pos.y;
+          b.z = pos.z;
 
           if (duel.shotMeter.progress >= 1) {
             duel.shotMeter.progress = 1;
             releaseShotMeter();
           }
-        } else if (duel.ball.state === 'SHOT') {
-          duel.ball.progress += dt / duel.ball.duration;
-          const t = Math.min(1, duel.ball.progress);
-          duel.ball.x = duel.ball.startX + (duel.ball.endX - duel.ball.startX) * t;
-          duel.ball.y = duel.ball.startY + (duel.ball.endY - duel.ball.startY) * t;
-          duel.ball.z = Math.sin(t * Math.PI) * duel.ball.arcPeak + (1 - t) * 20;
-          duel.ball.spin += dt * 18;
-
-          if (t >= 1) {
-            finalizeShotFlight();
-          }
-        } else if (duel.ball.state === 'LOOSE' || duel.ball.state === 'NET_BOUNCE') {
-          // Realistic gravity + continuous ground bouncing until next possession starts
-          duel.ball.vz -= GRAVITY * dt;
-          duel.ball.x += duel.ball.vx * dt;
-          duel.ball.y += duel.ball.vy * dt;
-          duel.ball.z += duel.ball.vz * dt;
-          duel.ball.spin += dt * (Math.hypot(duel.ball.vx, duel.ball.vy) * 0.08 + 2);
-
-          if (duel.ball.z <= 0) {
-            duel.ball.z = 0;
-            if (Math.abs(duel.ball.vz) > 16) {
-              duel.ball.vz = -duel.ball.vz * BOUNCE_RESTITUTION;
-              duel.ball.vx *= 0.86;
-              duel.ball.vy *= 0.86;
-            } else {
-              duel.ball.vz = 0;
-              duel.ball.vx *= 0.92;
-              duel.ball.vy *= 0.92;
-            }
-          }
+        } else if (b.state === 'SHOT') {
+          stepBallShot(b, dt);
+          if (b.progress >= 1) finalizeShotFlight();
+        } else if (b.state === 'LOOSE' || b.state === 'NET_BOUNCE') {
+          stepLooseBall(b, dt);
+        }
+      } else {
+        // The opponent owns the ball: attach it to THEIR (smoothed) hand every frame, simulate flights locally
+        if (b.state === 'HELD') {
+          const pos = getDribbleBallWorldPosition(opp);
+          b.x = pos.x;
+          b.y = pos.y;
+          b.z = pos.z;
+          b.spin += dt * 6;
+        } else if (b.state === 'SHOT') {
+          if (b.progress < 1) stepBallShot(b, dt);
+        } else if (b.state === 'LOOSE' || b.state === 'NET_BOUNCE') {
+          stepLooseBall(b, dt);
+        }
+        if (duel.shotMeter.active) {
+          duel.shotMeter.progress = Math.min(1, duel.shotMeter.progress + duel.shotMeter.speed * dt);
         }
       }
 
@@ -2044,7 +2331,10 @@
             moveProgress: Math.round(me.moveProgress * 100) / 100,
             crossFromHand: me.crossFromHand,
             spinAngle: Math.round(me.spinAngle * 100) / 100,
-            dribblePhase: Math.round(me.dribblePhase * 10) / 10
+            finishState: me.finishState,
+            finishKind: me.finishKind,
+            finishT: Math.round((me.finishT || 0) * 100) / 100,
+            finishDur: me.finishDur
           }
         });
 
@@ -2053,21 +2343,35 @@
             type: 'broadcast',
             event: 'ball_sync',
             payload: {
+              offense: duel.offenseColor,
               ball: {
-                state: duel.ball.state,
-                x: Math.round(duel.ball.x * 10) / 10,
-                y: Math.round(duel.ball.y * 10) / 10,
-                z: Math.round(duel.ball.z * 10) / 10,
-                vx: Math.round(duel.ball.vx * 10) / 10,
-                vy: Math.round(duel.ball.vy * 10) / 10,
-                vz: Math.round(duel.ball.vz * 10) / 10,
-                spin: Math.round(duel.ball.spin * 100) / 100,
-                shotType: duel.ball.shotType,
-                shotMade: duel.ball.shotMade
+                state: b.state,
+                x: Math.round(b.x * 10) / 10,
+                y: Math.round(b.y * 10) / 10,
+                z: Math.round(b.z * 10) / 10,
+                vx: Math.round(b.vx * 10) / 10,
+                vy: Math.round(b.vy * 10) / 10,
+                vz: Math.round(b.vz * 10) / 10,
+                spin: Math.round(b.spin * 100) / 100,
+                shotType: b.shotType,
+                shotMade: b.shotMade,
+                shotPoints: b.shotPoints,
+                shooterColor: b.shooterColor,
+                startX: Math.round(b.startX * 10) / 10,
+                startY: Math.round(b.startY * 10) / 10,
+                startZ: Math.round(b.startZ * 10) / 10,
+                endX: b.endX,
+                endY: b.endY,
+                progress: Math.round(b.progress * 1000) / 1000,
+                duration: b.duration,
+                arcPeak: b.arcPeak,
+                arcMode: b.arcMode,
+                glassSide: b.glassSide
               },
               shotMeter: {
                 active: duel.shotMeter.active,
                 progress: Math.round(duel.shotMeter.progress * 1000) / 1000,
+                speed: duel.shotMeter.speed,
                 greenStart: duel.shotMeter.greenStart,
                 greenEnd: duel.shotMeter.greenEnd
               }
@@ -2101,9 +2405,28 @@
       let reachOut = 17;
       let forwardReach = 10;
       let elbowOut = 9;
+      let raise = 0;                // how far the hand is lifted above the body (arms up)
 
-      if (isReleasing) {
-        // Arms extend forward toward the hoop on shot release follow-through (never retracting back)
+      if (isOffense && player.finishState === 'AIR') {
+        // Layup / dunk: arms carry the ball up, then finish at the rim
+        const u = Math.min(1, (player.finishT || 0) / (player.finishDur || 0.7));
+        const rise = Math.min(1, u / 0.5);
+        const after = Math.max(0, Math.min(1, (u - 0.5) / 0.5));
+        if (player.finishKind === 'DUNK') {
+          if (u < 0.5) {
+            reachOut = 6; forwardReach = 14 + 18 * rise; elbowOut = 8; raise = 6 + 12 * rise;
+          } else if (isBallHand) {
+            reachOut = 3; forwardReach = 34; elbowOut = 3; raise = 16 - 8 * Math.max(0, after - 0.6) / 0.4;
+          } else {
+            reachOut = 9; forwardReach = 28; elbowOut = 6; raise = 14 - 8 * Math.max(0, after - 0.6) / 0.4;
+          }
+        } else if (isBallHand) {
+          reachOut = 4; forwardReach = 14 + 22 * rise; elbowOut = 5; raise = 5 + 12 * rise - 7 * after;
+        } else {
+          reachOut = 15; forwardReach = 10; elbowOut = 9; raise = 2;
+        }
+      } else if (isReleasing) {
+        // Arms extend forward toward the hoop on shot release follow-through
         if (isBallHand) {
           reachOut = 4;
           forwardReach = 31;
@@ -2124,7 +2447,7 @@
         forwardReach = 18;
         elbowOut = 11;
       } else if (player.postUp) {
-        // Post-up shield stance (back to hoop, off-arm bars defender, ball protected on side)
+        // Post-up shield stance
         if (isBallHand) {
           reachOut = 21;
           forwardReach = 10;
@@ -2163,7 +2486,7 @@
       }
 
       const handX = player.x + Math.cos(perpAngle) * reachOut + Math.cos(player.facing) * forwardReach;
-      const handY = py + Math.sin(perpAngle) * reachOut + Math.sin(player.facing) * forwardReach;
+      const handY = py + Math.sin(perpAngle) * reachOut + Math.sin(player.facing) * forwardReach - raise;
 
       // Two-part elbow position midway with anatomical bend
       const midX = (shoulderX + handX) * 0.5;
@@ -2171,28 +2494,42 @@
       const elbowX = midX + Math.cos(perpAngle) * elbowOut;
       const elbowY = midY + Math.sin(perpAngle) * elbowOut;
 
-      return { shoulderX, shoulderY, elbowX, elbowY, handX, handY };
+      return { shoulderX, shoulderY, elbowX, elbowY, handX, handY, raise };
     }
 
+    // Ball position in world space (x, y on the floor + z height), always derived from the carrier's hands
     function getDribbleBallWorldPosition(player) {
+      const lift0 = (player.jumpZ || 0) * 0.55;
+      const at = (hx, hy, baseZ, raise = 0) => {
+        const lift = lift0 + raise;
+        return { x: hx, y: hy + lift, z: lift / 0.6 + baseZ };
+      };
       const activeHand = getArmJoints(player, player.ballHand);
+      const isOffense = duel.offenseColor === player.color;
+
+      // Layup / dunk carry
+      if (isOffense && player.finishState === 'AIR') {
+        if (player.finishKind === 'DUNK') {
+          const l = getArmJoints(player, 'L');
+          const r = getArmJoints(player, 'R');
+          return at((l.handX + r.handX) / 2, (l.handY + r.handY) / 2, 8, (l.raise + r.raise) / 2);
+        }
+        return at(activeHand.handX, activeHand.handY, 8, activeHand.raise);
+      }
 
       // Two-hand gather or shot release
       if (player.ballPickedUp || duel.subPhase === 'SHOOTING' || player.releaseTimer > 0) {
         if (player.releaseTimer > 0) {
-          return {
-            x: activeHand.handX,
-            y: activeHand.handY,
-            z: 22 + (player.jumpZ || 0)
-          };
+          return at(activeHand.handX, activeHand.handY, 10, activeHand.raise);
         }
         const leftHand = getArmJoints(player, 'L');
         const rightHand = getArmJoints(player, 'R');
-        return {
-          x: (leftHand.handX + rightHand.handX) * 0.5,
-          y: (leftHand.handY + rightHand.handY) * 0.5,
-          z: 18 + (player.jumpZ || 0)
-        };
+        return at(
+          (leftHand.handX + rightHand.handX) * 0.5,
+          (leftHand.handY + rightHand.handY) * 0.5,
+          12,
+          (leftHand.raise + rightHand.raise) * 0.5
+        );
       }
 
       // Crossover sweep between old hand and new hand
@@ -2202,25 +2539,16 @@
         const bx = oldHand.handX + (activeHand.handX - oldHand.handX) * t;
         const by = oldHand.handY + (activeHand.handY - oldHand.handY) * t;
         const bz = Math.abs(Math.cos(t * Math.PI)) * 16;
-        return { x: bx, y: by, z: bz };
+        return at(bx, by, bz);
       }
 
       // Float dribble hangs high near the hand
       if (player.moveType === 'float') {
-        return {
-          x: activeHand.handX,
-          y: activeHand.handY,
-          z: 16 + Math.sin(player.moveProgress * Math.PI) * 6
-        };
+        return at(activeHand.handX, activeHand.handY, 16 + Math.sin(player.moveProgress * Math.PI) * 6);
       }
 
       // Standard rhythmic dribble bounce
-      const bounceZ = Math.abs(Math.sin(player.dribblePhase)) * 16;
-      return {
-        x: activeHand.handX,
-        y: activeHand.handY,
-        z: bounceZ
-      };
+      return at(activeHand.handX, activeHand.handY, Math.abs(Math.sin(player.dribblePhase)) * 16);
     }
 
     /**
@@ -2302,28 +2630,44 @@
         ctx.stroke();
       }
 
-      // 4. Backboard & Rim (Facing Up at Top of Court)
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 4;
+      // 4. Backboard, net & rim (with glass flash, rim shake and net swish effects)
+      const glassFlash = duel.fx.glass > 0;
+      ctx.strokeStyle = glassFlash ? '#fef3c7' : '#ffffff';
+      ctx.lineWidth = glassFlash ? 7 : 4;
       ctx.beginPath();
       ctx.moveTo(HOOP_X - BACKBOARD_HALF_W, BACKBOARD_Y);
       ctx.lineTo(HOOP_X + BACKBOARD_HALF_W, BACKBOARD_Y);
       ctx.stroke();
 
+      ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.moveTo(HOOP_X, BACKBOARD_Y);
       ctx.lineTo(HOOP_X, HOOP_Y - RIM_RADIUS);
       ctx.stroke();
 
+      const shake = duel.fx.rim > 0 ? Math.sin(performance.now() * 0.12) * Math.min(1, duel.fx.rim * 3) * 2.5 : 0;
+      const rimX = HOOP_X + shake;
+
+      const netDrop = 11 + (duel.fx.net > 0 ? duel.fx.net * 12 : 0);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
+      ctx.lineWidth = 1.2;
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(rimX + Math.cos(a) * RIM_RADIUS, HOOP_Y + Math.sin(a) * RIM_RADIUS);
+        ctx.lineTo(rimX + Math.cos(a) * RIM_RADIUS * 0.55, HOOP_Y + netDrop + Math.sin(a) * RIM_RADIUS * 0.3);
+        ctx.stroke();
+      }
+
       ctx.strokeStyle = '#f97316';
       ctx.lineWidth = 3.5;
       ctx.beginPath();
-      ctx.arc(HOOP_X, HOOP_Y, RIM_RADIUS, 0, Math.PI * 2);
+      ctx.arc(rimX, HOOP_Y, RIM_RADIUS, 0, Math.PI * 2);
       ctx.stroke();
 
       // 5. Render Ball UNDER Players (except when high in mid-air during a shot)
-      const isHighShotInFlight = (duel.ball.state === 'SHOT' && (duel.ball.z || 0) > 24);
+      const isHighShotInFlight = (duel.ball.z || 0) > 24;   // ball above head height is drawn over the players
       if (!isHighShotInFlight) {
         drawBasketball(ctx, duel.ball);
       }
@@ -2428,11 +2772,9 @@
     function drawBasketball(ctx, ball) {
       const z = ball.z || 0;
       const isShotArc = (ball.state === 'SHOT');
-      const visualScale = isShotArc
-        ? (1 + z * 0.0068)
-        : (1 + z * 0.012);
+      const visualScale = 1 + z * 0.008;
       const r = BALL_RADIUS * visualScale;
-      const liftY = isShotArc ? z * 0.72 : z * 0.32;
+      const liftY = z * 0.6;                       // one lift factor for every ball state so it never pops
       const drawX = ball.x;
       const drawY = ball.y - liftY;
 
