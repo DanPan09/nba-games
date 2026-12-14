@@ -1391,11 +1391,34 @@
 
       channel.on('broadcast', { event: 'swipe_event' }, ({ payload }) => {
         if (duel.channel !== channel || !payload) return;
-        // The swiping defender announces a clean touch; the offense (ball authority) applies it.
-        if (!isMyOffense()) return;
         if (payload.possessionId !== duel.possessionId) return;
         if (payload.offense !== duel.offenseColor) return;
-        knockBallLoose(duel.players[getMyColor()], duel.players[getOppColor()]);
+
+        if (isMyOffense()) {
+          // The offense is the ball authority. It applies the clean swipe once and owns
+          // every loose-ball pickup / OOB resolution.
+          knockBallLoose(duel.players[getMyColor()], duel.players[getOppColor()]);
+        } else {
+          // The defender adopts the exact loose ball snapshot immediately. It must not
+          // run pickup resolution; this prevents it from showing HELD/LOOSE desyncs.
+          const b = duel.ball;
+          b.state = 'LOOSE';
+          b.x = payload.ballX;
+          b.y = payload.ballY;
+          b.z = payload.ballZ;
+          b.vx = payload.ballVx;
+          b.vy = payload.ballVy;
+          b.vz = payload.ballVz;
+          b.spin = payload.ballSpin || b.spin;
+          b.shotResolved = true;
+          b.underNet = false;
+          b.restX = null;
+          b.restY = null;
+          duel.looseBallAt = performance.now();
+          duel.players[getOppColor()].ballPickedUp = false;
+          duel.players[getOppColor()].postUp = false;
+          duel.players[getOppColor()].moveType = null;
+        }
       });
 
       channel.on('broadcast', { event: 'possession_event' }, ({ payload }) => {
@@ -1765,7 +1788,17 @@
       duel.channel?.send({
         type: 'broadcast',
         event: 'swipe_event',
-        payload: { possessionId: duel.possessionId, offense: duel.offenseColor }
+        payload: {
+          possessionId: duel.possessionId,
+          offense: duel.offenseColor,
+          ballX: Math.round(b.x * 10) / 10,
+          ballY: Math.round(b.y * 10) / 10,
+          ballZ: Math.round((b.z || 0) * 10) / 10,
+          ballVx: Math.round(b.vx * 10) / 10,
+          ballVy: Math.round(b.vy * 10) / 10,
+          ballVz: Math.round(b.vz * 10) / 10,
+          ballSpin: Math.round((b.spin || 0) * 100) / 100
+        }
       });
     }
 
@@ -2948,7 +2981,10 @@
         me.facing = -Math.PI / 2 + me.spinAngle;
       } else {
         let desired;
-        if (me.postUp) {
+        if (duel.ball.state === 'LOOSE' && me.jumpZ <= 0.5) {
+          // Recovering a loose ball: both grounded players turn to and reach for the ball.
+          desired = Math.atan2(duel.ball.y - me.y, duel.ball.x - me.x);
+        } else if (me.postUp) {
           // Side-on post stance: chest toward the nearest sideline, shoulder/back to the lane
           const toHoopAngle = Math.atan2(HOOP_Y - me.y, HOOP_X - me.x);
           const sideSign = me.x >= HOOP_X ? 1 : -1;
@@ -3089,7 +3125,16 @@
         } else if (b.state === 'NET_DROP') {
           stepNetDrop(b, dt);
         } else if (b.state === 'LOOSE' || b.state === 'NET_BOUNCE') {
+          // The offense is sole authority for a loose-ball flight and recovery. The defender
+          // side must only keep the authoritative sync snapshot; simulating or resolving it
+          // locally here would leave the two clients disagreeing about possession.
+          const syncVX = b.vx;
+          const syncVY = b.vy;
+          const syncVZ = b.vz;
           stepLooseBall(b, dt);
+          b.vx = syncVX;
+          b.vy = syncVY;
+          b.vz = syncVZ;
         }
         if (duel.shotMeter.active) {
           duel.shotMeter.progress = Math.min(1, duel.shotMeter.progress + duel.shotMeter.speed * dt);
@@ -3284,20 +3329,39 @@
         elbowOut = 13;
       } else if (!isOffense) {
         if (player.blockTimer > 0) {
-          // Both arms up to contest the shot
-          const k = Math.max(0, Math.min(1, player.blockTimer / DEF_BLOCK_DURATION));
-          reachOut = 11;
-          forwardReach = 17;
-          elbowOut = 5;
-          raise = 12 + 8 * Math.sin((1 - k) * Math.PI);
+          // Blocking grows out from both shoulders, then extends fully toward the ball.
+          const k = Math.max(0, Math.min(1, 1 - player.blockTimer / DEF_BLOCK_DURATION));
+          const grow = smoothstep(k);
+          reachOut = 18 - 13 * grow;
+          forwardReach = 10 + 42 * grow;
+          elbowOut = 7 + 6 * grow;
+          raise = 4 + 24 * Math.sin(k * Math.PI);
         } else if (player.swipeTimer > 0) {
-          // Both hands stab toward the ball
+          // Steal attempt: only the arm nearest the loose ball reaches. The other stays ready.
           const k = Math.min(1, 1 - player.swipeTimer / DEF_SWIPE_DURATION);
           const sweep = Math.sin(k * Math.PI);
-          reachOut = 11;
-          forwardReach = 13 + 25 * sweep;
-          elbowOut = 8;
-          raise = 2 * sweep;
+          const sideSign = side === 'L' ? -1 : 1;
+          const ballDx = duel.ball.x - player.x;
+          const ballDy = duel.ball.y - player.y;
+          const ballAngle = Math.atan2(ballDy, ballDx);
+          const ballSide = Math.sin(ballAngle - player.facing) * sideSign;
+          const isNearArm = ballSide >= 0;
+          if (duel.ball.state === 'LOOSE' && isNearArm) {
+            reachOut = 11;
+            forwardReach = 16 + 34 * sweep;
+            elbowOut = 9 + 8 * sweep;
+            raise = 2 * sweep;
+          } else {
+            reachOut = 18;
+            forwardReach = 7;
+            elbowOut = 10;
+          }
+        } else if (duel.ball.state === 'LOOSE' && player.jumpZ <= 0.5) {
+          // Loose-ball mode: both grounded players face the ball and reach toward it.
+          reachOut = 16;
+          forwardReach = 21;
+          elbowOut = 12;
+          raise = 2;
         } else if (player.defStance) {
           // Wide defensive stance: arms stretched out to both sides
           reachOut = 30;
