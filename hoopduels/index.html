@@ -467,6 +467,8 @@
             <span><strong class="text-white">Hold K / 2×K</strong> Post Up / Stepback</span>
             <span><strong class="text-white">SPACE</strong> Shot Meter</span>
             <span><strong class="text-white">Sprint to rim + SPACE</strong> Layup / Dunk</span>
+            <span><strong class="text-white">Hold K (defense)</strong> Stance</span>
+            <span><strong class="text-white">SPACE (defense)</strong> Steal / 2× Block</span>
           </div>
 
         </section>
@@ -697,6 +699,23 @@
     const MOVE_ACCEL = 3600;                    // skill-move bursts (crossover, spin, step-back...)
     const FACING_TURN_RATE = 15;                // rad/s body turn speed
 
+    // Defense (hold K = stance, I = sprint, SPACE = steal / double-tap = block)
+    const DEF_STANCE_SPEED = 196;               // Slightly slower than BASE_SPEED while in stance
+    const DEF_STANCE_WIDTH = 14;                // Extra lateral (side-to-side) hitbox while in stance
+    const DEF_STANCE_BACKDOWN_MULT = 0.45;      // Stance resists being backed down
+    const DEF_SPRINT_BACKDOWN_MULT = 1.55;      // Sprinting is weak to post-ups / bumps
+    const DEF_SWIPE_RANGE = 60;                 // Reach of a one-tap steal swipe
+    const DEF_SWIPE_DURATION = 0.24;            // Swipe arm animation length
+    const DEF_SWIPE_COOLDOWN = 0.55;            // Time between swipe attempts
+    const DEF_BLOCK_RANGE = 66;                 // Horizontal reach of a block jump
+    const DEF_BLOCK_DURATION = 0.62;            // How long the block contest stays active
+    const DEF_BLOCK_COOLDOWN = 0.85;            // Time between block jumps
+    const DEF_BLOCK_JUMP_VZ = 165;              // Upward launch speed of the block jump
+    const DEF_BLOCK_LUNGE = 145;                // Air speed of the block jump toward the ball
+    const LOOSE_PICKUP_RADIUS = 30;             // How close a player must be to scoop a loose ball
+    const LOOSE_PICKUP_HEIGHT = 26;             // Loose ball must be at/below this height to grab it
+    const LOOSE_PICKUP_DELAY = 0.24;            // Brief window after a swipe before anyone can re-grab
+
     /**
      * Game & Physics State
      */
@@ -718,6 +737,8 @@
       lastFrameTime: 0,
       lastBroadcastTime: 0,
       lastBackdownSendTime: 0,
+      looseBallAt: 0,
+      pendingSwipeTimer: null,
 
       // Score & Possession
       scores: { red: 0, blue: 0 },
@@ -728,7 +749,7 @@
 
       // Input state
       keys: { w: false, a: false, s: false, d: false, i: false, j: false, k: false, l: false, space: false },
-      lastTapTime: { i: 0, j: 0, k: 0, l: 0 },
+      lastTapTime: { i: 0, j: 0, k: 0, l: 0, space: 0 },
       fx: { rim: 0, glass: 0, net: 0 },
 
       // Players (Perfect circles with thin two-part arms)
@@ -750,6 +771,13 @@
           ballHand: 'R',
           ballPickedUp: false,
           postUp: false,
+          defStance: false,
+          sprinting: false,
+          swipeTimer: 0,
+          swipeCooldown: 0,
+          blockTimer: 0,
+          blockCooldown: 0,
+          blockConsumed: false,
           dribblePhase: 0,
           moveType: null,     // 'crossover' | 'float' | 'spin' | 'euro' | 'stepback' | 'contact' | 'finish'
           moveTimer: 0,
@@ -778,6 +806,13 @@
           ballHand: 'R',
           ballPickedUp: false,
           postUp: false,
+          defStance: false,
+          sprinting: false,
+          swipeTimer: 0,
+          swipeCooldown: 0,
+          blockTimer: 0,
+          blockCooldown: 0,
+          blockConsumed: false,
           dribblePhase: 0,
           moveType: null,
           moveTimer: 0,
@@ -848,6 +883,57 @@
 
     function isMyOffense() {
       return duel.offenseColor === getMyColor();
+    }
+
+    // Collision separation between two players. A defender in a stance is wider side-to-side,
+    // so his effective hitbox grows horizontally (but not when approached head-on).
+    function getBodySeparation(a, b) {
+      let sep = PLAYER_RADIUS * 2.05;
+      const stance = a.defStance ? a : (b.defStance ? b : null);
+      if (stance) {
+        const other = stance === a ? b : a;
+        const dx = other.x - stance.x;
+        const dy = other.y - stance.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        // Component perpendicular to the stance player's facing (0 in front, 1 at the side)
+        const lateral = Math.abs((dx * Math.sin(stance.facing) - dy * Math.cos(stance.facing)) / dist);
+        sep += lateral * DEF_STANCE_WIDTH;
+      }
+      return sep;
+    }
+
+    // A successful swipe knocks the ball out of the carrier's hands. Possession does not
+    // change: the ball is simply loose until someone picks it up.
+    function knockBallLoose(ballCarrier, defender) {
+      const b = duel.ball;
+      const awayX = ballCarrier.x - HOOP_X;
+      const awayY = ballCarrier.y - HOOP_Y;
+      const len = Math.hypot(awayX, awayY) || 1;
+      const nx = awayX / len;
+      const ny = awayY / len;
+      const px = -ny;
+      const py = nx;
+      const side = ((defender.x - ballCarrier.x) * px + (defender.y - ballCarrier.y) * py) >= 0 ? 1 : -1;
+
+      b.state = 'LOOSE';
+      b.z = Math.max(b.z || 0, 10);
+      b.vx = nx * 200 + px * side * 90;
+      b.vy = ny * 170 + py * side * 90;
+      b.vz = 85;
+      b.shotResolved = true;
+      b.underNet = false;
+      b.restX = null;
+      b.restY = null;
+
+      ballCarrier.ballPickedUp = false;
+      ballCarrier.postUp = false;
+      ballCarrier.moveType = null;
+      ballCarrier.moveTimer = 0;
+      ballCarrier.finishState = null;
+      ballCarrier.releaseTimer = 0;
+
+      duel.shotMeter.active = false;
+      duel.looseBallAt = performance.now();
     }
 
     /**
@@ -1216,6 +1302,10 @@
         p.ballHand = payload.ballHand;
         p.ballPickedUp = Boolean(payload.ballPickedUp);
         p.postUp = Boolean(payload.postUp);
+        p.defStance = Boolean(payload.defStance);
+        p.sprinting = Boolean(payload.sprinting);
+        p.swipeTimer = payload.swipeTimer || 0;
+        p.blockTimer = payload.blockTimer || 0;
         p.releaseTimer = payload.releaseTimer || 0;
         if (payload.moveType !== p.moveType || (payload.moveProgress || 0) < p.moveProgress - 0.3) {
           p.moveProgress = payload.moveProgress || 0;
@@ -1276,6 +1366,17 @@
             duel.shotMeter.progress = localProg;   // keep our smooth local sweep
           }
         }
+
+        // Mirror only the live shot phases so the defender can contest/block. Resolution
+        // events own POPUP/CHECK, so never overwrite those from a stale ball sync.
+        if (duel.subPhase !== 'POPUP' && duel.subPhase !== 'CHECK') {
+          if (payload.phase === 'SHOOTING' || payload.phase === 'FINISH') {
+            duel.subPhase = payload.phase;
+          } else if (payload.phase === 'LIVE'
+            && (duel.subPhase === 'SHOOTING' || duel.subPhase === 'FINISH')) {
+            duel.subPhase = 'LIVE';
+          }
+        }
       });
 
       channel.on('broadcast', { event: 'bump_defender' }, ({ payload }) => {
@@ -1288,9 +1389,27 @@
         }
       });
 
+      channel.on('broadcast', { event: 'swipe_event' }, ({ payload }) => {
+        if (duel.channel !== channel || !payload) return;
+        // The swiping defender announces a clean touch; the offense (ball authority) applies it.
+        if (!isMyOffense()) return;
+        if (payload.possessionId !== duel.possessionId) return;
+        if (payload.offense !== duel.offenseColor) return;
+        knockBallLoose(duel.players[getMyColor()], duel.players[getOppColor()]);
+      });
+
       channel.on('broadcast', { event: 'possession_event' }, ({ payload }) => {
         if (duel.channel !== channel || !payload) return;
         applyPossessionResolution(payload);
+        // Acknowledge possession results so the resolver stops repeating them. (Dropped
+        // events are still recovered because the result also rides along with ball_sync.)
+        if (typeof payload.possessionId === 'number') {
+          channel.send({
+            type: 'broadcast',
+            event: 'possession_ack',
+            payload: { possessionId: payload.possessionId }
+          });
+        }
       });
 
       channel.on('broadcast', { event: 'possession_ack' }, ({ payload }) => {
@@ -1364,6 +1483,14 @@
       player.ballHand = 'R';
       player.ballPickedUp = false;
       player.postUp = false;
+      player.defStance = false;
+      player.sprinting = false;
+      player.swipeTimer = 0;
+      player.swipeCooldown = 0;
+      player.blockTimer = 0;
+      player.blockCooldown = 0;
+      player.blockConsumed = false;
+      player.dribblePhase = 0;
       player.moveType = null;
       player.moveTimer = 0;
       player.moveProgress = 0;
@@ -1384,6 +1511,13 @@
       duel.offenseColor = offenseColor;
       duel.subPhase = 'CHECK';
       duel.checkStage = 'TO_DEF';
+
+      if (duel.pendingSwipeTimer) {
+        clearTimeout(duel.pendingSwipeTimer);
+        duel.pendingSwipeTimer = null;
+      }
+      duel.looseBallAt = 0;
+      duel.lastTapTime.space = 0;
 
       const defenseColor = offenseColor === 'red' ? 'blue' : 'red';
       const offPlayer = duel.players[offenseColor];
@@ -1488,6 +1622,7 @@
      */
     function triggerDribbleMove(key, isDoubleTap) {
       if (duel.phase !== 'PLAYING' || duel.subPhase !== 'LIVE' || !isMyOffense()) return;
+      if (duel.ball.state !== 'HELD') return;
       const p = duel.players[getMyColor()];
 
       // Cannot dribble or do dribble moves once ball has been picked up
@@ -1584,6 +1719,125 @@
       }
     }
 
+    function handleDefenderSpaceTap() {
+      if (duel.phase !== 'PLAYING' || isMyOffense()) return;
+      if (duel.subPhase !== 'LIVE' && duel.subPhase !== 'SHOOTING' && duel.subPhase !== 'FINISH') return;
+
+      const now = performance.now();
+      const isDouble = (now - duel.lastTapTime.space) <= DOUBLE_TAP_MS;
+      duel.lastTapTime.space = isDouble ? 0 : now;
+
+      if (isDouble) {
+        // Double tap = jump toward the ball to block. Cancel the queued single-tap swipe.
+        if (duel.pendingSwipeTimer) {
+          clearTimeout(duel.pendingSwipeTimer);
+          duel.pendingSwipeTimer = null;
+        }
+        triggerBlockJump(duel.players[getMyColor()]);
+      } else {
+        // Delay the swipe briefly so it can be upgraded to a block on a double tap.
+        if (duel.pendingSwipeTimer) clearTimeout(duel.pendingSwipeTimer);
+        duel.pendingSwipeTimer = setTimeout(() => {
+          duel.pendingSwipeTimer = null;
+          if (duel.phase === 'PLAYING' && duel.subPhase === 'LIVE' && !isMyOffense()) {
+            triggerSwipe(duel.players[getMyColor()]);
+          }
+        }, DOUBLE_TAP_MS + 10);
+      }
+    }
+
+    // One tap: swipe at the ball. A clean touch knocks it loose (possession itself is unchanged).
+    function triggerSwipe(me) {
+      if (duel.phase !== 'PLAYING' || duel.subPhase !== 'LIVE' || isMyOffense()) return;
+      if (me.swipeCooldown > 0) return;
+
+      const b = duel.ball;
+      me.swipeTimer = DEF_SWIPE_DURATION;
+      me.swipeCooldown = DEF_SWIPE_COOLDOWN;
+      if (b.state !== 'HELD') return;
+
+      const dist = Math.hypot(b.x - me.x, b.y - me.y);
+      if (dist > DEF_SWIPE_RANGE) return;
+      if ((b.z || 0) > 15) return;      // ball is at the top of the dribble: swipe passes under it
+
+      const carrier = duel.players[getOppColor()];
+      knockBallLoose(carrier, me);
+      duel.channel?.send({
+        type: 'broadcast',
+        event: 'swipe_event',
+        payload: { possessionId: duel.possessionId, offense: duel.offenseColor }
+      });
+    }
+
+    // Double tap: jump toward the ball to contest/block a shot.
+    function triggerBlockJump(me) {
+      if (duel.phase !== 'PLAYING' || isMyOffense()) return;
+      if (me.blockCooldown > 0) return;
+
+      const b = duel.ball;
+      const dx = b.x - me.x;
+      const dy = b.y - me.y;
+      const len = Math.hypot(dx, dy) || 1;
+
+      me.jumpZ = Math.max(me.jumpZ || 0, 1);
+      me.jumpVz = DEF_BLOCK_JUMP_VZ;
+      me.airVx = (dx / len) * DEF_BLOCK_LUNGE;
+      me.airVy = (dy / len) * DEF_BLOCK_LUNGE;
+      me.blockTimer = DEF_BLOCK_DURATION;
+      me.blockCooldown = DEF_BLOCK_COOLDOWN;
+      me.blockConsumed = false;
+      me.defStance = false;
+    }
+
+    // While the block jump is active, check whether the defender's hand reaches the shot.
+    function tryDefenderBlock(me) {
+      if (duel.phase !== 'PLAYING' || isMyOffense()) return;
+      if (me.blockTimer <= 0 || me.blockConsumed) return;
+
+      const b = duel.ball;
+      const shotLive = duel.subPhase === 'SHOOTING'
+        || duel.subPhase === 'FINISH'
+        || (b.state === 'SHOT' && b.progress < 0.45);
+      if (!shotLive) return;
+      if (b.state === 'SHOT' && b.progress >= 0.45) return;
+
+      const dist = Math.hypot(b.x - me.x, b.y - me.y);
+      if (dist > DEF_BLOCK_RANGE) return;
+
+      // Vertical reach: the jump height plus outstretched arms. Tall shots must be met at the peak.
+      const reach = 36 + (me.jumpZ || 0) * 0.85;
+      if ((b.z || 0) * BALL_LIFT > reach) return;
+
+      const ang = Math.atan2(b.y - me.y, b.x - me.x);
+      let diff = ang - me.facing;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      if (Math.abs(diff) > 2.2) return;    // must be roughly facing the ball
+
+      me.blockConsumed = true;
+      duel.shotMeter.active = false;
+
+      const payload = {
+        possessionId: duel.possessionId,
+        kind: 'BLOCK',
+        title: 'BLOCKED!',
+        sub: `${getMyColor().toUpperCase()} BALL`,
+        scores: { ...duel.scores },
+        nextOffense: getMyColor(),
+        winner: null
+      };
+      duel.pendingResolution = payload;
+      duel.channel?.send({ type: 'broadcast', event: 'possession_event', payload });
+      applyPossessionResolution(payload);
+    }
+
+    function updateDefenseTimers(me, dt) {
+      if (me.swipeTimer > 0) me.swipeTimer = Math.max(0, me.swipeTimer - dt);
+      if (me.swipeCooldown > 0) me.swipeCooldown = Math.max(0, me.swipeCooldown - dt);
+      if (me.blockTimer > 0) me.blockTimer = Math.max(0, me.blockTimer - dt);
+      if (me.blockCooldown > 0) me.blockCooldown = Math.max(0, me.blockCooldown - dt);
+    }
+
     function smoothstep(t) {
       const x = Math.max(0, Math.min(1, t));
       return x * x * (3 - 2 * x);
@@ -1634,6 +1888,7 @@
 
     function startShotAttempt() {
       if (duel.phase !== 'PLAYING' || duel.subPhase !== 'LIVE' || !isMyOffense()) return;
+      if (duel.ball.state !== 'HELD') return;
 
       const p = duel.players[getMyColor()];
       const def = duel.players[getOppColor()];
@@ -2114,6 +2369,55 @@
       if (typeof payload.possessionId === 'number' && payload.possessionId !== duel.possessionId) {
         return;
       }
+
+      // A defender recovered a loose ball: possession flips and play continues immediately
+      // (no check, no reset) from wherever the players already are.
+      if (payload.kind === 'STEAL' && payload.live) {
+        duel.ball.shotResolved = true;
+        duel.possessionId += 1;
+        duel.offenseColor = payload.nextOffense;
+        duel.subPhase = 'LIVE';
+        duel.checkStage = 'TO_DEF';
+        duel.shotMeter.active = false;
+        duel.scores = { ...payload.scores };
+        updateScoreHud();
+
+        if (duel.pendingSwipeTimer) {
+          clearTimeout(duel.pendingSwipeTimer);
+          duel.pendingSwipeTimer = null;
+        }
+
+        const nextOff = duel.players[payload.nextOffense];
+        const oldOff = duel.players[payload.nextOffense === 'red' ? 'blue' : 'red'];
+        [nextOff, oldOff].forEach((p) => {
+          p.ballPickedUp = false;
+          p.postUp = false;
+          p.moveType = null;
+          p.moveTimer = 0;
+          p.finishState = null;
+          p.finishReleased = false;
+          p.releaseTimer = 0;
+        });
+
+        // Put the ball straight into the new carrier's hands so the next frame continues smoothly.
+        const hands = getDribbleBallWorldPosition(nextOff);
+        const b = duel.ball;
+        b.state = 'HELD';
+        b.x = hands.x;
+        b.y = hands.y;
+        b.z = hands.z;
+        b.vx = 0;
+        b.vy = 0;
+        b.vz = 0;
+        b.underNet = false;
+        b.restX = null;
+        b.restY = null;
+        duel.looseBallAt = 0;
+
+        showCallout(payload.title || 'STEAL', payload.sub, 850);
+        return;
+      }
+
       duel.ball.shotResolved = true;   // never let the same shot resolve twice locally
       duel.possessionId += 1;
       duel.subPhase = 'POPUP';
@@ -2125,6 +2429,20 @@
         duel.fx.rim = payload.shotType === 'DUNK' ? 0.55 : 0.22;
       } else if (payload.kind === 'MISS') {
         duel.fx.rim = 0.5;
+      } else if (payload.kind === 'BLOCK') {
+        // Swat the shot away so the block reads visually during the callout.
+        const b = duel.ball;
+        const ang = Math.atan2(b.y - HOOP_Y, b.x - HOOP_X);
+        b.state = 'LOOSE';
+        b.x = b.x || HOOP_X;
+        b.y = b.y || HOOP_Y;
+        b.z = Math.max(b.z || 0, 26);
+        b.vx = Math.cos(ang) * 240;
+        b.vy = Math.sin(ang) * 240;
+        b.vz = 95;
+        b.underNet = false;
+        b.restX = null;
+        b.restY = null;
       }
 
       if (payload.winner) {
@@ -2284,6 +2602,8 @@
       if (!opp.ballPickedUp) opp.dribblePhase += dt * (spd > 15 ? 14 : 8.5);
 
       if (opp.releaseTimer > 0) opp.releaseTimer = Math.max(0, opp.releaseTimer - dt);
+      if (opp.swipeTimer > 0) opp.swipeTimer = Math.max(0, opp.swipeTimer - dt);
+      if (opp.blockTimer > 0) opp.blockTimer = Math.max(0, opp.blockTimer - dt);
       if (opp.stunTimer > 0) opp.stunTimer = Math.max(0, opp.stunTimer - dt);
       if (opp.finishState === 'AIR') {
         opp.finishT += dt;
@@ -2343,10 +2663,11 @@
       if (me.releaseTimer > 0) {
         me.releaseTimer = Math.max(0, me.releaseTimer - dt);
       }
+      updateDefenseTimers(me, dt);
 
       if (me.finishState !== 'AIR' && (me.jumpZ > 0 || me.jumpVz > 0)) {
         // While charging shot meter, hold near jump apex; after release, fall with gravity
-        if (duel.subPhase === 'SHOOTING') {
+        if (duel.subPhase === 'SHOOTING' && isMyOffense()) {
           me.jumpVz -= 190 * dt;
           me.jumpZ = Math.max(10, Math.min(24, me.jumpZ + me.jumpVz * dt));
         } else {
@@ -2370,6 +2691,8 @@
       let moveVy = 0;
       let burst = false;
       me.postUp = false;
+      me.defStance = false;
+      me.sprinting = false;
 
       const sprintHeld = duel.keys.i && !duel.keys.k;
       const postHeld = duel.keys.k && !duel.keys.i;
@@ -2378,7 +2701,10 @@
         // Layup / dunk jump animation drives the player directly
         updateFinishAir(me, dt);
       } else {
-        if (duel.subPhase === 'LIVE' && me.stunTimer <= 0) {
+        // The defender may keep moving while the opponent is charging/releasing a shot.
+        const defenseCanMove = !isMyOffense()
+          && (duel.subPhase === 'SHOOTING' || duel.subPhase === 'FINISH');
+        if ((duel.subPhase === 'LIVE' || defenseCanMove) && me.stunTimer <= 0) {
           // Normalize raw WASD input so diagonal speed is identical to cardinal speed
           let rawX = (duel.keys.d ? 1 : 0) - (duel.keys.a ? 1 : 0);
           let rawY = (duel.keys.s ? 1 : 0) - (duel.keys.w ? 1 : 0);
@@ -2406,7 +2732,12 @@
               // holding K on its own shouldn't snap/pivot the player in place.
               if (rawLen > 0) {
                 me.postUp = true;
-                speed = POST_SPEED;
+                // Shield the ball on the side of the body away from the rim, so it always
+                // sits on the far side of the post-up stance (never toward the net).
+                me.ballHand = me.x >= HOOP_X ? 'R' : 'L';
+                // A defender in a stance resists the post-up; a sprinting defender is vulnerable.
+                const resist = opp.defStance ? 0.55 : (opp.sprinting ? 1.25 : 1);
+                speed = POST_SPEED * resist;
               }
             } else if (sprintHeld) {
               speed = SPRINT_SPEED;
@@ -2414,6 +2745,15 @@
                 dirX = unitToHoopX;
                 dirY = unitToHoopY;
               }
+            }
+          } else if (!isMyOffense()) {
+            me.sprinting = sprintHeld;
+            if (postHeld) {
+              // Defensive stance: arms out, a touch slower, wider hitbox.
+              me.defStance = true;
+              speed = DEF_STANCE_SPEED;
+            } else if (sprintHeld) {
+              speed = SPRINT_SPEED;
             }
           }
 
@@ -2468,10 +2808,11 @@
               const pushDist = Math.hypot(pushDx, pushDy) || 1;
               if (!me.contactPushed && pushDist < PLAYER_RADIUS * 2.9) {
                 me.contactPushed = true;
-                opp.stunTimer = Math.max(opp.stunTimer || 0, 0.3);
+                const pushMult = opp.defStance ? 0.55 : (opp.sprinting ? 1.55 : 1);
+                opp.stunTimer = Math.max(opp.stunTimer || 0, opp.defStance ? 0.18 : (opp.sprinting ? 0.42 : 0.3));
 
-                const pushX = (pushDx / pushDist) * 32;
-                const pushY = (pushDy / pushDist) * 32;
+                const pushX = (pushDx / pushDist) * 32 * pushMult;
+                const pushY = (pushDy / pushDist) * 32 * pushMult;
                 opp.x = Math.max(COURT_X + 4, Math.min(COURT_RIGHT - 4, opp.x + pushX));
                 opp.y = Math.max(COURT_Y + 4, Math.min(COURT_BOTTOM - 4, opp.y + pushY));
                 opp.targetX = opp.x;
@@ -2496,6 +2837,12 @@
                 moveVy = 0;
               }
             }
+          }
+
+          // A defender's block jump carries its lunge through the air.
+          if (!isMyOffense() && me.jumpZ > 0.5 && !me.moveType) {
+            moveVx = me.airVx;
+            moveVy = me.airVy;
           }
         } else if (duel.subPhase === 'SHOOTING' && isMyOffense()) {
           if (me.finishState === 'DRIVE') {
@@ -2538,22 +2885,34 @@
         me.y += me.vy * dt;
       }
 
-      // Body Collision & Post-Up Back-Down Mechanic
+      // Body Collision & Post-Up Back-Down Mechanic.
+      // Only the offense's client resolves contact. Each client only ever moves its own
+      // authoritative player, so resolving collisions against the other player's lagging
+      // network copy on both sides can feed back into a runaway shove.
       const bodyDx = me.x - opp.x;
       const bodyDy = me.y - opp.y;
       const bodyDist = Math.hypot(bodyDx, bodyDy);
-      const minSep = PLAYER_RADIUS * 2.05;
+      const minSep = getBodySeparation(me, opp);
 
-      if (bodyDist > 0 && bodyDist < minSep && me.moveType !== 'spin' && me.jumpZ <= 0) {
+      if (isMyOffense() && bodyDist > 0 && bodyDist < minSep
+        && me.moveType !== 'spin' && me.jumpZ <= 0) {
         const overlap = minSep - bodyDist;
+        // Real walk-in overlaps are only a few pixels per frame; cap the correction so a
+        // transient sync mismatch can never fling the carrier across the court.
+        const selfPush = Math.min(overlap * 0.55, 3);
 
-        if (isMyOffense() && me.postUp && (moveVx !== 0 || moveVy !== 0)) {
+        if (me.postUp && (moveVx !== 0 || moveVy !== 0)) {
+          // Stance defenders hold their ground; sprinting defenders get pushed back faster.
+          const backdownMult = opp.defStance
+            ? DEF_STANCE_BACKDOWN_MULT
+            : (opp.sprinting ? DEF_SPRINT_BACKDOWN_MULT : 1);
+
           // Post-up back-down: nudge defender slowly toward the net
           const toHoopX = HOOP_X - opp.x;
           const toHoopY = HOOP_Y - opp.y;
           const hLen = Math.hypot(toHoopX, toHoopY) || 1;
-          const nudgeX = (toHoopX / hLen) * BACKDOWN_SPEED * dt;
-          const nudgeY = (toHoopY / hLen) * BACKDOWN_SPEED * dt;
+          const nudgeX = (toHoopX / hLen) * BACKDOWN_SPEED * backdownMult * dt;
+          const nudgeY = (toHoopY / hLen) * BACKDOWN_SPEED * backdownMult * dt;
 
           opp.x += nudgeX;
           opp.y += nudgeY;
@@ -2562,8 +2921,8 @@
 
           // No snapping into place: normal body contact holds the gap,
           // so you still have to keep walking into the defender to back him down.
-          me.x += (bodyDx / bodyDist) * overlap * 0.55;
-          me.y += (bodyDy / bodyDist) * overlap * 0.55;
+          me.x += (bodyDx / bodyDist) * selfPush;
+          me.y += (bodyDy / bodyDist) * selfPush;
 
           if (duel.channel && now - duel.lastBackdownSendTime >= 40) {
             duel.lastBackdownSendTime = now;
@@ -2578,9 +2937,9 @@
             });
           }
         } else {
-          // Standard soft body separation
-          me.x += (bodyDx / bodyDist) * overlap * 0.55;
-          me.y += (bodyDy / bodyDist) * overlap * 0.55;
+          // Standard soft body separation: the carrier is held out of the defender's body.
+          me.x += (bodyDx / bodyDist) * selfPush;
+          me.y += (bodyDy / bodyDist) * selfPush;
         }
       }
 
@@ -2608,13 +2967,17 @@
         me.dribblePhase += dt * (speedMag > 15 ? 14 : 8.5);
       }
 
+      // Defender block contest (double-tap SPACE)
+      tryDefenderBlock(me);
+      if (me.blockConsumed) return;
+
       // Out-of-bounds rule: Cannot be out of bounds while in the air!
       const isAirborne = (me.jumpZ > 0.5) || duel.subPhase === 'SHOOTING' || duel.subPhase === 'FINISH';
 
       if (!isMyOffense()) {
         me.x = Math.max(18, Math.min(CANVAS_W - 18, me.x));
         me.y = Math.max(18, Math.min(CANVAS_H - 18, me.y));
-      } else if (duel.subPhase === 'LIVE' && !isAirborne) {
+      } else if (duel.subPhase === 'LIVE' && !isAirborne && duel.ball.state === 'HELD') {
         const ballWorldPos = getDribbleBallWorldPosition(me);
         if (isOutOfBounds(me.x, me.y) || isOutOfBounds(ballWorldPos.x, ballWorldPos.y)) {
           triggerTurnover(myColor);
@@ -2631,7 +2994,8 @@
           b.x = pos.x;
           b.y = pos.y;
           b.z = pos.z;
-          b.spin += dt * (speedMag > 15 ? 10 : 4);
+          // A gathered/picked-up ball is palmed in two hands — freeze its rotation.
+          if (!me.ballPickedUp) b.spin += dt * (speedMag > 15 ? 10 : 4);
         } else if (duel.subPhase === 'SHOOTING' && duel.shotMeter.active) {
           duel.shotMeter.progress += duel.shotMeter.speed * dt;
           const pos = getDribbleBallWorldPosition(me);
@@ -2650,6 +3014,64 @@
           stepNetDrop(b, dt);
         } else if (b.state === 'LOOSE' || b.state === 'NET_BOUNCE') {
           stepLooseBall(b, dt);
+
+          // A swipe-disrupted live dribble: the ball is up for grabs. The offense authority
+          // decides who scoops it and keeps both clients in sync.
+          if (duel.subPhase === 'LIVE' && b.state === 'LOOSE' && !b.underNet) {
+            // Loose ball out of bounds: the offense retains possession but checks it back in.
+            if (isOutOfBounds(b.x, b.y)) {
+              const payload = {
+                possessionId: duel.possessionId,
+                kind: 'OOB',
+                title: 'OUT OF BOUNDS',
+                sub: `${myColor.toUpperCase()} BALL`,
+                scores: { ...duel.scores },
+                nextOffense: myColor,
+                winner: null
+              };
+              duel.pendingResolution = payload;
+              duel.channel?.send({ type: 'broadcast', event: 'possession_event', payload });
+              applyPossessionResolution(payload);
+              return;
+            }
+
+            if (now - (duel.looseBallAt || 0) >= LOOSE_PICKUP_DELAY * 1000
+              && (b.z || 0) <= LOOSE_PICKUP_HEIGHT) {
+              const dOff = Math.hypot(b.x - me.x, b.y - me.y);
+              const dDef = Math.hypot(b.x - opp.x, b.y - opp.y);
+              const offCanGrab = dOff <= LOOSE_PICKUP_RADIUS && (me.jumpZ || 0) < 12;
+              const defCanGrab = dDef <= LOOSE_PICKUP_RADIUS && (opp.jumpZ || 0) < 12;
+
+              if (defCanGrab && (!offCanGrab || dDef < dOff)) {
+                // Defender recovers: they become the offense and play continues live.
+                const payload = {
+                  possessionId: duel.possessionId,
+                  kind: 'STEAL',
+                  title: 'STEAL',
+                  sub: `${oppColor.toUpperCase()} BALL`,
+                  scores: { ...duel.scores },
+                  nextOffense: oppColor,
+                  winner: null,
+                  live: true
+                };
+                duel.pendingResolution = payload;
+                duel.channel?.send({ type: 'broadcast', event: 'possession_event', payload });
+                applyPossessionResolution(payload);
+                return;
+              }
+
+              if (offCanGrab) {
+                // Offense recovers its own loose ball: the possession simply continues.
+                b.state = 'HELD';
+                b.z = 0;
+                b.vx = 0;
+                b.vy = 0;
+                b.vz = 0;
+                b.spin = 0;
+                duel.looseBallAt = 0;
+              }
+            }
+          }
         }
       } else {
         // The opponent owns the ball: attach it to THEIR (smoothed) hand every frame, simulate flights locally
@@ -2658,7 +3080,8 @@
           b.x = pos.x;
           b.y = pos.y;
           b.z = pos.z;
-          b.spin += dt * 6;
+          // Match the carrier: no rotation while the ball is gathered in their hands.
+          if (!opp.ballPickedUp) b.spin += dt * 6;
         } else if (b.state === 'SHOT') {
           // The defender simulates the flight for smoothness but never resolves it:
           // the shooter's authoritative result arrives via ball_sync within a frame or two.
@@ -2687,6 +3110,10 @@
             ballHand: me.ballHand,
             ballPickedUp: me.ballPickedUp,
             postUp: me.postUp,
+            defStance: me.defStance,
+            sprinting: me.sprinting,
+            swipeTimer: Math.round(me.swipeTimer * 100) / 100,
+            blockTimer: Math.round(me.blockTimer * 100) / 100,
             jumpZ: Math.round(me.jumpZ * 10) / 10,
             releaseTimer: Math.round(me.releaseTimer * 100) / 100,
             moveType: me.moveType,
@@ -2700,13 +3127,14 @@
           }
         });
 
-        if (isMyOffense()) {
+        if (isMyOffense() || duel.pendingResolution) {
           duel.channel.send({
             type: 'broadcast',
             event: 'ball_sync',
             payload: {
               offense: duel.offenseColor,
               possessionId: duel.possessionId,
+              phase: duel.subPhase,
               // Repeated until the defender acknowledges, so a lost event can't split possession.
               resolution: duel.pendingResolution,
               ball: {
@@ -2855,10 +3283,33 @@
         forwardReach = 20;
         elbowOut = 13;
       } else if (!isOffense) {
-        // Defender active hands out in defensive stance
-        reachOut = 20;
-        forwardReach = 11;
-        elbowOut = 10;
+        if (player.blockTimer > 0) {
+          // Both arms up to contest the shot
+          const k = Math.max(0, Math.min(1, player.blockTimer / DEF_BLOCK_DURATION));
+          reachOut = 11;
+          forwardReach = 17;
+          elbowOut = 5;
+          raise = 12 + 8 * Math.sin((1 - k) * Math.PI);
+        } else if (player.swipeTimer > 0) {
+          // Both hands stab toward the ball
+          const k = Math.min(1, 1 - player.swipeTimer / DEF_SWIPE_DURATION);
+          const sweep = Math.sin(k * Math.PI);
+          reachOut = 11;
+          forwardReach = 13 + 25 * sweep;
+          elbowOut = 8;
+          raise = 2 * sweep;
+        } else if (player.defStance) {
+          // Wide defensive stance: arms stretched out to both sides
+          reachOut = 30;
+          forwardReach = 2;
+          elbowOut = 13;
+          raise = 1;
+        } else {
+          // Defender active hands, ready position
+          reachOut = 20;
+          forwardReach = 11;
+          elbowOut = 10;
+        }
       }
 
       const handX = player.x + Math.cos(perpAngle) * reachOut + Math.cos(player.facing) * forwardReach;
@@ -3402,7 +3853,8 @@
 
       if (code === 'Space') {
         duel.keys.space = true;
-        startShotAttempt();
+        if (isMyOffense()) startShotAttempt();
+        else handleDefenderSpaceTap();
       }
     });
 
@@ -3425,6 +3877,10 @@
 
     window.addEventListener('blur', () => {
       duel.keys = { w: false, a: false, s: false, d: false, i: false, j: false, k: false, l: false, space: false };
+      if (duel.pendingSwipeTimer) {
+        clearTimeout(duel.pendingSwipeTimer);
+        duel.pendingSwipeTimer = null;
+      }
     });
 
     window.addEventListener('beforeunload', () => {
