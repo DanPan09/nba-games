@@ -625,7 +625,7 @@
 
     const HOOP_X = COURT_X + COURT_W / 2;       // 440
     const HOOP_Y = COURT_Y + 84;                // 40 + 5.25ft * 16 = 124
-    const RIM_RADIUS = 12;                      // 0.75ft * 16
+    const RIM_RADIUS = 26;                      // Larger rim so the basketball easily and cleanly fits inside
     const BACKBOARD_Y = COURT_Y + 64;           // 40 + 4ft * 16 = 104
     const BACKBOARD_HALF_W = 48;                // 3ft * 16 (6ft wide)
 
@@ -648,7 +648,7 @@
     const GRAVITY = 560;                        // Basketball gravity (px/s^2)
     const BOUNCE_RESTITUTION = 0.72;            // Floor bounce elasticity
     const WIN_SCORE = 11;
-    const RIM_Z = 36;                           // ball height (px) as it passes through the rim
+    const RIM_Z = 42;                           // ball height (px) as it passes through the rim
 
     // Acceleration-based movement (px/s^2)
     const ACCEL = 1050;                         // speeding up from a standstill
@@ -2667,61 +2667,6 @@
 
       const shake = duel.fx.rim > 0 ? Math.sin(performance.now() * 0.12) * Math.min(1, duel.fx.rim * 3) * 2.5 : 0;
       const rimX = HOOP_X + shake;
-
-      // Realistic tapered net: larger diamond mesh, tucked back inside the rim and hanging deeper
-      const netPulse = duel.fx.net > 0 ? duel.fx.net : 0;
-      const netSway = netPulse > 0 ? Math.sin(performance.now() * 0.02) * netPulse * 3.5 : 0;
-      const netTopY = HOOP_Y - 0.5;
-      const netDepth = 32 + netPulse * 18;
-      const netTopRx = RIM_RADIUS;
-      const netTopRy = RIM_RADIUS;
-      const netMidY = netTopY + netDepth * 0.5;
-      const netBotY = netTopY + netDepth;
-      const netBotRx = RIM_RADIUS * 0.62;
-      const netBotRy = RIM_RADIUS * 0.26;
-      const netMidRx = (netTopRx + netBotRx) / 2;
-      const netMidRy = (netTopRy + netBotRy) / 2;
-      const netStrands = 12;
-      const netStep = (Math.PI * 2) / netStrands;
-      const netPt = (rx, ry, cy, ang) => ({
-        x: rimX + Math.cos(ang) * rx + (netSway * (cy - netTopY)) / netDepth,
-        y: cy + Math.sin(ang) * ry
-      });
-
-      ctx.strokeStyle = 'rgba(244, 244, 245, 0.62)';
-      ctx.lineWidth = 1.3;
-      ctx.lineJoin = 'round';
-
-      // Diagonal strands cross into a diamond lattice between the rim and the bottom of the net
-      for (let i = 0; i < netStrands; i++) {
-        const top = netPt(netTopRx, netTopRy, netTopY, i * netStep);
-        const midA = netPt(netMidRx, netMidRy, netMidY, (i + 0.5) * netStep);
-        const midB = netPt(netMidRx, netMidRy, netMidY, (i - 0.5) * netStep);
-        const bot = netPt(netBotRx, netBotRy, netBotY, i * netStep);
-
-        ctx.beginPath();
-        ctx.moveTo(top.x, top.y);
-        ctx.lineTo(midA.x, midA.y);
-        ctx.lineTo(bot.x, bot.y);
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.moveTo(top.x, top.y);
-        ctx.lineTo(midB.x, midB.y);
-        ctx.lineTo(bot.x, bot.y);
-        ctx.stroke();
-      }
-
-      // Horizontal rings close the mesh so it reads as a real basketball net
-      const drawNetRing = (rx, ry, cy, alpha) => {
-        ctx.strokeStyle = `rgba(244, 244, 245, ${alpha})`;
-        ctx.beginPath();
-        ctx.ellipse(rimX + (netSway * (cy - netTopY)) / netDepth, cy, rx, ry, 0, 0, Math.PI * 2);
-        ctx.stroke();
-      };
-      drawNetRing(netTopRx, netTopRy, netTopY, 0.42);
-      drawNetRing(netMidRx, netMidRy, netMidY, 0.38);
-      drawNetRing(netBotRx, netBotRy, netBotY, 0.5);
 
       ctx.strokeStyle = '#f97316';
       ctx.lineWidth = 3.5;
