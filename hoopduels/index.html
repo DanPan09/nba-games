@@ -1,0 +1,918 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ball Knowledge Central | Hoopduels</title>
+  <link rel="icon" type="image/png" href="/nba-games/Icon.png" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: radial-gradient(circle at top, #18181b 0%, #09090b 100%) !important;
+      color: #f4f4f5 !important;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .hidden { display: none !important; }
+
+    .court-bg {
+      background-image:
+        radial-gradient(circle at 50% 0%, rgba(249, 115, 22, 0.14) 0%, transparent 60%),
+        linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+      background-size: 100% 100%, 40px 40px, 40px 40px;
+    }
+
+    .app-shell { display: flex; flex-direction: column; min-height: 100vh; }
+    .app-body-row { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+    @media (min-width: 768px) {
+      .app-body-row { flex-direction: row; }
+      .app-sidebar {
+        width: 15rem;
+        min-height: calc(100vh - 57px);
+        border-right: 1px solid rgba(39, 39, 42, 0.85);
+        border-bottom: none;
+        flex-direction: column;
+      }
+    }
+    .app-sidebar {
+      background: rgba(9, 9, 11, 0.92);
+      border-bottom: 1px solid rgba(39, 39, 42, 0.85);
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.95); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    @keyframes pulseCount {
+      0% { transform: scale(0.65); opacity: 0; }
+      35% { transform: scale(1.08); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .animate-pop {
+      animation: popIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .animate-count {
+      animation: pulseCount 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    button { cursor: pointer; }
+  </style>
+</head>
+<body class="court-bg app-shell flex flex-col min-h-screen selection:bg-orange-500 selection:text-white">
+
+  <!-- Top Header -->
+  <header class="w-full border-b border-zinc-800/80 bg-zinc-950/80 backdrop-blur-md sticky top-0 z-40">
+    <div class="w-full px-4 py-3.5 flex items-center justify-center">
+      <div class="flex items-center justify-center text-center">
+        <h1 class="text-lg sm:text-xl font-black tracking-tight text-white leading-none">Ball Knowledge Central</h1>
+      </div>
+    </div>
+  </header>
+
+  <!-- Below-Header Row: Left Sidebar + Main Workspace -->
+  <div class="app-body-row flex-1 flex flex-col md:flex-row min-w-0">
+
+    <!-- Left Game Switcher Sidebar -->
+    <aside class="app-sidebar w-full md:w-60 bg-zinc-950/90 border-b md:border-b-0 md:border-r border-zinc-800/80 backdrop-blur-md flex flex-row md:flex-col justify-between px-4 py-3 md:p-4 shrink-0 z-30">
+      <nav aria-label="Game Switcher" class="flex flex-row md:flex-col gap-1.5 flex-1 md:flex-initial overflow-x-auto">
+
+        <!-- Home Tab -->
+        <a
+          href="/nba-games/"
+          class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl border border-transparent hover:bg-zinc-900 hover:border-zinc-800 text-zinc-400 hover:text-white font-bold text-sm transition-all shrink-0"
+        >
+          <span class="w-7 h-7 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-400 flex items-center justify-center shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1v-9.5z" />
+            </svg>
+          </span>
+          <span class="tracking-wide">Home</span>
+        </a>
+
+        <!-- EBK Tab -->
+        <a
+          href="/nba-games/ebk/"
+          class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl border border-transparent hover:bg-zinc-900 hover:border-zinc-800 text-zinc-400 hover:text-white font-bold text-sm transition-all shrink-0"
+        >
+          <span class="w-7 h-7 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-400 flex items-center justify-center shrink-0">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <circle cx="12" cy="12" r="9"></circle>
+              <path d="M6.5 6.5c3.5 3.5 3.5 7.5 0 11"></path>
+              <path d="M17.5 6.5c-3.5 3.5-3.5 7.5 0 11"></path>
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+            </svg>
+          </span>
+          <span class="tracking-wide">EBK</span>
+        </a>
+
+        <!-- Imposter Tab -->
+        <a
+          href="/nba-games/imposter/"
+          class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl border border-transparent hover:bg-zinc-900 hover:border-zinc-800 text-zinc-400 hover:text-white font-bold text-sm transition-all shrink-0"
+        >
+          <span class="w-7 h-7 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-400 flex items-center justify-center shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 3a6 6 0 00-6 6v3.586l-1.707 1.707A1 1 0 005 16h14a1 1 0 00.707-1.707L18 12.586V9a6 6 0 00-6-6z" />
+              <circle cx="9.5" cy="10" r="1" fill="currentColor" />
+              <circle cx="14.5" cy="10" r="1" fill="currentColor" />
+            </svg>
+          </span>
+          <span class="tracking-wide">Imposter</span>
+        </a>
+
+        <!-- Stathead Tab -->
+        <a
+          href="/nba-games/stathead/"
+          class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl border border-transparent hover:bg-zinc-900 hover:border-zinc-800 text-zinc-400 hover:text-white font-bold text-sm transition-all shrink-0"
+        >
+          <span class="w-7 h-7 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-400 flex items-center justify-center shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 20h16M7 16v-5m5 5V7m5 9v-8" />
+            </svg>
+          </span>
+          <span class="tracking-wide">Stathead</span>
+        </a>
+
+        <!-- 82-0 VS. Tab -->
+        <a
+          href="/nba-games/82-0-vs/"
+          class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl border border-transparent hover:bg-zinc-900 hover:border-zinc-800 text-zinc-400 hover:text-white font-bold text-sm transition-all shrink-0"
+        >
+          <span class="w-7 h-7 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-400 flex items-center justify-center shrink-0 font-black text-[11px]">
+            VS
+          </span>
+          <span class="tracking-wide">82-0 VS.</span>
+        </a>
+
+        <!-- 20 Bucks Tab -->
+        <a
+          href="/nba-games/20-bucks/"
+          class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl border border-transparent hover:bg-zinc-900 hover:border-zinc-800 text-zinc-400 hover:text-white font-bold text-sm transition-all shrink-0"
+        >
+          <span class="w-7 h-7 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-400 flex items-center justify-center shrink-0 font-black text-[11px]">
+            $20
+          </span>
+          <span class="tracking-wide">20 Bucks</span>
+        </a>
+
+        <!-- Heads Up! Tab -->
+        <a
+          href="/nba-games/heads-up/"
+          class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl border border-transparent hover:bg-zinc-900 hover:border-zinc-800 text-zinc-400 hover:text-white font-bold text-sm transition-all shrink-0"
+        >
+          <span class="w-7 h-7 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-400 flex items-center justify-center shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <rect x="4" y="5" width="16" height="14" rx="3" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6M12 9v6" />
+            </svg>
+          </span>
+          <span class="tracking-wide">Heads Up!</span>
+        </a>
+
+        <!-- Active Tab: Hoopduels -->
+        <a
+          href="/nba-games/hoopduels/"
+          class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-orange-500/15 border border-orange-500/40 text-white font-bold text-sm shadow-sm transition-all shrink-0"
+        >
+          <span class="w-7 h-7 rounded-lg bg-orange-500 text-white flex items-center justify-center shrink-0 shadow shadow-orange-500/30">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <circle cx="8" cy="12" r="4" />
+              <circle cx="16" cy="12" r="4" />
+            </svg>
+          </span>
+          <span class="tracking-wide">Hoopduels</span>
+          <span class="ml-auto hidden md:inline-block w-2 h-2 rounded-full bg-orange-400"></span>
+        </a>
+      </nav>
+
+      <!-- Sidebar Footer Info (Desktop) -->
+      <div class="hidden md:block pt-4 border-t border-zinc-800/80 text-[11px] text-zinc-500 space-y-1">
+        <div class="flex items-center justify-between">
+          <span>Mode</span>
+          <span class="text-zinc-300 font-semibold">1v1 Online</span>
+        </div>
+        <div class="font-mono text-orange-400/90 text-xs">REALTIME LOBBY</div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace Column -->
+    <div class="flex-1 flex flex-col justify-between min-w-0">
+
+      <!-- Main Content Container -->
+      <main class="flex-1 w-full max-w-3xl mx-auto px-4 py-6 sm:py-8 flex flex-col items-center justify-center">
+
+        <!-- SCREEN 1: HOME SCREEN (CREATE OR JOIN) -->
+        <section id="home-screen" class="w-full max-w-md bg-zinc-900/90 border border-zinc-800 rounded-3xl p-6 sm:p-8 shadow-2xl animate-pop">
+          <div class="text-center mb-6">
+            <h2 class="text-3xl sm:text-4xl font-black tracking-tight text-white mb-2">
+              Hoop<span class="text-orange-500">duels</span>
+            </h2>
+            <p class="text-xs sm:text-sm text-zinc-400 font-medium">
+              Online 1v1 lobby • Create a room or join a friend
+            </p>
+          </div>
+
+          <!-- Primary Create / Join Buttons -->
+          <div class="grid grid-cols-2 gap-3 mb-4">
+            <button
+              id="btn-create-lobby"
+              type="button"
+              onclick="createLobby()"
+              class="py-4 px-4 rounded-2xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-400 hover:to-amber-400 text-zinc-950 font-black text-sm sm:text-base uppercase tracking-wider shadow-lg shadow-orange-500/20 transition-all"
+            >
+              Create
+            </button>
+
+            <button
+              id="btn-toggle-join"
+              type="button"
+              onclick="toggleJoinPanel()"
+              class="py-4 px-4 rounded-2xl bg-zinc-950 hover:bg-zinc-800 border-2 border-zinc-700 hover:border-orange-500/60 text-white font-black text-sm sm:text-base uppercase tracking-wider transition-all"
+            >
+              Join
+            </button>
+          </div>
+
+          <!-- Expandable Join Code Box -->
+          <div id="join-panel" class="hidden bg-zinc-950/90 border border-zinc-800 rounded-2xl p-4 space-y-3 animate-pop">
+            <label for="input-room-code" class="block text-[11px] font-black uppercase tracking-wider text-zinc-400">
+              Enter 4-Letter Lobby Code
+            </label>
+            <div class="flex gap-2">
+              <input
+                id="input-room-code"
+                type="text"
+                maxlength="4"
+                placeholder="ABCD"
+                oninput="this.value = this.value.toUpperCase().replace(/[^A-Z0-9]/g, '')"
+                onkeydown="if(event.key === 'Enter') { event.preventDefault(); submitJoinCode(); }"
+                class="flex-1 min-w-0 px-4 py-3 rounded-xl bg-zinc-900 border border-zinc-700 focus:border-orange-500 focus:outline-none text-white font-mono font-black text-xl tracking-[0.25em] text-center uppercase"
+              />
+              <button
+                id="btn-submit-join"
+                type="button"
+                onclick="submitJoinCode()"
+                class="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs sm:text-sm uppercase tracking-wider transition shrink-0"
+              >
+                Join Lobby
+              </button>
+            </div>
+          </div>
+
+          <p id="home-status-error" class="hidden mt-3 text-center text-xs font-bold text-red-400"></p>
+        </section>
+
+        <!-- SCREEN 2: LOBBY WAITING ROOM (WAITING FOR OPPONENT) -->
+        <section id="waiting-screen" class="hidden w-full max-w-md bg-zinc-900/90 border border-zinc-800 rounded-3xl p-6 sm:p-8 shadow-2xl text-center animate-pop space-y-5">
+          <div class="space-y-1">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-orange-500/10 border border-orange-500/30 text-orange-400 text-[11px] font-black uppercase tracking-widest">
+              <span class="w-2 h-2 rounded-full bg-orange-400 animate-ping"></span>
+              Waiting for Opponent (1/2)
+            </div>
+            <h2 class="text-2xl sm:text-3xl font-black text-white pt-1">
+              Lobby Ready
+            </h2>
+            <p class="text-xs text-zinc-400">
+              Share this code or invite link. Match starts automatically when Player 2 joins.
+            </p>
+          </div>
+
+          <!-- Big Room Code Display -->
+          <div class="bg-zinc-950 border border-zinc-800 rounded-2xl p-4 space-y-3">
+            <div class="text-[10px] font-black uppercase tracking-widest text-zinc-500">Room Code</div>
+            <div id="lobby-code-display" class="font-mono text-4xl sm:text-5xl font-black tracking-[0.25em] text-orange-400 pl-2">
+              ----
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <button
+                type="button"
+                onclick="copyRoomCode()"
+                class="py-2.5 px-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-bold text-zinc-200 transition"
+              >
+                Copy Code
+              </button>
+              <button
+                type="button"
+                onclick="copyInviteLink()"
+                class="py-2.5 px-3 rounded-xl bg-orange-500/15 hover:bg-orange-500/25 border border-orange-500/40 text-xs font-bold text-orange-300 transition"
+              >
+                Copy Join Link
+              </button>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onclick="leaveLobbyVoluntarily()"
+            class="w-full py-3 px-4 rounded-xl bg-zinc-950 hover:bg-red-950/40 border border-zinc-800 hover:border-red-500/50 text-zinc-400 hover:text-red-300 text-xs font-bold uppercase tracking-wider transition"
+          >
+            Cancel &amp; Return Home
+          </button>
+        </section>
+
+        <!-- SCREEN 3: ARENA (3-2-1 COUNTDOWN + LIVE WASD 2-BALL MOVEMENT) -->
+        <section id="arena-screen" class="hidden w-full space-y-4 animate-pop">
+
+          <!-- Top Match HUD -->
+          <div class="bg-zinc-900/90 border border-zinc-800 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-xl">
+            <div class="flex items-center gap-3">
+              <span class="px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-800 font-mono text-xs font-black text-zinc-300">
+                ROOM: <span id="hud-room-code" class="text-orange-400">----</span>
+              </span>
+              <span id="hud-player-badge" class="px-2.5 py-1 rounded-lg bg-red-500/15 border border-red-500/40 font-mono text-xs font-black text-red-300">
+                YOU: RED BALL
+              </span>
+            </div>
+
+            <div class="flex items-center gap-3">
+              <span class="hidden sm:inline-block font-mono text-[11px] font-bold text-zinc-400">
+                MOVE: <span class="text-white">W A S D</span>
+              </span>
+              <button
+                type="button"
+                onclick="leaveLobbyVoluntarily()"
+                class="px-3 py-1.5 rounded-lg bg-zinc-950 hover:bg-red-950/50 border border-zinc-800 hover:border-red-500/50 text-xs font-bold text-zinc-300 hover:text-red-300 transition"
+              >
+                Leave
+              </button>
+            </div>
+          </div>
+
+          <!-- Arena Canvas Wrapper -->
+          <div class="relative w-full aspect-video bg-zinc-950 border-2 border-zinc-800 rounded-3xl overflow-hidden shadow-2xl">
+            <canvas id="duel-canvas" width="800" height="450" class="w-full h-full block"></canvas>
+
+            <!-- 3, 2, 1 Countdown Overlay -->
+            <div id="countdown-overlay" class="hidden absolute inset-0 bg-zinc-950/70 backdrop-blur-[2px] flex flex-col items-center justify-center z-20">
+              <div class="text-xs font-black uppercase tracking-[0.25em] text-zinc-300 mb-2">
+                Get Ready
+              </div>
+              <div id="countdown-number" class="font-mono text-7xl sm:text-8xl font-black text-orange-400 drop-shadow-lg">
+                3
+              </div>
+              <div id="countdown-role-hint" class="mt-3 px-3.5 py-1 rounded-full bg-zinc-900/90 border border-zinc-700 text-xs font-bold text-zinc-200">
+                Use W A S D to move
+              </div>
+            </div>
+          </div>
+
+        </section>
+
+      </main>
+
+      <!-- Footer -->
+      <footer class="w-full py-3.5 text-center text-xs text-zinc-500 border-t border-zinc-900 px-4">
+        <span>Hoopduels 1v1 Sandbox • Use W A S D to move your ball</span>
+      </footer>
+
+    </div>
+  </div>
+
+  <!-- Notification Toast Banner -->
+  <div id="toast-banner" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-xl bg-zinc-950 border border-zinc-700 text-xs sm:text-sm font-bold text-white shadow-2xl text-center max-w-[92vw]"></div>
+
+  <script>
+    /**
+     * Supabase Realtime Configuration
+     */
+    const SUPABASE_URL = 'https://kmxgnapxvlrjvzaiibii.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_5Q-I-b6w03fKNIZUCwQZlg_ZB7oGx8m';
+
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const myPlayerId = (window.crypto && crypto.randomUUID)
+      ? crypto.randomUUID()
+      : 'p_' + Math.random().toString(36).slice(2) + Date.now();
+
+    /**
+     * Arena & Game Constants
+     */
+    const ARENA_WIDTH = 800;
+    const ARENA_HEIGHT = 450;
+    const BALL_RADIUS = 22;
+    const BALL_SPEED = 320; // pixels per second
+
+    const duel = {
+      phase: 'HOME',        // HOME | WAITING | COUNTDOWN | PLAYING
+      roomCode: '',
+      isHost: false,        // Host = Red Ball, Guest = Blue Ball
+      channel: null,
+      hadOpponent: false,
+      joinedAt: 0,
+
+      countdownTimer: null,
+      rafId: null,
+      lastFrameTime: 0,
+      lastBroadcastTime: 0,
+
+      keys: { w: false, a: false, s: false, d: false },
+
+      // Red = Host (left spawn), Blue = Guest (right spawn)
+      red: { x: 200, y: 225, targetX: 200, targetY: 225 },
+      blue: { x: 600, y: 225, targetX: 600, targetY: 225 }
+    };
+
+    /**
+     * UI Screen Management
+     */
+    function showScreen(screenId) {
+      ['home-screen', 'waiting-screen', 'arena-screen'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle('hidden', id !== screenId);
+      });
+    }
+
+    function toggleJoinPanel() {
+      const panel = document.getElementById('join-panel');
+      panel.classList.toggle('hidden');
+      if (!panel.classList.contains('hidden')) {
+        document.getElementById('input-room-code').focus();
+      }
+    }
+
+    function showHomeError(msg) {
+      const el = document.getElementById('home-status-error');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+
+    function clearHomeError() {
+      const el = document.getElementById('home-status-error');
+      el.textContent = '';
+      el.classList.add('hidden');
+    }
+
+    let toastTimeout = null;
+    function showNotification(msg, isAlert = false) {
+      const banner = document.getElementById('toast-banner');
+      banner.textContent = msg;
+      banner.className = isAlert
+        ? 'fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-xl bg-red-950 border border-red-500/70 text-xs sm:text-sm font-bold text-red-100 shadow-2xl text-center max-w-[92vw]'
+        : 'fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-xl bg-zinc-950 border border-zinc-700 text-xs sm:text-sm font-bold text-white shadow-2xl text-center max-w-[92vw]';
+      banner.classList.remove('hidden');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => banner.classList.add('hidden'), 3600);
+    }
+
+    /**
+     * Room Code & Invite Link Helpers
+     */
+    function generateRoomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = '';
+      for (let i = 0; i < 4; i++) {
+        code += chars[Math.floor(Math.random() * chars.length)];
+      }
+      return code;
+    }
+
+    function getInviteUrl(code) {
+      return `${window.location.origin}${window.location.pathname}?room=${encodeURIComponent(code)}`;
+    }
+
+    function syncUrlRoomParam(code) {
+      try {
+        const nextUrl = code
+          ? `${window.location.pathname}?room=${encodeURIComponent(code)}`
+          : window.location.pathname;
+        window.history.replaceState({}, '', nextUrl);
+      } catch (_) {}
+    }
+
+    function copyRoomCode() {
+      if (!duel.roomCode) return;
+      navigator.clipboard?.writeText(duel.roomCode)
+        .then(() => showNotification(`Copied room code: ${duel.roomCode}`))
+        .catch(() => showNotification(`Room code: ${duel.roomCode}`));
+    }
+
+    function copyInviteLink() {
+      if (!duel.roomCode) return;
+      const link = getInviteUrl(duel.roomCode);
+      navigator.clipboard?.writeText(link)
+        .then(() => showNotification('Copied join link to clipboard!'))
+        .catch(() => showNotification(link));
+    }
+
+    /**
+     * Create & Join Lobby Actions
+     */
+    function createLobby() {
+      clearHomeError();
+      const code = generateRoomCode();
+      connectToLobby(code, true);
+    }
+
+    function submitJoinCode() {
+      clearHomeError();
+      const raw = document.getElementById('input-room-code').value.trim().toUpperCase();
+      if (raw.length !== 4) {
+        showHomeError('Please enter a valid 4-character room code.');
+        return;
+      }
+      connectToLobby(raw, false);
+    }
+
+    async function teardownLobby(clearUrl = true) {
+      clearInterval(duel.countdownTimer);
+      duel.countdownTimer = null;
+
+      if (duel.rafId) {
+        cancelAnimationFrame(duel.rafId);
+        duel.rafId = null;
+      }
+
+      if (duel.channel) {
+        const ch = duel.channel;
+        duel.channel = null;
+        try { await ch.untrack(); } catch (_) {}
+        try { await sb.removeChannel(ch); } catch (_) {}
+      }
+
+      duel.phase = 'HOME';
+      duel.roomCode = '';
+      duel.isHost = false;
+      duel.hadOpponent = false;
+      duel.keys = { w: false, a: false, s: false, d: false };
+
+      if (clearUrl) syncUrlRoomParam('');
+    }
+
+    async function leaveLobbyVoluntarily() {
+      await teardownLobby(true);
+      showScreen('home-screen');
+      showNotification('You left the lobby.');
+    }
+
+    async function handleOpponentLeft() {
+      if (duel.phase === 'HOME') return;
+      await teardownLobby(true);
+      showScreen('home-screen');
+      showNotification('Opponent left the game. Returned to home screen.', true);
+    }
+
+    /**
+     * Connect to Supabase Realtime Channel
+     */
+    async function connectToLobby(code, asHost) {
+      await teardownLobby(false);
+
+      duel.roomCode = code;
+      duel.isHost = asHost;
+      duel.joinedAt = Date.now();
+      duel.phase = 'WAITING';
+      duel.hadOpponent = false;
+
+      syncUrlRoomParam(code);
+      document.getElementById('lobby-code-display').textContent = code;
+      showScreen('waiting-screen');
+
+      const channel = sb.channel(`hoopduels:${code}`, {
+        config: {
+          presence: { key: myPlayerId },
+          broadcast: { self: false }
+        }
+      });
+
+      duel.channel = channel;
+
+      // 1. Presence Sync: Detect 2nd player joining, full rooms, or disconnects
+      channel.on('presence', { event: 'sync' }, () => {
+        if (duel.channel !== channel) return;
+        const pState = channel.presenceState();
+        const playerKeys = Object.keys(pState);
+
+        // Enforce 2-player maximum
+        if (playerKeys.length > 2) {
+          const sorted = playerKeys
+            .map((k) => ({ key: k, joinedAt: pState[k]?.[0]?.joinedAt || 0 }))
+            .sort((a, b) => a.joinedAt - b.joinedAt);
+          const allowed = sorted.slice(0, 2).map((item) => item.key);
+          if (!allowed.includes(myPlayerId)) {
+            teardownLobby(true).then(() => {
+              showScreen('home-screen');
+              showNotification('That lobby is already full (2/2 players).', true);
+            });
+            return;
+          }
+        }
+
+        // Opponent left mid-countdown or mid-game
+        if (duel.hadOpponent && playerKeys.length < 2) {
+          handleOpponentLeft();
+          return;
+        }
+
+        // Both players are present! Start the 3, 2, 1 countdown
+        if (playerKeys.length === 2 && duel.phase === 'WAITING') {
+          duel.hadOpponent = true;
+
+          // Ensure one player is Red (host) and one is Blue (guest) even if both joined via link
+          const sorted = playerKeys
+            .map((k) => ({
+              key: k,
+              role: pState[k]?.[0]?.role,
+              joinedAt: pState[k]?.[0]?.joinedAt || 0
+            }))
+            .sort((a, b) => a.joinedAt - b.joinedAt);
+
+          const hostKey = sorted.find((p) => p.role === 'host')?.key || sorted[0].key;
+          duel.isHost = (myPlayerId === hostKey);
+
+          if (duel.isHost) {
+            channel.send({
+              type: 'broadcast',
+              event: 'match_start',
+              payload: { from: myPlayerId }
+            });
+            startCountdownSequence();
+          }
+        }
+      });
+
+      // 2. Immediate Presence Leave Hook
+      channel.on('presence', { event: 'leave' }, ({ key }) => {
+        if (duel.channel !== channel) return;
+        if (key && key !== myPlayerId && duel.hadOpponent) {
+          handleOpponentLeft();
+        }
+      });
+
+      // 3. Broadcast Events: Match Start & Live Ball Positions
+      channel.on('broadcast', { event: 'match_start' }, () => {
+        if (duel.channel !== channel) return;
+        duel.hadOpponent = true;
+        if (duel.phase === 'WAITING') {
+          startCountdownSequence();
+        }
+      });
+
+      channel.on('broadcast', { event: 'ball_pos' }, ({ payload }) => {
+        if (duel.channel !== channel || !payload) return;
+        if (payload.color === 'red') {
+          duel.red.targetX = payload.x;
+          duel.red.targetY = payload.y;
+        } else if (payload.color === 'blue') {
+          duel.blue.targetX = payload.x;
+          duel.blue.targetY = payload.y;
+        }
+      });
+
+      // 4. Subscribe & Track Presence
+      channel.subscribe(async (status) => {
+        if (duel.channel !== channel) return;
+        if (status === 'SUBSCRIBED') {
+          await channel.track({
+            role: asHost ? 'host' : 'guest',
+            joinedAt: duel.joinedAt
+          });
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          await teardownLobby(true);
+          showScreen('home-screen');
+          showNotification('Could not connect to lobby. Check Supabase Realtime settings.', true);
+        }
+      });
+    }
+
+    /**
+     * 3, 2, 1 Countdown Sequence
+     */
+    function resetBallPositions() {
+      duel.red = { x: 200, y: 225, targetX: 200, targetY: 225 };
+      duel.blue = { x: 600, y: 225, targetX: 600, targetY: 225 };
+    }
+
+    function startCountdownSequence() {
+      clearInterval(duel.countdownTimer);
+      duel.phase = 'COUNTDOWN';
+      resetBallPositions();
+
+      // Update HUD labels for Red vs Blue
+      document.getElementById('hud-room-code').textContent = duel.roomCode;
+      const badgeEl = document.getElementById('hud-player-badge');
+      const hintEl = document.getElementById('countdown-role-hint');
+
+      if (duel.isHost) {
+        badgeEl.textContent = 'YOU: RED BALL';
+        badgeEl.className = 'px-2.5 py-1 rounded-lg bg-red-500/15 border border-red-500/40 font-mono text-xs font-black text-red-300';
+        hintEl.textContent = 'You control the RED ball • Move with W A S D';
+      } else {
+        badgeEl.textContent = 'YOU: BLUE BALL';
+        badgeEl.className = 'px-2.5 py-1 rounded-lg bg-blue-500/15 border border-blue-500/40 font-mono text-xs font-black text-blue-300';
+        hintEl.textContent = 'You control the BLUE ball • Move with W A S D';
+      }
+
+      showScreen('arena-screen');
+      drawArena();
+
+      const overlay = document.getElementById('countdown-overlay');
+      const numEl = document.getElementById('countdown-number');
+      overlay.classList.remove('hidden');
+
+      let count = 3;
+      numEl.textContent = String(count);
+      numEl.classList.remove('animate-count');
+      void numEl.offsetWidth;
+      numEl.classList.add('animate-count');
+
+      duel.countdownTimer = setInterval(() => {
+        count -= 1;
+        if (count > 0) {
+          numEl.textContent = String(count);
+          numEl.classList.remove('animate-count');
+          void numEl.offsetWidth;
+          numEl.classList.add('animate-count');
+        } else {
+          clearInterval(duel.countdownTimer);
+          duel.countdownTimer = null;
+          overlay.classList.add('hidden');
+          beginGameplayLoop();
+        }
+      }, 1000);
+    }
+
+    /**
+     * Live 2-Ball WASD Movement & Canvas Rendering
+     */
+    function beginGameplayLoop() {
+      duel.phase = 'PLAYING';
+      duel.lastFrameTime = performance.now();
+      duel.lastBroadcastTime = 0;
+
+      function loop(now) {
+        if (duel.phase !== 'PLAYING') return;
+
+        const dt = Math.min(0.05, (now - duel.lastFrameTime) / 1000);
+        duel.lastFrameTime = now;
+
+        updatePhysics(dt, now);
+        drawArena();
+
+        duel.rafId = requestAnimationFrame(loop);
+      }
+
+      duel.rafId = requestAnimationFrame(loop);
+    }
+
+    function updatePhysics(dt, now) {
+      let vx = 0;
+      let vy = 0;
+      if (duel.keys.w) vy -= 1;
+      if (duel.keys.s) vy += 1;
+      if (duel.keys.a) vx -= 1;
+      if (duel.keys.d) vx += 1;
+
+      if (vx !== 0 && vy !== 0) {
+        const inv = 1 / Math.SQRT2;
+        vx *= inv;
+        vy *= inv;
+      }
+
+      const myBall = duel.isHost ? duel.red : duel.blue;
+      const oppBall = duel.isHost ? duel.blue : duel.red;
+      const myColor = duel.isHost ? 'red' : 'blue';
+
+      // Move local ball
+      myBall.x = Math.max(BALL_RADIUS, Math.min(ARENA_WIDTH - BALL_RADIUS, myBall.x + vx * BALL_SPEED * dt));
+      myBall.y = Math.max(BALL_RADIUS, Math.min(ARENA_HEIGHT - BALL_RADIUS, myBall.y + vy * BALL_SPEED * dt));
+
+      // Smoothly interpolate opponent ball toward latest network target
+      const lerpFactor = Math.min(1, dt * 18);
+      oppBall.x += (oppBall.targetX - oppBall.x) * lerpFactor;
+      oppBall.y += (oppBall.targetY - oppBall.y) * lerpFactor;
+
+      // Broadcast position at ~30Hz when moving (and every 500ms as heartbeat)
+      const isMoving = vx !== 0 || vy !== 0;
+      const interval = isMoving ? 33 : 500;
+      if (duel.channel && now - duel.lastBroadcastTime >= interval) {
+        duel.lastBroadcastTime = now;
+        duel.channel.send({
+          type: 'broadcast',
+          event: 'ball_pos',
+          payload: {
+            color: myColor,
+            x: Math.round(myBall.x * 10) / 10,
+            y: Math.round(myBall.y * 10) / 10
+          }
+        });
+      }
+    }
+
+    function drawArena() {
+      const canvas = document.getElementById('duel-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+
+      // Court background
+      ctx.fillStyle = '#09090b';
+      ctx.fillRect(0, 0, ARENA_WIDTH, ARENA_HEIGHT);
+
+      // Subtle court lines (half-court line & center circle)
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+      ctx.lineWidth = 2;
+
+      // Outer border
+      ctx.strokeRect(12, 12, ARENA_WIDTH - 24, ARENA_HEIGHT - 24);
+
+      // Half-court line
+      ctx.beginPath();
+      ctx.moveTo(ARENA_WIDTH / 2, 12);
+      ctx.lineTo(ARENA_WIDTH / 2, ARENA_HEIGHT - 12);
+      ctx.stroke();
+
+      // Center circle
+      ctx.beginPath();
+      ctx.arc(ARENA_WIDTH / 2, ARENA_HEIGHT / 2, 60, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Draw Red Ball (Host) & Blue Ball (Guest)
+      drawBall(ctx, duel.red.x, duel.red.y, '#ef4444', '#fca5a5', duel.isHost ? 'YOU' : 'P1');
+      drawBall(ctx, duel.blue.x, duel.blue.y, '#3b82f6', '#93c5fd', !duel.isHost ? 'YOU' : 'P2');
+    }
+
+    function drawBall(ctx, x, y, fillHex, strokeHex, label) {
+      // Soft glow
+      ctx.save();
+      ctx.shadowColor = fillHex;
+      ctx.shadowBlur = 16;
+
+      ctx.beginPath();
+      ctx.arc(x, y, BALL_RADIUS, 0, Math.PI * 2);
+      ctx.fillStyle = fillHex;
+      ctx.fill();
+      ctx.restore();
+
+      // Crisp rim
+      ctx.beginPath();
+      ctx.arc(x, y, BALL_RADIUS, 0, Math.PI * 2);
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = strokeHex;
+      ctx.stroke();
+
+      // Label
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 11px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, x, y);
+    }
+
+    /**
+     * WASD Keyboard Controls
+     */
+    function setKeyState(code, isDown) {
+      if (code === 'KeyW') duel.keys.w = isDown;
+      if (code === 'KeyA') duel.keys.a = isDown;
+      if (code === 'KeyS') duel.keys.s = isDown;
+      if (code === 'KeyD') duel.keys.d = isDown;
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (['KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(e.code)) {
+        if (duel.phase === 'PLAYING' || duel.phase === 'COUNTDOWN') {
+          e.preventDefault();
+        }
+        setKeyState(e.code, true);
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (['KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(e.code)) {
+        setKeyState(e.code, false);
+      }
+    });
+
+    window.addEventListener('blur', () => {
+      duel.keys = { w: false, a: false, s: false, d: false };
+    });
+
+    window.addEventListener('beforeunload', () => {
+      if (duel.channel) {
+        try { duel.channel.untrack(); } catch (_) {}
+      }
+    });
+
+    /**
+     * Auto-Join if Opened via ?room=XXXX Invite Link
+     */
+    window.addEventListener('DOMContentLoaded', () => {
+      const urlCode = new URLSearchParams(window.location.search).get('room');
+      if (urlCode && /^[A-Za-z0-9]{4}$/.test(urlCode.trim())) {
+        connectToLobby(urlCode.trim().toUpperCase(), false);
+      }
+    });
+  </script>
+</body>
+</html>
