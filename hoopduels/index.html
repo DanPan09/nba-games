@@ -299,18 +299,18 @@
           <div class="space-y-1">
             <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-zinc-950 border border-zinc-700 text-zinc-300 text-[11px] font-black uppercase tracking-widest">
               <span class="w-2 h-2 rounded-full bg-white animate-ping"></span>
-              Waiting for Opponent (1/2)
+              <span id="waiting-badge-text">Waiting for Opponent (1/2)</span>
             </div>
-            <h2 class="text-2xl sm:text-3xl font-black text-white pt-1">
+            <h2 id="waiting-title" class="text-2xl sm:text-3xl font-black text-white pt-1">
               PVP Lobby Ready
             </h2>
-            <p class="text-xs text-zinc-400">
+            <p id="waiting-subtitle" class="text-xs text-zinc-400">
               Share this code or invite link. Match starts automatically when Player 2 joins.
             </p>
           </div>
 
-          <!-- Big Room Code Display -->
-          <div class="bg-zinc-950 border border-zinc-800 rounded-2xl p-4 space-y-3">
+          <!-- Big Room Code Display (host only) -->
+          <div id="lobby-share-panel" class="bg-zinc-950 border border-zinc-800 rounded-2xl p-4 space-y-3">
             <div class="text-[10px] font-black uppercase tracking-widest text-zinc-500">Room Code</div>
             <div id="lobby-code-display" class="font-mono text-4xl sm:text-5xl font-black tracking-[0.25em] text-white pl-2">
               ----
@@ -350,7 +350,7 @@
           <div class="w-full max-w-[780px] bg-zinc-900 border border-zinc-800 rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
             <!-- Left: Room & Player Role -->
             <div class="flex items-center gap-2">
-              <span class="px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-800 font-mono text-xs font-black text-zinc-400">
+              <span id="hud-room-chip" class="px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-800 font-mono text-xs font-black text-zinc-400">
                 ROOM <span id="hud-room-code" class="text-white">----</span>
               </span>
               <span id="hud-player-badge" class="px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-700 font-mono text-xs font-black text-white">
@@ -423,6 +423,37 @@
                 <div id="callout-sub" class="mt-1.5 font-mono text-xs sm:text-sm font-bold text-zinc-300 uppercase tracking-widest">
                   +3 PTS • BLUE BALL NEXT
                 </div>
+              </div>
+            </div>
+
+            <!-- Game Over: Final Score + Rematch / Menu -->
+            <div id="gameover-overlay" class="hidden absolute inset-0 z-40 flex items-center justify-center bg-zinc-950/90 px-4">
+              <div class="w-full max-w-sm bg-zinc-950 border-2 border-white rounded-3xl px-6 py-6 text-center space-y-5 animate-pop">
+                <div class="space-y-1.5">
+                  <div class="text-[10px] font-black uppercase tracking-[0.28em] text-zinc-400">Final Score</div>
+                  <div id="gameover-result" class="font-mono text-3xl sm:text-4xl font-black uppercase tracking-tight text-white">YOU WIN</div>
+                  <div id="gameover-score" class="font-mono text-2xl sm:text-3xl font-black tracking-tight text-white">RED 11 — 9 BLUE</div>
+                  <div id="gameover-note" class="font-mono text-[10px] font-bold uppercase tracking-widest text-zinc-400">WINNER STARTS WITH THE BALL</div>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <button
+                    id="btn-rematch"
+                    type="button"
+                    onclick="requestRematch()"
+                    class="w-full py-3 px-3 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 font-black text-sm uppercase tracking-wider transition"
+                  >
+                    Rematch
+                  </button>
+                  <button
+                    id="btn-menu"
+                    type="button"
+                    onclick="requestMenu()"
+                    class="w-full py-3 px-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 font-black text-sm uppercase tracking-wider transition"
+                  >
+                    Menu
+                  </button>
+                </div>
+                <div id="gameover-status" class="hidden font-mono text-[11px] font-bold uppercase tracking-widest text-zinc-400"></div>
               </div>
             </div>
           </div>
@@ -689,6 +720,8 @@
 
       // Score & Possession
       scores: { red: 0, blue: 0 },
+      lastWinner: null,     // 'red' | 'blue' — winner of the most recent game (starts a rematch)
+      rematch: { myChoice: null, oppChoice: null }, // 'rematch' | 'menu'
       offenseColor: 'red',  // 'red' | 'blue'
       checkStage: 'TO_DEF', // 'TO_DEF' | 'TO_OFF'
 
@@ -849,6 +882,23 @@
       });
     }
 
+    // Hosts get the shareable room code + invite buttons; guests only get a waiting notice.
+    function renderWaitingScreen(asHost) {
+      const sharePanel = document.getElementById('lobby-share-panel');
+      const title = document.getElementById('waiting-title');
+      const sub = document.getElementById('waiting-subtitle');
+      const badge = document.getElementById('waiting-badge-text');
+
+      if (sharePanel) sharePanel.classList.toggle('hidden', !asHost);
+      if (title) title.textContent = asHost ? 'PVP Lobby Ready' : "You're in the Lobby";
+      if (sub) {
+        sub.textContent = asHost
+          ? 'Share this code or invite link. Match starts automatically when Player 2 joins.'
+          : 'Connected as Player 2 (BLUE). Waiting for the host to start the match…';
+      }
+      if (badge) badge.textContent = asHost ? 'Waiting for Opponent (1/2)' : 'Guest Connected (2/2)';
+    }
+
     function toggleJoinPanel() {
       clearHomeError();
       const panel = document.getElementById('join-panel');
@@ -986,6 +1036,7 @@
       clearInterval(duel.countdownTimer);
       duel.countdownTimer = null;
       hideCallout();
+      hideGameOver();
 
       if (duel.rafId) {
         cancelAnimationFrame(duel.rafId);
@@ -1046,6 +1097,7 @@
 
       syncUrlRoomParam(code);
       document.getElementById('lobby-code-display').textContent = code;
+      renderWaitingScreen(asHost);
       showScreen('waiting-screen');
 
       const channel = sb.channel(`hoopduels:${code}`, {
@@ -1189,7 +1241,15 @@
         if (nb.state === 'HELD') {
           b.state = 'HELD';                 // position comes from the carrier's hand (computed locally every frame)
         } else if (nb.state !== b.state) {
-          Object.assign(b, nb);             // adopt launch parameters once
+          // The shooter's ball has already finished but we are still simulating the flight.
+          // Resolve locally instead of leaving a dead ball lying on the floor.
+          const awaitingResult = b.state === 'SHOT' && !b.shotResolved;
+          if (awaitingResult && (nb.state === 'LOOSE' || nb.state === 'NET_DROP')) {
+            finalizeShotFlight();
+          } else {
+            Object.assign(b, nb);           // adopt launch parameters once
+            if (nb.state === 'SHOT') b.shotResolved = false;
+          }
         }
 
         if (payload.shotMeter) {
@@ -1216,6 +1276,25 @@
       channel.on('broadcast', { event: 'possession_event' }, ({ payload }) => {
         if (duel.channel !== channel || !payload) return;
         applyPossessionResolution(payload);
+      });
+
+      channel.on('broadcast', { event: 'rematch_choice' }, ({ payload }) => {
+        if (duel.channel !== channel || !payload || duel.phase !== 'GAME_OVER') return;
+        const choice = payload.choice;
+        if (choice !== 'rematch' && choice !== 'menu') return;
+        duel.rematch.oppChoice = choice;
+
+        if (choice === 'menu') {
+          hideGameOver();
+          teardownLobby(true).then(() => {
+            showScreen('home-screen');
+            showNotification('Opponent chose menu. Returned to home screen.', true);
+          });
+          return;
+        }
+
+        renderRematchStatus();
+        if (duel.rematch.myChoice === 'rematch') startRematch();
       });
 
       // 4. Subscribe & Track Presence
@@ -1319,8 +1398,14 @@
       updateScoreHud();
     }
 
-    function startCountdownSequence() {
+    function startCountdownSequence(startOffense = 'red') {
+      // A rematch can start a fresh loop while the previous game-over loop is still alive.
+      if (duel.rafId) {
+        cancelAnimationFrame(duel.rafId);
+        duel.rafId = null;
+      }
       clearInterval(duel.countdownTimer);
+      hideGameOver();
       duel.phase = 'COUNTDOWN';
       duel.scores = { red: 0, blue: 0 };
 
@@ -1329,19 +1414,19 @@
         incrementGamesPlayed();
       }
 
-      setupPossession('red');
+      const offense = startOffense === 'blue' ? 'blue' : 'red';
+      setupPossession(offense);
 
+      // The room code is host-only; the guest never sees the lobby code.
+      const roomChip = document.getElementById('hud-room-chip');
+      if (roomChip) roomChip.classList.toggle('hidden', !duel.isHost);
       document.getElementById('hud-room-code').textContent = duel.roomCode;
+
       const badgeEl = document.getElementById('hud-player-badge');
       const hintEl = document.getElementById('countdown-role-hint');
-
-      if (duel.isHost) {
-        badgeEl.textContent = 'YOU: RED';
-        hintEl.textContent = 'You are RED • Starting with the ball';
-      } else {
-        badgeEl.textContent = 'YOU: BLUE';
-        hintEl.textContent = 'You are BLUE • Checking ball first';
-      }
+      const myColor = duel.isHost ? 'red' : 'blue';
+      badgeEl.textContent = `YOU: ${myColor.toUpperCase()}`;
+      hintEl.textContent = `You are ${myColor.toUpperCase()} • ${offense === myColor ? 'Starting with the ball' : 'Checking ball first'}`;
 
       showScreen('arena-screen');
       drawArena();
@@ -1921,6 +2006,9 @@
       // Make-it, take-it: on a made basket the scorer keeps the ball; on a miss it changes hands
       const nextOffense = b.shotMade ? shooter : (shooter === 'red' ? 'blue' : 'red');
       const isDunk = b.arcMode === 'DUNK';
+      // Only the offense broadcasts the result. The defender resolves locally as a fallback
+      // (so a dropped event can never leave the ball dead on the floor).
+      const shouldBroadcast = isMyOffense();
 
       if (b.shotMade) {
         // Ball drops cleanly through the net, keeping a little of its arrival momentum.
@@ -1961,7 +2049,7 @@
           winner: hasWon ? shooter : null
         };
 
-        duel.channel?.send({ type: 'broadcast', event: 'possession_event', payload });
+        if (shouldBroadcast) duel.channel?.send({ type: 'broadcast', event: 'possession_event', payload });
         applyPossessionResolution(payload);
       } else {
         // Missed shot: clang off the iron and rebound back out toward the court
@@ -1993,7 +2081,7 @@
           winner: null
         };
 
-        duel.channel?.send({ type: 'broadcast', event: 'possession_event', payload });
+        if (shouldBroadcast) duel.channel?.send({ type: 'broadcast', event: 'possession_event', payload });
         applyPossessionResolution(payload);
       }
     }
@@ -2002,6 +2090,7 @@
       if (typeof payload.possessionId === 'number' && payload.possessionId !== duel.possessionId) {
         return;
       }
+      duel.ball.shotResolved = true;   // never let the same shot resolve twice locally
       duel.possessionId += 1;
       duel.subPhase = 'POPUP';
       duel.shotMeter.active = false;
@@ -2016,10 +2105,8 @@
 
       if (payload.winner) {
         duel.phase = 'GAME_OVER';
-        showCallout(payload.title, payload.sub, 2800, async () => {
-          await teardownLobby(true);
-          showScreen('home-screen');
-        });
+        duel.lastWinner = payload.winner;
+        showGameOver(payload.winner);
         return;
       }
 
@@ -2028,6 +2115,109 @@
           setupPossession(payload.nextOffense);
         }
       });
+    }
+
+    /**
+     * =========================================================================
+     * GAME OVER: FINAL SCORE, REMATCH & MENU
+     * =========================================================================
+     */
+    function hideGameOver() {
+      const overlay = document.getElementById('gameover-overlay');
+      if (overlay) overlay.classList.add('hidden');
+      duel.rematch.myChoice = null;
+      duel.rematch.oppChoice = null;
+      const statusEl = document.getElementById('gameover-status');
+      if (statusEl) {
+        statusEl.textContent = '';
+        statusEl.classList.add('hidden');
+      }
+    }
+
+    function showGameOver(winner) {
+      clearTimeout(duel.calloutTimer);
+      document.getElementById('callout-overlay').classList.add('hidden');
+
+      const myColor = getMyColor();
+      const s = duel.scores;
+      document.getElementById('gameover-result').textContent =
+        winner === myColor ? 'YOU WIN' : 'YOU LOSE';
+      document.getElementById('gameover-score').textContent =
+        `RED ${s.red} — ${s.blue} BLUE`;
+      document.getElementById('gameover-note').textContent =
+        `${winner.toUpperCase()} STARTS WITH THE BALL`;
+
+      duel.rematch.myChoice = null;
+      duel.rematch.oppChoice = null;
+
+      const rematchBtn = document.getElementById('btn-rematch');
+      const menuBtn = document.getElementById('btn-menu');
+      rematchBtn.disabled = false;
+      menuBtn.disabled = false;
+      rematchBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+      menuBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+
+      const statusEl = document.getElementById('gameover-status');
+      statusEl.textContent = '';
+      statusEl.classList.add('hidden');
+
+      document.getElementById('gameover-overlay').classList.remove('hidden');
+    }
+
+    function renderRematchStatus() {
+      const el = document.getElementById('gameover-status');
+      if (!el) return;
+      const mine = duel.rematch.myChoice;
+      const theirs = duel.rematch.oppChoice;
+      let msg = '';
+      if (theirs === 'rematch') {
+        msg = mine === 'rematch' ? 'Starting rematch…' : 'Opponent wants a rematch';
+      } else if (mine === 'rematch') {
+        msg = 'Waiting for opponent…';
+      }
+      if (msg) {
+        el.textContent = msg;
+        el.classList.remove('hidden');
+      } else {
+        el.textContent = '';
+        el.classList.add('hidden');
+      }
+    }
+
+    function sendRematchChoice(choice) {
+      duel.channel?.send({ type: 'broadcast', event: 'rematch_choice', payload: { choice } });
+    }
+
+    function requestRematch() {
+      if (duel.phase !== 'GAME_OVER' || duel.rematch.myChoice === 'rematch') return;
+      duel.rematch.myChoice = 'rematch';
+      const btn = document.getElementById('btn-rematch');
+      btn.disabled = true;
+      btn.classList.add('opacity-50', 'cursor-not-allowed');
+      sendRematchChoice('rematch');
+      renderRematchStatus();
+      if (duel.rematch.oppChoice === 'rematch') startRematch();
+    }
+
+    function requestMenu() {
+      if (duel.phase !== 'GAME_OVER') return;
+      duel.rematch.myChoice = 'menu';
+      sendRematchChoice('menu');
+      hideGameOver();
+      teardownLobby(true).then(() => {
+        showScreen('home-screen');
+        showNotification('Returned to menu.');
+      });
+    }
+
+    function startRematch() {
+      if (duel.phase !== 'GAME_OVER') return;
+      const winner = duel.lastWinner
+        || (duel.scores.red > duel.scores.blue ? 'red'
+          : duel.scores.blue > duel.scores.red ? 'blue' : 'red');
+      hideGameOver();
+      duel.gameCounted = false;      // count the rematch as a new game
+      startCountdownSequence(winner);
     }
 
     /**
@@ -2447,6 +2637,8 @@
           b.spin += dt * 6;
         } else if (b.state === 'SHOT') {
           if (b.progress < 1) stepBallShot(b, dt);
+          // The defender resolves locally too, so a missed possession event can't strand the ball
+          if (b.progress >= 1 && !b.shotResolved) finalizeShotFlight();
         } else if (b.state === 'NET_DROP') {
           stepNetDrop(b, dt);
         } else if (b.state === 'LOOSE' || b.state === 'NET_BOUNCE') {
