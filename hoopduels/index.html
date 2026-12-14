@@ -1811,7 +1811,8 @@
       b.shotResolved = true;
 
       const shooter = b.shooterColor;
-      const nextOffense = shooter === 'red' ? 'blue' : 'red';
+      // Make-it, take-it: on a made basket the scorer keeps the ball; on a miss it changes hands
+      const nextOffense = b.shotMade ? shooter : (shooter === 'red' ? 'blue' : 'red');
       const isDunk = b.arcMode === 'DUNK';
 
       if (b.shotMade) {
