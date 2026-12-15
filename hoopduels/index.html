@@ -712,12 +712,12 @@
     const DEF_SWIPE_RANGE = 60;                 // Reach of a one-tap steal swipe
     const DEF_SWIPE_DURATION = 0.24;            // Swipe arm animation length
     const DEF_SWIPE_COOLDOWN = 0.55;            // Time between swipe attempts
-    const DEF_BLOCK_RANGE = 66;                 // Horizontal reach of a block jump
+    const DEF_BLOCK_RANGE = 48;                 // Close-range horizontal reach for a block
     const DEF_BLOCK_DURATION = 0.62;            // How long the block contest stays active
     const DEF_BLOCK_COOLDOWN = 0.85;            // Time between block jumps
     const DEF_BLOCK_JUMP_VZ = 165;              // Upward launch speed of the block jump
     const DEF_BLOCK_LUNGE = 145;                // Air speed of the block jump toward the ball
-    const DEF_BLOCKABLE_PROGRESS = 0.82;         // Allow a late block until the shot nears the rim
+    const DEF_BLOCKABLE_PROGRESS = 0.9;          // Allow a late block until the ball is near the rim
     const BLOCK_DEAD_BALL_MS = 2200;             // Show the block bounce before checking the ball
     const BOT_MOVE_SPEED_MULT = 0.62;            // Story Mode bot is deliberately slower for practice
     const SHOT_CLOCK_SECONDS = 10;
@@ -756,6 +756,7 @@
       lastBallSyncKey: null,
       lastBallSyncSeq: -1,
       lastSwipeActionId: null,
+      lastBlockActionId: null,
       shotClockRemaining: SHOT_CLOCK_SECONDS,
       shotClockRunning: false,
       shotClockExpired: false,
@@ -1602,6 +1603,33 @@
         knockBallLoose(carrier, { x: swipeX, y: swipeY });
       });
 
+      // The defender requests a block. The shot owner is authoritative: it cancels the
+      // shot if the defender reached the ball in time, then applies the same dead-ball
+      // resolution to both clients so the shot can never keep flying after a block.
+      channel.on('broadcast', { event: 'block_attempt' }, ({ payload }) => {
+        if (duel.channel !== channel || !payload) return;
+        if (!isMyOffense()) return;
+        if (payload.possessionId !== duel.possessionId) return;
+        if (payload.offense !== duel.offenseColor) return;
+        if (payload.actionId && payload.actionId === duel.lastBlockActionId) return;
+        duel.lastBlockActionId = payload.actionId || null;
+
+        const b = duel.ball;
+        const shotLive = duel.subPhase === 'LIVE'
+          || duel.subPhase === 'SHOOTING'
+          || duel.subPhase === 'FINISH'
+          || (b.state === 'SHOT' && b.progress < DEF_BLOCKABLE_PROGRESS);
+        if (!shotLive) return;
+        if (b.state === 'SHOT' && b.progress >= DEF_BLOCKABLE_PROGRESS) return;
+
+        const dist = Math.hypot(b.x - (payload.defenderX || 0), b.y - (payload.defenderY || 0));
+        if (dist > DEF_BLOCK_RANGE) return;
+
+        duel.shotMeter.active = false;
+        b.shotResolved = true;
+        resolveDefenderBlock(payload.blockerColor, payload.blockHand);
+      });
+
       channel.on('broadcast', { event: 'possession_event' }, ({ payload }) => {
         if (duel.channel !== channel || !payload) return;
         applyPossessionResolution(payload);
@@ -1728,6 +1756,7 @@
       duel.blockResetAt = 0;
       duel.looseBallAt = 0;
       duel.lastSwipeActionId = null;
+      duel.lastBlockActionId = null;
       duel.shotClockRemaining = SHOT_CLOCK_SECONDS;
       duel.shotClockRunning = false;
       duel.shotClockExpired = false;
@@ -2048,25 +2077,39 @@
     function getBlockedBallSnapshot(ball, blocker) {
       let awayX = ball.x - HOOP_X;
       let awayY = ball.y - HOOP_Y;
-      let len = Math.hypot(awayX, awayY);
-      if (len < 1) {
+      let awayLen = Math.hypot(awayX, awayY);
+      if (awayLen < 1) {
         awayX = -(ball.vx || 0);
         awayY = -(ball.vy || 0);
-        len = Math.hypot(awayX, awayY) || 1;
+        awayLen = Math.hypot(awayX, awayY) || 1;
       }
-      const nx = awayX / len;
-      const ny = awayY / len;
-      const px = -ny;
-      const py = nx;
+      const radialX = awayX / awayLen;
+      const radialY = awayY / awayLen;
+      const incomingSpeed = Math.hypot(ball.vx || 0, ball.vy || 0);
+      const reverseX = incomingSpeed > 1 ? -(ball.vx || 0) / incomingSpeed : radialX;
+      const reverseY = incomingSpeed > 1 ? -(ball.vy || 0) / incomingSpeed : radialY;
+      let deflectX = radialX * 0.58 + reverseX * 0.42;
+      let deflectY = radialY * 0.58 + reverseY * 0.42;
+      const deflectLen = Math.hypot(deflectX, deflectY) || 1;
+      deflectX /= deflectLen;
+      deflectY /= deflectLen;
+      const px = -deflectY;
+      const py = deflectX;
       const side = blocker.blockHand === 'L' ? -1 : 1;
+      const deflectSpeed = Math.max(190, Math.min(300, 180 + incomingSpeed * 0.18));
+      const incomingVz = ball.vz || 0;
+      const liftImpulse = Math.max(55, Math.min(135, 75 - incomingVz * 0.22));
+
       return {
         state: 'LOOSE',
         x: ball.x,
         y: ball.y,
         z: Math.max(ball.z || 0, 10),
-        vx: nx * 200 + px * side * 90,
-        vy: ny * 170 + py * side * 90,
-        vz: 85,
+        vx: deflectX * deflectSpeed + px * side * 60,
+        vy: deflectY * deflectSpeed + py * side * 60,
+        // Preserve the shot's mid-air height and turn its incoming vertical motion into
+        // a controlled upward/downward impulse instead of restarting a canned arc.
+        vz: liftImpulse,
         spin: ball.spin || 0,
         shotResolved: true,
         underNet: false,
@@ -2075,6 +2118,26 @@
         restX: null,
         restY: null
       };
+    }
+
+    function resolveDefenderBlock(blockerColor, blockHand) {
+      if (duel.phase !== 'PLAYING' || duel.offenseColor === blockerColor) return;
+      const payload = {
+        possessionId: duel.possessionId,
+        kind: 'BLOCK',
+        title: 'BLOCKED!',
+        sub: `${blockerColor.toUpperCase()} BALL`,
+        scores: { ...duel.scores },
+        nextOffense: blockerColor,
+        winner: null,
+        blockBall: getBlockedBallSnapshot(duel.ball, { blockHand }),
+        blockResetAt: Date.now() + BLOCK_DEAD_BALL_MS
+      };
+      if (!duel.isBotMatch) {
+        duel.pendingResolution = payload;
+        duel.channel?.send({ type: 'broadcast', event: 'possession_event', payload });
+      }
+      applyPossessionResolution(payload);
     }
 
     // While the block jump is active, check whether the defender's hand reaches the shot.
@@ -2107,24 +2170,28 @@
       if (Math.abs(diff) > 2.2) return;    // must be roughly facing the ball
 
       me.blockConsumed = true;
-      duel.shotMeter.active = false;
-
-      const payload = {
-        possessionId: duel.possessionId,
-        kind: 'BLOCK',
-        title: 'BLOCKED!',
-        sub: `${me.color.toUpperCase()} BALL`,
-        scores: { ...duel.scores },
-        nextOffense: me.color,
-        winner: null,
-        blockBall: getBlockedBallSnapshot(b, me),
-        blockResetAt: Date.now() + BLOCK_DEAD_BALL_MS
-      };
-      if (!duel.isBotMatch) {
-        duel.pendingResolution = payload;
-        duel.channel?.send({ type: 'broadcast', event: 'possession_event', payload });
+      if (duel.isBotMatch) {
+        duel.shotMeter.active = false;
+        resolveDefenderBlock(me.color, me.blockHand);
+        return;
       }
-      applyPossessionResolution(payload);
+
+      // The shot owner adjudicates blocks and cancels the flight. A defender-side local
+      // resolution could race the shooter's final frame and let the shot score anyway.
+      duel.channel?.send({
+        type: 'broadcast',
+        event: 'block_attempt',
+        payload: {
+          possessionId: duel.possessionId,
+          offense: duel.offenseColor,
+          blockerColor: me.color,
+          actionId: `${duel.possessionId}:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`,
+          defenderX: Math.round(me.x * 10) / 10,
+          defenderY: Math.round(me.y * 10) / 10,
+          jumpZ: Math.round((me.jumpZ || 0) * 10) / 10,
+          blockHand: me.blockHand
+        }
+      });
     }
 
     function updateDefenseTimers(me, dt) {
@@ -2538,17 +2605,23 @@
         z = (y - screenY) / BALL_LIFT;
         b.vz = -140;                                  // arrives descending into the net
       } else {
-        // Real ballistic flight: constant horizontal speed, gravity only in the air.
-        // The launch velocity is solved so the ball arrives exactly at rim height (RIM_Z)
-        // after T seconds, which gives the natural rise-and-drop of a jump shot.
-        const tau = t * T;
-        const vz0 = (RIM_Z - z0) / T + 0.5 * GRAVITY * T;
-        x = b.startX + (b.endX - b.startX) * t;
-        y = b.startY + (b.endY - b.startY) * t;
-        z = z0 + vz0 * tau - 0.5 * GRAVITY * tau * tau;
-        b.vx = (b.endX - b.startX) / T;
-        b.vy = (b.endY - b.startY) / T;
-        b.vz = vz0 - GRAVITY * tau;
+        // Real ballistic flight: integrate velocity with gravity and light air drag so
+        // the mid-air ball has a consistent velocity that blocks and deflections can
+        // read off directly. Launch velocity is solved so the ball arrives at rim height
+        // (RIM_Z) after T seconds for a natural rise-and-drop arc.
+        if (b.progress === 0) {
+          b.vx = (b.endX - b.startX) / T;
+          b.vy = (b.endY - b.startY) / T;
+          b.vz = (RIM_Z - z0) / T + 0.5 * GRAVITY * T;
+          b.spin = 0;
+        }
+        const airDrag = Math.exp(-1.1 * dt);
+        b.vx *= airDrag;
+        b.vy *= airDrag;
+        b.vz -= GRAVITY * dt;
+        x = b.x + b.vx * dt;
+        y = b.y + b.vy * dt;
+        z = b.z + b.vz * dt;
         b.spin -= dt * 11;                            // backspin
       }
       b.x = x;
@@ -2854,7 +2927,7 @@
           duel.bot.moveCooldown = 0.25;
         }
 
-        showCallout(payload.title || 'STEAL', payload.sub, 850);
+        // Steals are silent: no popup, possession just flips and play continues.
         return;
       }
 
