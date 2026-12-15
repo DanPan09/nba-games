@@ -717,6 +717,8 @@
     const DEF_BLOCK_COOLDOWN = 0.85;            // Time between block jumps
     const DEF_BLOCK_JUMP_VZ = 165;              // Upward launch speed of the block jump
     const DEF_BLOCK_LUNGE = 145;                // Air speed of the block jump toward the ball
+    const DEF_BLOCKABLE_PROGRESS = 0.82;         // Allow a late block until the shot nears the rim
+    const BOT_MOVE_SPEED_MULT = 0.62;            // Story Mode bot is deliberately slower for practice
     const SHOT_CLOCK_SECONDS = 10;
     const IDLE_TIMEOUT_MS = 5000;
     const LOOSE_PICKUP_RADIUS = 34;             // How close a player must be to scoop a loose ball
@@ -1939,21 +1941,29 @@
 
     function handleDefenderSpaceTap() {
       if (duel.phase !== 'PLAYING' || isMyOffense()) return;
-      if (duel.subPhase !== 'LIVE' && duel.subPhase !== 'SHOOTING' && duel.subPhase !== 'FINISH') return;
+      const shotInFlight = duel.ball.state === 'SHOT'
+        && duel.ball.progress < DEF_BLOCKABLE_PROGRESS;
+      const canBlock = duel.subPhase === 'LIVE'
+        || duel.subPhase === 'SHOOTING'
+        || duel.subPhase === 'FINISH'
+        || shotInFlight;
+      if (!canBlock) return;
 
+      const canSwipe = duel.subPhase === 'LIVE' && duel.ball.state === 'HELD';
       const now = performance.now();
       const isDouble = (now - duel.lastTapTime.space) <= DOUBLE_TAP_MS;
       duel.lastTapTime.space = isDouble ? 0 : now;
 
       if (isDouble) {
-        // Double tap = jump toward the ball to block. Cancel the queued single-tap swipe.
+        // Double tap = jump toward the ball to block, including after release while it is
+        // still in flight. Cancel the queued single-tap swipe.
         if (duel.pendingSwipeTimer) {
           clearTimeout(duel.pendingSwipeTimer);
           duel.pendingSwipeTimer = null;
         }
         triggerBlockJump(duel.players[getMyColor()]);
-      } else {
-        // Delay the swipe briefly so it can be upgraded to a block on a double tap.
+      } else if (canSwipe) {
+        // Delay a live-ball swipe briefly so it can be upgraded to a block on a double tap.
         if (duel.pendingSwipeTimer) clearTimeout(duel.pendingSwipeTimer);
         duel.pendingSwipeTimer = setTimeout(() => {
           duel.pendingSwipeTimer = null;
@@ -2064,9 +2074,9 @@
       const b = duel.ball;
       const shotLive = duel.subPhase === 'SHOOTING'
         || duel.subPhase === 'FINISH'
-        || (b.state === 'SHOT' && b.progress < 0.45);
+        || (b.state === 'SHOT' && b.progress < DEF_BLOCKABLE_PROGRESS);
       if (!shotLive) return;
-      if (b.state === 'SHOT' && b.progress >= 0.45) return;
+      if (b.state === 'SHOT' && b.progress >= DEF_BLOCKABLE_PROGRESS) return;
 
       const dist = Math.hypot(b.x - me.x, b.y - me.y);
       if (dist > DEF_BLOCK_RANGE) return;
@@ -2202,16 +2212,16 @@
       let distanceBase;
 
       if (meter.isFinish) {
-        distanceBase = hoopDist <= 85 ? 0.78 : (hoopDist <= 155 ? 0.67 : 0.54);
+        distanceBase = hoopDist <= 85 ? 0.68 : (hoopDist <= 155 ? 0.57 : 0.46);
       } else if (meter.points === 3) {
-        distanceBase = hoopDist <= 350 ? 0.43 : (hoopDist <= 430 ? 0.34 : 0.25);
+        distanceBase = hoopDist <= 350 ? 0.34 : (hoopDist <= 430 ? 0.26 : 0.18);
       } else {
-        distanceBase = hoopDist <= 165 ? 0.61 : (hoopDist <= 245 ? 0.51 : 0.40);
+        distanceBase = hoopDist <= 165 ? 0.53 : (hoopDist <= 245 ? 0.44 : 0.34);
       }
 
       const openness = Math.max(0, Math.min(1, (defenderDist - 38) / 125));
-      const chance = distanceBase + openness * 0.16 - contest * 0.42;
-      return Math.max(0.08, Math.min(0.88, chance));
+      const chance = distanceBase + openness * 0.14 - contest * 0.44;
+      return Math.max(0.07, Math.min(0.78, chance));
     }
 
     function startShotAttempt() {
@@ -2411,7 +2421,8 @@
 
     // Layup / dunk jump: kinematic so the shooter always ends up at the rim
     function updateFinishAir(me, dt) {
-      me.finishT += dt;
+      const botScale = duel.isBotMatch && me.color === 'blue' ? BOT_MOVE_SPEED_MULT : 1;
+      me.finishT += dt * botScale;
       const dur = me.finishDur || 0.7;
       const u = Math.min(1, me.finishT / dur);
       const dunk = me.finishKind === 'DUNK';
@@ -2792,7 +2803,7 @@
         b.restY = null;
         duel.looseBallAt = 0;
         if (duel.isBotMatch) {
-          duel.bot.reactionTimer = 0.11;
+          duel.bot.reactionTimer = 0.38;
           duel.bot.plan = 'PROBE';
           duel.bot.planTimer = 0.45;
           duel.bot.moveCooldown = 0.25;
@@ -3082,13 +3093,13 @@
       const b = duel.bot;
       b.keys = { w: false, a: false, s: false, d: false, i: false, j: false, k: false, l: false, space: false };
       b.plan = 'PROBE';
-      b.planTimer = 0.55;
+      b.planTimer = 0.9;
       b.driveSide = Math.random() < 0.5 ? -1 : 1;
-      b.moveCooldown = 0.35;
-      b.reactionTimer = 0.08;
+      b.moveCooldown = 0.7;
+      b.reactionTimer = 0.38;
       b.contestDelay = 0;
       b.contestShotSeen = false;
-      b.swipeDecisionTimer = 0.45;
+      b.swipeDecisionTimer = 0.8;
       b.shotTargetRelease = 0.76;
       b.shotHoldAge = 0;
     }
@@ -3144,8 +3155,10 @@
       const ai = duel.bot;
       const keys = ai.keys;
       const ball = duel.ball;
+      const shotInFlight = ball.state === 'SHOT' && ball.progress < DEF_BLOCKABLE_PROGRESS;
 
-      if (duel.phase !== 'PLAYING' || duel.subPhase === 'CHECK' || duel.subPhase === 'POPUP') {
+      if (duel.phase !== 'PLAYING' || duel.subPhase === 'CHECK'
+        || (duel.subPhase === 'POPUP' && !shotInFlight)) {
         clearBotDirectionalKeys(keys);
         keys.space = false;
         ai.contestShotSeen = false;
@@ -3326,11 +3339,12 @@
       // 3. Bot on Defense
       keys.space = false;
 
-      // Active shot or finish: sprint to contest and jump-block after human reaction delay
-      if (duel.subPhase === 'SHOOTING' || duel.subPhase === 'FINISH') {
+      // Active shot, finish, or early released flight: react slowly and occasionally miss
+      // the block window to keep the practice defender beatable.
+      if (duel.subPhase === 'SHOOTING' || duel.subPhase === 'FINISH' || shotInFlight) {
         if (!ai.contestShotSeen) {
           ai.contestShotSeen = true;
-          ai.contestDelay = 0.11 + Math.random() * 0.08;
+          ai.contestDelay = 0.38 + Math.random() * 0.32;
         }
         if (ai.contestDelay > 0) ai.contestDelay = Math.max(0, ai.contestDelay - dt);
 
@@ -3338,8 +3352,13 @@
         keys.k = false;
 
         const distToBall = Math.hypot(ball.x - bot.x, ball.y - bot.y);
-        if (ai.contestDelay <= 0 && distToBall <= 132 && bot.blockCooldown <= 0) {
-          triggerBlockJumpFor(bot);
+        if (ai.contestDelay <= 0 && distToBall <= 100 && bot.blockCooldown <= 0) {
+          if (Math.random() < 0.45) {
+            triggerBlockJumpFor(bot);
+          } else {
+            // Commit late or hesitate instead of contesting every single attempt.
+            bot.blockCooldown = 0.5;
+          }
         }
         return;
       }
@@ -3351,8 +3370,8 @@
       const hx = HOOP_X - human.x;
       const hy = HOOP_Y - human.y;
       const hLen = Math.hypot(hx, hy) || 1;
-      const guardDist = human.ballPickedUp ? 42 : (human.sprinting ? 64 : 52);
-      const ballShadeX = Math.max(-12, Math.min(12, (ball.x - human.x) * 0.45));
+      const guardDist = human.ballPickedUp ? 58 : (human.sprinting ? 82 : 70);
+      const ballShadeX = Math.max(-12, Math.min(12, (ball.x - human.x) * 0.25));
       const guardX = Math.max(COURT_X + 20, Math.min(COURT_RIGHT - 20, human.x + (hx / hLen) * guardDist + ballShadeX));
       const guardY = Math.max(COURT_Y + 20, Math.min(COURT_BOTTOM - 20, human.y + (hy / hLen) * guardDist));
 
@@ -3371,9 +3390,9 @@
       if (duel.subPhase === 'LIVE' && ball.state === 'HELD'
         && bot.swipeCooldown <= 0 && ai.swipeDecisionTimer <= 0) {
         const distToBall = Math.hypot(ball.x - bot.x, ball.y - bot.y);
-        if (distToBall <= DEF_SWIPE_RANGE - 8 && (ball.z || 0) <= 14) {
-          ai.swipeDecisionTimer = 0.55 + Math.random() * 0.55;
-          triggerSwipeFor(bot);
+        if (distToBall <= DEF_SWIPE_RANGE - 16 && (ball.z || 0) <= 12) {
+          ai.swipeDecisionTimer = 0.75 + Math.random() * 0.6;
+          if (Math.random() < 0.45) triggerSwipeFor(bot);
         }
       }
     }
@@ -3421,9 +3440,12 @@
         // Layup / dunk jump animation drives the player directly
         updateFinishAir(me, dt);
       } else {
-        // The defender may keep moving while the opponent is charging/releasing a shot.
+        // Keep the defender responsive during the shot's early flight as well as while
+        // the meter/finish is active, so they can close distance and block after release.
+        const shotInFlight = duel.ball.state === 'SHOT'
+          && duel.ball.progress < DEF_BLOCKABLE_PROGRESS;
         const defenseCanMove = !isOffense
-          && (duel.subPhase === 'SHOOTING' || duel.subPhase === 'FINISH');
+          && (duel.subPhase === 'SHOOTING' || duel.subPhase === 'FINISH' || shotInFlight);
         if ((duel.subPhase === 'LIVE' || defenseCanMove) && me.stunTimer <= 0) {
           // Normalize raw WASD input so diagonal speed is identical to cardinal speed
           let rawX = (keys.d ? 1 : 0) - (keys.a ? 1 : 0);
@@ -3594,6 +3616,11 @@
         } else if (me.jumpZ > 0) {
           moveVx = me.airVx;
           moveVy = me.airVy;
+        }
+
+        if (duel.isBotMatch && me.color === 'blue') {
+          moveVx *= BOT_MOVE_SPEED_MULT;
+          moveVy *= BOT_MOVE_SPEED_MULT;
         }
 
         // ---- Acceleration-based integration ----
