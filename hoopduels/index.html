@@ -718,6 +718,7 @@
     const DEF_BLOCK_JUMP_VZ = 165;              // Upward launch speed of the block jump
     const DEF_BLOCK_LUNGE = 145;                // Air speed of the block jump toward the ball
     const DEF_BLOCKABLE_PROGRESS = 0.82;         // Allow a late block until the shot nears the rim
+    const BLOCK_DEAD_BALL_MS = 2200;             // Show the block bounce before checking the ball
     const BOT_MOVE_SPEED_MULT = 0.62;            // Story Mode bot is deliberately slower for practice
     const SHOT_CLOCK_SECONDS = 10;
     const IDLE_TIMEOUT_MS = 5000;
@@ -743,6 +744,8 @@
 
       countdownTimer: null,
       calloutTimer: null,
+      blockResetTimer: null,
+      blockResetAt: 0,
       rafId: null,
       lastFrameTime: 0,
       lastBroadcastTime: 0,
@@ -875,7 +878,9 @@
         arcMode: null,       // 'JUMPER' | 'LAYUP' | 'DUNK'
         glassSide: 1,
         glassHit: false,
-        underNet: false      // true once a made basket has dropped through the net and rests below it
+        underNet: false,     // true once a made basket has dropped through the net and rests below it
+        blockDead: false,    // blocked shot is a dead ball: animate it, but never allow pickup
+        blockBounceCount: 0
       },
 
       // NBA 2K-style Curved Shot Meter
@@ -1211,6 +1216,9 @@
     async function teardownLobby(clearUrl = true) {
       clearInterval(duel.countdownTimer);
       duel.countdownTimer = null;
+      clearTimeout(duel.blockResetTimer);
+      duel.blockResetTimer = null;
+      duel.blockResetAt = 0;
       hideCallout();
       hideGameOver();
 
@@ -1715,6 +1723,9 @@
         clearTimeout(duel.pendingSwipeTimer);
         duel.pendingSwipeTimer = null;
       }
+      clearTimeout(duel.blockResetTimer);
+      duel.blockResetTimer = null;
+      duel.blockResetAt = 0;
       duel.looseBallAt = 0;
       duel.lastSwipeActionId = null;
       duel.shotClockRemaining = SHOT_CLOCK_SECONDS;
@@ -1756,6 +1767,8 @@
       duel.ball.duration = 0.34;
       duel.ball.shotResolved = false;
       duel.ball.underNet = false;
+      duel.ball.blockDead = false;
+      duel.ball.blockBounceCount = 0;
       duel.ball.restX = null;
       duel.ball.restY = null;
       duel.ball.glassHit = false;
@@ -2057,6 +2070,8 @@
         spin: ball.spin || 0,
         shotResolved: true,
         underNet: false,
+        blockDead: true,
+        blockBounceCount: 0,
         restX: null,
         restY: null
       };
@@ -2102,7 +2117,8 @@
         scores: { ...duel.scores },
         nextOffense: me.color,
         winner: null,
-        blockBall: getBlockedBallSnapshot(b, me)
+        blockBall: getBlockedBallSnapshot(b, me),
+        blockResetAt: Date.now() + BLOCK_DEAD_BALL_MS
       };
       if (!duel.isBotMatch) {
         duel.pendingResolution = payload;
@@ -2560,13 +2576,16 @@
 
       if (b.z <= 0) {
         b.z = 0;
-        if (Math.abs(b.vz) > 16) {
-          b.vz = -b.vz * BOUNCE_RESTITUTION;
-          b.vx *= 0.86;
-          b.vy *= 0.86;
+        const blockCanBounce = !b.blockDead || (b.blockBounceCount || 0) < 2;
+        if (Math.abs(b.vz) > 16 && blockCanBounce) {
+          b.vz = -b.vz * (b.blockDead ? 0.42 : BOUNCE_RESTITUTION);
+          const horizontalDamping = b.blockDead ? 0.62 : 0.86;
+          b.vx *= horizontalDamping;
+          b.vy *= horizontalDamping;
+          if (b.blockDead) b.blockBounceCount = (b.blockBounceCount || 0) + 1;
         } else {
           b.vz = 0;
-          const friction = Math.exp(-4.5 * dt);
+          const friction = Math.exp(b.blockDead ? -9 * dt : -4.5 * dt);
           b.vx *= friction;
           b.vy *= friction;
         }
@@ -2744,6 +2763,32 @@
       }
     }
 
+    function waitForBlockBallToSettle(nextOffense) {
+      if (duel.phase !== 'PLAYING') return;
+      const b = duel.ball;
+      const deadlineReached = Date.now() >= duel.blockResetAt;
+      const settled = b.z <= 0.5
+        && (b.blockBounceCount || 0) >= 2
+        && Math.abs(b.vz || 0) <= 1
+        && Math.hypot(b.vx || 0, b.vy || 0) <= 8;
+
+      if (deadlineReached && settled) {
+        duel.blockResetTimer = null;
+        duel.blockResetAt = 0;
+        b.blockDead = false;
+        setupPossession(nextOffense);
+        return;
+      }
+
+      // Wait for both the minimum block animation time and the settled ball state. The
+      // latter is synced by the offense, so neither screen resets while the ball is airborne.
+      const untilDeadline = Math.max(0, duel.blockResetAt - Date.now());
+      duel.blockResetTimer = setTimeout(
+        () => waitForBlockBallToSettle(nextOffense),
+        Math.max(25, Math.min(60, untilDeadline || 60))
+      );
+    }
+
     function applyPossessionResolution(payload) {
       if (typeof payload.possessionId === 'number' && payload.possessionId !== duel.possessionId) {
         return;
@@ -2870,8 +2915,13 @@
         b.state = 'LOOSE';
         b.shotResolved = true;
         b.underNet = false;
+        b.blockDead = true;
+        b.blockBounceCount = 0;
         b.restX = null;
         b.restY = null;
+        duel.blockResetAt = Number.isFinite(payload.blockResetAt)
+          ? payload.blockResetAt
+          : Date.now() + BLOCK_DEAD_BALL_MS;
         duel.looseBallAt = performance.now();
       }
 
@@ -2882,8 +2932,11 @@
         return;
       }
 
-      showCallout(payload.title, payload.sub, 1550, () => {
-        if (duel.phase === 'PLAYING') {
+      showCallout(payload.title, payload.sub, payload.kind === 'BLOCK' ? 1050 : 1550, () => {
+        if (duel.phase !== 'PLAYING') return;
+        if (payload.kind === 'BLOCK') {
+          waitForBlockBallToSettle(payload.nextOffense);
+        } else {
           setupPossession(payload.nextOffense);
         }
       });
@@ -3723,9 +3776,9 @@
         me.dribblePhase += dt * (speedMag > 15 ? 14 : 8.5);
       }
 
-      // Defender block contest (double-tap SPACE)
+      // Defender block contest (double-tap SPACE). Once a block resolves, keep the
+      // simulation running so its loose-ball deflection can fall and bounce during POPUP.
       tryDefenderBlockFor(me);
-      if (me.blockConsumed) return 'STOP';
 
       // Out-of-bounds rule: Cannot be out of bounds while in the air!
       const isAirborne = (me.jumpZ > 0.5) || duel.subPhase === 'SHOOTING' || duel.subPhase === 'FINISH';
@@ -4022,7 +4075,9 @@
                 arcPeak: b.arcPeak,
                 arcMode: b.arcMode,
                 glassSide: b.glassSide,
-                underNet: Boolean(b.underNet)
+                underNet: Boolean(b.underNet),
+                blockDead: Boolean(b.blockDead),
+                blockBounceCount: b.blockBounceCount || 0
               },
               shotMeter: {
                 active: duel.shotMeter.active,
