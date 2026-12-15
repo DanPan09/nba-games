@@ -2022,6 +2022,36 @@
       me.defStance = false;
     }
 
+    function getBlockedBallSnapshot(ball, blocker) {
+      let awayX = ball.x - HOOP_X;
+      let awayY = ball.y - HOOP_Y;
+      let len = Math.hypot(awayX, awayY);
+      if (len < 1) {
+        awayX = -(ball.vx || 0);
+        awayY = -(ball.vy || 0);
+        len = Math.hypot(awayX, awayY) || 1;
+      }
+      const nx = awayX / len;
+      const ny = awayY / len;
+      const px = -ny;
+      const py = nx;
+      const side = blocker.blockHand === 'L' ? -1 : 1;
+      return {
+        state: 'LOOSE',
+        x: ball.x,
+        y: ball.y,
+        z: Math.max(ball.z || 0, 10),
+        vx: nx * 200 + px * side * 90,
+        vy: ny * 170 + py * side * 90,
+        vz: 85,
+        spin: ball.spin || 0,
+        shotResolved: true,
+        underNet: false,
+        restX: null,
+        restY: null
+      };
+    }
+
     // While the block jump is active, check whether the defender's hand reaches the shot.
     function tryDefenderBlock(me) {
       tryDefenderBlockFor(me);
@@ -2061,7 +2091,8 @@
         sub: `${me.color.toUpperCase()} BALL`,
         scores: { ...duel.scores },
         nextOffense: me.color,
-        winner: null
+        winner: null,
+        blockBall: getBlockedBallSnapshot(b, me)
       };
       if (!duel.isBotMatch) {
         duel.pendingResolution = payload;
@@ -2162,6 +2193,25 @@
       const minBar = Math.min(baseW, 0.028);
       const width = Math.max(minBar, baseW * (1 - 0.68 * contest));
       m.greenEnd = Math.min(0.97, m.greenStart + width);
+    }
+
+    function getBotShotMakeChance(shooter, defender, meter = duel.shotMeter) {
+      const hoopDist = Math.hypot(shooter.x - HOOP_X, shooter.y - HOOP_Y);
+      const defenderDist = Math.hypot(shooter.x - defender.x, shooter.y - defender.y);
+      const contest = Math.max(meter.contest || 0, computeShotContest(shooter, defender));
+      let distanceBase;
+
+      if (meter.isFinish) {
+        distanceBase = hoopDist <= 85 ? 0.78 : (hoopDist <= 155 ? 0.67 : 0.54);
+      } else if (meter.points === 3) {
+        distanceBase = hoopDist <= 350 ? 0.43 : (hoopDist <= 430 ? 0.34 : 0.25);
+      } else {
+        distanceBase = hoopDist <= 165 ? 0.61 : (hoopDist <= 245 ? 0.51 : 0.40);
+      }
+
+      const openness = Math.max(0, Math.min(1, (defenderDist - 38) / 125));
+      const chance = distanceBase + openness * 0.16 - contest * 0.42;
+      return Math.max(0.08, Math.min(0.88, chance));
     }
 
     function startShotAttempt() {
@@ -2280,7 +2330,14 @@
       if (!duel.shotMeter.active) return;
 
       const prog = duel.shotMeter.progress;
-      const made = prog >= duel.shotMeter.greenStart && prog <= duel.shotMeter.greenEnd;
+      let made = prog >= duel.shotMeter.greenStart && prog <= duel.shotMeter.greenEnd;
+      if (made && duel.isBotMatch && p.color === 'blue') {
+        // Green timing is only one part of shot quality for the bot: openness,
+        // distance, and the contest accumulated during the attempt still matter.
+        const chance = getBotShotMakeChance(p, duel.players.red, duel.shotMeter);
+        made = Math.random() < chance;
+        duel.bot.lastMakeChance = chance;
+      }
 
       duel.shotMeter.active = false;
 
@@ -2783,19 +2840,28 @@
       } else if (payload.kind === 'MISS') {
         duel.fx.rim = 0.5;
       } else if (payload.kind === 'BLOCK') {
-        // Swat the shot away so the block reads visually during the callout.
+        // A block is a dead-ball swat: use the blocker-authored snapshot so both clients
+        // see the same steal-like deflection. The POPUP phase disables live-ball pickup;
+        // setupPossession then awards the defensive check.
         const b = duel.ball;
-        const ang = Math.atan2(b.y - HOOP_Y, b.x - HOOP_X);
+        const blocked = payload.blockBall;
+        if (blocked && Number.isFinite(blocked.x) && Number.isFinite(blocked.y)) {
+          Object.assign(b, blocked);
+        } else {
+          const ang = Math.atan2(b.y - HOOP_Y, b.x - HOOP_X);
+          b.x = b.x || HOOP_X;
+          b.y = b.y || HOOP_Y;
+          b.z = Math.max(b.z || 0, 10);
+          b.vx = Math.cos(ang) * 200;
+          b.vy = Math.sin(ang) * 170;
+          b.vz = 85;
+        }
         b.state = 'LOOSE';
-        b.x = b.x || HOOP_X;
-        b.y = b.y || HOOP_Y;
-        b.z = Math.max(b.z || 0, 26);
-        b.vx = Math.cos(ang) * 240;
-        b.vy = Math.sin(ang) * 240;
-        b.vz = 95;
+        b.shotResolved = true;
         b.underNet = false;
         b.restX = null;
         b.restY = null;
+        duel.looseBallAt = performance.now();
       }
 
       if (payload.winner) {
