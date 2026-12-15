@@ -233,6 +233,7 @@
             <button
               id="btn-story-mode"
               type="button"
+              onclick="startStoryMode()"
               class="w-full py-4 px-5 rounded-2xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 hover:border-zinc-600 text-zinc-200 font-black text-sm sm:text-base uppercase tracking-wider transition-all"
             >
               Story Mode
@@ -351,7 +352,7 @@
             <!-- Left: Room & Player Role -->
             <div class="flex items-center gap-2">
               <span id="hud-room-chip" class="px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-800 font-mono text-xs font-black text-zinc-400">
-                ROOM <span id="hud-room-code" class="text-white">----</span>
+                <span id="hud-room-label">ROOM</span> <span id="hud-room-code" class="text-white">----</span>
               </span>
               <span id="hud-player-badge" class="px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-700 font-mono text-xs font-black text-white">
                 YOU: RED
@@ -717,6 +718,7 @@
     const DEF_BLOCK_JUMP_VZ = 165;              // Upward launch speed of the block jump
     const DEF_BLOCK_LUNGE = 145;                // Air speed of the block jump toward the ball
     const SHOT_CLOCK_SECONDS = 10;
+    const IDLE_TIMEOUT_MS = 5000;
     const LOOSE_PICKUP_RADIUS = 34;             // How close a player must be to scoop a loose ball
     const LOOSE_PICKUP_HEIGHT = 26;             // Loose ball must be at/below this height to grab it
     const LOOSE_PICKUP_DELAY = 0.22;            // Brief window after a swipe before anyone can re-grab
@@ -731,6 +733,7 @@
       pendingResolution: null, // Offense only: last result, re-sent until the defender acknowledges it
       roomCode: '',
       isHost: false,        // Host = Red, Guest = Blue
+      isBotMatch: false,    // True in local Story Mode vs Bot
       channel: null,
       hadOpponent: false,
       gameCounted: false,
@@ -751,6 +754,9 @@
       shotClockRemaining: SHOT_CLOCK_SECONDS,
       shotClockRunning: false,
       shotClockExpired: false,
+      shotClockDeadline: 0,
+      lastInputAt: Date.now(),
+      idleTimeoutHandled: false,
       pendingSwipeTimer: null,
 
       // Score & Possession
@@ -877,6 +883,8 @@
         speed: 1.78,         // Responsive meter sweep
         greenStart: 0.68,
         greenEnd: 0.84,
+        baseGreenWidth: 0.16,
+        contest: 0,          // 0..1 peak contest applied during shot meter
         isFinish: false,     // true for 1-2 step layup/dunk
         finishKind: 'LAYUP', // 'LAYUP' | 'DUNK'
         startX: 0,
@@ -885,6 +893,21 @@
         targetY: HOOP_Y,
         points: 2,
         shotLabel: 'MIDDY'
+      },
+
+      // Local Story Mode Bot Controller (drives blue player using real inputs & mechanics)
+      bot: {
+        keys: { w: false, a: false, s: false, d: false, i: false, j: false, k: false, l: false, space: false },
+        plan: 'PROBE',
+        planTimer: 0,
+        driveSide: 1,
+        moveCooldown: 0,
+        reactionTimer: 0,
+        contestDelay: 0,
+        contestShotSeen: false,
+        swipeDecisionTimer: 0,
+        shotTargetRelease: 0.76,
+        shotHoldAge: 0
       }
     };
 
@@ -1057,10 +1080,25 @@
       const value = document.getElementById('shot-clock-value');
       if (!wrap || !value) return;
       const remaining = Math.max(0, duel.shotClockRemaining || 0);
-      value.textContent = String(Math.ceil(remaining));
+      value.textContent = remaining.toFixed(1);
       wrap.classList.toggle('text-red-400', remaining <= 3);
       wrap.classList.toggle('border-red-500', remaining <= 3);
       wrap.classList.toggle('animate-pulse', remaining <= 3 && remaining > 0);
+    }
+
+    function tickShotClock() {
+      if (duel.shotClockRunning && duel.shotClockDeadline > 0) {
+        duel.shotClockRemaining = Math.max(0, (duel.shotClockDeadline - Date.now()) / 1000);
+      }
+      updateShotClockHud();
+      if (duel.phase === 'PLAYING' && duel.shotClockRunning
+        && duel.shotClockRemaining <= 0 && !duel.shotClockExpired) {
+        // Both clients share the same deadline. Either can enforce expiration if the
+        // offense tab is throttled or idle; possession resolution is idempotent by id.
+        triggerTurnover(duel.offenseColor, 'SHOT_CLOCK');
+        return true;
+      }
+      return false;
     }
 
     function showCallout(title, sub, durationMs = 1500, onComplete = null) {
@@ -1156,6 +1194,18 @@
       connectToLobby(raw, false);
     }
 
+    async function startStoryMode() {
+      clearHomeError();
+      await teardownLobby(true);
+      duel.isBotMatch = true;
+      duel.isHost = true;
+      duel.roomCode = '';
+      duel.hadOpponent = false;
+      duel.gameCounted = false;
+      resetBotBrain();
+      startCountdownSequence('red');
+    }
+
     async function teardownLobby(clearUrl = true) {
       clearInterval(duel.countdownTimer);
       duel.countdownTimer = null;
@@ -1178,10 +1228,12 @@
       duel.subPhase = 'CHECK';
       duel.roomCode = '';
       duel.isHost = false;
+      duel.isBotMatch = false;
       duel.hadOpponent = false;
       duel.gameCounted = false;
       duel.pendingResolution = null;
       duel.keys = { w: false, a: false, s: false, d: false, i: false, j: false, k: false, l: false, space: false };
+      resetBotBrain();
 
       releaseBrowserSessionLock();
       if (clearUrl) syncUrlRoomParam('');
@@ -1194,10 +1246,29 @@
     }
 
     async function handleOpponentLeft() {
-      if (duel.phase === 'HOME') return;
+      if (duel.phase === 'HOME' || duel.idleTimeoutHandled) return;
       await teardownLobby(true);
       showScreen('home-screen');
       showNotification('Opponent left the game. Returned to home screen.', true);
+    }
+
+    async function handleIdleTimeout(color, broadcast = true) {
+      if (duel.phase === 'HOME' || duel.idleTimeoutHandled) return;
+      duel.idleTimeoutHandled = true;
+      const channel = duel.channel;
+      if (broadcast && channel) {
+        try {
+          channel.send({
+            type: 'broadcast',
+            event: 'idle_timeout',
+            payload: { color: color || getMyColor(), idleMs: IDLE_TIMEOUT_MS }
+          });
+        } catch (_) {}
+      }
+      await teardownLobby(true);
+      showScreen('home-screen');
+      const label = color ? `${color.toUpperCase()} player` : 'A player';
+      showNotification(`${label} was idle for 5 seconds. Both players returned home.`, true);
     }
 
     /**
@@ -1319,6 +1390,11 @@
         }
       });
 
+      channel.on('broadcast', { event: 'idle_timeout' }, ({ payload }) => {
+        if (duel.channel !== channel || duel.phase === 'HOME') return;
+        handleIdleTimeout(payload && payload.color, false);
+      });
+
       channel.on('broadcast', { event: 'player_sync' }, ({ payload }) => {
         if (duel.channel !== channel || !payload) return;
         const p = duel.players[payload.color];
@@ -1332,6 +1408,8 @@
         const nowMs = performance.now();
         const gap = Math.max(0.016, Math.min(0.2, (nowMs - (p.lastSyncAt || nowMs - 33)) / 1000));
         p.lastSyncAt = nowMs;
+        p.lastActivitySyncAt = nowMs;
+        p.idleMs = Number.isFinite(payload.idleMs) ? Math.max(0, payload.idleMs) : 0;
         const clampV = (v) => Math.max(-450, Math.min(450, v));
         p.rvx = (p.rvx || 0) * 0.5 + clampV((payload.x - p.targetX) / gap) * 0.5;
         p.rvy = (p.rvy || 0) * 0.5 + clampV((payload.y - p.targetY) / gap) * 0.5;
@@ -1382,9 +1460,16 @@
         if (!isMyOffense() && payload.shotClock
           && payload.possessionId === duel.possessionId
           && payload.offense === duel.offenseColor) {
-          duel.shotClockRemaining = Math.max(0, Math.min(SHOT_CLOCK_SECONDS, payload.shotClock.remaining));
           duel.shotClockRunning = Boolean(payload.shotClock.running);
-          duel.shotClockExpired = duel.shotClockRemaining <= 0;
+          const deadline = Number(payload.shotClock.deadline);
+          if (duel.shotClockRunning && Number.isFinite(deadline) && deadline > 0) {
+            duel.shotClockDeadline = deadline;
+            duel.shotClockRemaining = Math.max(0, Math.min(SHOT_CLOCK_SECONDS, (deadline - Date.now()) / 1000));
+          } else {
+            duel.shotClockDeadline = 0;
+            duel.shotClockRemaining = Math.max(0, Math.min(SHOT_CLOCK_SECONDS, Number(payload.shotClock.remaining) || 0));
+          }
+          duel.shotClockExpired = Boolean(payload.shotClock.expired);
           updateShotClockHud();
         }
 
@@ -1633,6 +1718,7 @@
       duel.shotClockRemaining = SHOT_CLOCK_SECONDS;
       duel.shotClockRunning = false;
       duel.shotClockExpired = false;
+      duel.shotClockDeadline = 0;
       updateShotClockHud();
       duel.lastTapTime.space = 0;
 
@@ -1646,6 +1732,8 @@
       // Reset shot meter
       duel.shotMeter.active = false;
       duel.shotMeter.progress = 0;
+      duel.shotMeter.contest = 0;
+      if (duel.isBotMatch) resetBotBrain();
 
       // Start Check-Ball Bounce Pass from the offense's hands to the defender's hands
       const offHands = getCheckHandsPoint(offPlayer);
@@ -1692,10 +1780,19 @@
       const offense = startOffense === 'blue' ? 'blue' : 'red';
       setupPossession(offense);
 
-      // The room code is host-only; the guest never sees the lobby code.
+      // The room code is host-only in PVP; in Story Mode show STORY VS BOT.
       const roomChip = document.getElementById('hud-room-chip');
-      if (roomChip) roomChip.classList.toggle('hidden', !duel.isHost);
-      document.getElementById('hud-room-code').textContent = duel.roomCode;
+      const roomLabel = document.getElementById('hud-room-label');
+      const roomCodeEl = document.getElementById('hud-room-code');
+      if (duel.isBotMatch) {
+        if (roomChip) roomChip.classList.remove('hidden');
+        if (roomLabel) roomLabel.textContent = 'STORY';
+        if (roomCodeEl) roomCodeEl.textContent = 'VS BOT';
+      } else {
+        if (roomChip) roomChip.classList.toggle('hidden', !duel.isHost);
+        if (roomLabel) roomLabel.textContent = 'ROOM';
+        if (roomCodeEl) roomCodeEl.textContent = duel.roomCode;
+      }
 
       const badgeEl = document.getElementById('hud-player-badge');
       const hintEl = document.getElementById('countdown-role-hint');
@@ -1738,9 +1835,13 @@
      * =========================================================================
      */
     function triggerDribbleMove(key, isDoubleTap) {
-      if (duel.phase !== 'PLAYING' || duel.subPhase !== 'LIVE' || !isMyOffense()) return;
+      if (!isMyOffense()) return;
+      triggerDribbleMoveFor(duel.players[getMyColor()], duel.keys, key, isDoubleTap);
+    }
+
+    function triggerDribbleMoveFor(p, keys, key, isDoubleTap) {
+      if (duel.phase !== 'PLAYING' || duel.subPhase !== 'LIVE' || duel.offenseColor !== p.color) return;
       if (duel.ball.state !== 'HELD') return;
-      const p = duel.players[getMyColor()];
 
       // Cannot dribble or do dribble moves once ball has been picked up
       if (p.ballPickedUp || p.moveType === 'finish' || p.moveType === 'euro' || p.moveType === 'stepback') {
@@ -1748,12 +1849,12 @@
       }
 
       // If I and K are both pressed, neither is active
-      if (duel.keys.i && duel.keys.k) {
+      if (keys.i && keys.k) {
         return;
       }
 
       // Double-tap K => Step Back (away from hoop, picks up ball at end)
-      if (key === 'k' && isDoubleTap && !duel.keys.i) {
+      if (key === 'k' && isDoubleTap && !keys.i) {
         const dx = p.x - HOOP_X;
         const dy = p.y - HOOP_Y;
         const len = Math.hypot(dx, dy) || 1;
@@ -1768,7 +1869,7 @@
       }
 
       // Double-tap I => Contact Move (walking speed, pushes defender a small distance away)
-      if (key === 'i' && isDoubleTap && !duel.keys.k) {
+      if (key === 'i' && isDoubleTap && !keys.k) {
         const dx = HOOP_X - p.x;
         const dy = HOOP_Y - p.y;
         const len = Math.hypot(dx, dy) || 1;
@@ -1866,11 +1967,23 @@
     // One tap: animate a steal attempt locally and let the offense validate it against
     // its authoritative ball snapshot. Never predict a successful dislodge on defense.
     function triggerSwipe(me) {
-      if (duel.phase !== 'PLAYING' || duel.subPhase !== 'LIVE' || duel.ball.state !== 'HELD' || isMyOffense()) return;
+      triggerSwipeFor(me);
+    }
+
+    function triggerSwipeFor(me) {
+      if (duel.phase !== 'PLAYING' || duel.subPhase !== 'LIVE' || duel.ball.state !== 'HELD' || duel.offenseColor === me.color) return;
       if (me.swipeCooldown > 0) return;
 
       me.swipeTimer = DEF_SWIPE_DURATION;
       me.swipeCooldown = DEF_SWIPE_COOLDOWN;
+      if (duel.isBotMatch) {
+        const carrier = duel.players[duel.offenseColor];
+        const dist = Math.hypot(duel.ball.x - me.x, duel.ball.y - me.y);
+        if (duel.subPhase === 'LIVE' && duel.ball.state === 'HELD' && dist <= DEF_SWIPE_RANGE && (duel.ball.z || 0) <= 15) {
+          knockBallLoose(carrier, me);
+        }
+        return;
+      }
       duel.channel?.send({
         type: 'broadcast',
         event: 'swipe_event',
@@ -1886,7 +1999,11 @@
 
     // Double tap: jump toward the ball to contest/block a shot.
     function triggerBlockJump(me) {
-      if (duel.phase !== 'PLAYING' || isMyOffense()) return;
+      triggerBlockJumpFor(me);
+    }
+
+    function triggerBlockJumpFor(me) {
+      if (duel.phase !== 'PLAYING' || duel.offenseColor === me.color) return;
       if (me.blockCooldown > 0) return;
 
       const b = duel.ball;
@@ -1907,7 +2024,11 @@
 
     // While the block jump is active, check whether the defender's hand reaches the shot.
     function tryDefenderBlock(me) {
-      if (duel.phase !== 'PLAYING' || isMyOffense()) return;
+      tryDefenderBlockFor(me);
+    }
+
+    function tryDefenderBlockFor(me) {
+      if (duel.phase !== 'PLAYING' || duel.offenseColor === me.color) return;
       if (me.blockTimer <= 0 || me.blockConsumed) return;
 
       const b = duel.ball;
@@ -1937,13 +2058,15 @@
         possessionId: duel.possessionId,
         kind: 'BLOCK',
         title: 'BLOCKED!',
-        sub: `${getMyColor().toUpperCase()} BALL`,
+        sub: `${me.color.toUpperCase()} BALL`,
         scores: { ...duel.scores },
-        nextOffense: getMyColor(),
+        nextOffense: me.color,
         winner: null
       };
-      duel.pendingResolution = payload;
-      duel.channel?.send({ type: 'broadcast', event: 'possession_event', payload });
+      if (!duel.isBotMatch) {
+        duel.pendingResolution = payload;
+        duel.channel?.send({ type: 'broadcast', event: 'possession_event', payload });
+      }
       applyPossessionResolution(payload);
     }
 
@@ -2005,16 +2128,55 @@
       return Math.hypot(def.x - cx, def.y - cy) > 40;
     }
 
+    // Compute instantaneous contest intensity [0..1] from defender distance, positioning,
+    // and whether they are actively jumping/stancing to contest the shot.
+    function computeShotContest(shooter, defender) {
+      const dx = defender.x - shooter.x;
+      const dy = defender.y - shooter.y;
+      const dist = Math.hypot(dx, dy);
+      const activeJump = defender.blockTimer > 0 || (defender.jumpZ || 0) > 4;
+      const maxRange = activeJump ? 138 : (defender.defStance ? 115 : 102);
+      if (dist >= maxRange) return 0;
+
+      const prox = Math.max(0, Math.min(1, (maxRange - dist) / (maxRange - 32)));
+      const hx = HOOP_X - shooter.x;
+      const hy = HOOP_Y - shooter.y;
+      const hLen = Math.hypot(hx, hy) || 1;
+      const dLen = dist || 1;
+      const cos = (hx * dx + hy * dy) / (hLen * dLen);
+      const dirFactor = dist < 46
+        ? 1
+        : 0.4 + 0.6 * Math.max(0, Math.min(1, (cos + 0.35) / 1.15));
+      const actionWeight = activeJump ? 1.0 : (defender.defStance ? 0.58 : 0.4);
+      return Math.max(0, Math.min(1, prox * dirFactor * actionWeight));
+    }
+
+    // Shrink the shot meter green bar dynamically based on peak contest while aiming.
+    function updateShotMeterContest(shooter, defender) {
+      const m = duel.shotMeter;
+      if (!m.active) return;
+      const instant = computeShotContest(shooter, defender);
+      const contest = Math.max(m.contest || 0, instant);
+      m.contest = contest;
+      const baseW = m.baseGreenWidth || 0.16;
+      const minBar = Math.min(baseW, 0.028);
+      const width = Math.max(minBar, baseW * (1 - 0.68 * contest));
+      m.greenEnd = Math.min(0.97, m.greenStart + width);
+    }
+
     function startShotAttempt() {
-      if (duel.phase !== 'PLAYING' || duel.subPhase !== 'LIVE' || !isMyOffense()) return;
+      if (!isMyOffense()) return;
+      startShotAttemptFor(duel.players[getMyColor()], duel.players[getOppColor()], duel.keys);
+    }
+
+    function startShotAttemptFor(p, def, keys) {
+      if (duel.phase !== 'PLAYING' || duel.subPhase !== 'LIVE' || duel.offenseColor !== p.color) return;
       if (duel.ball.state !== 'HELD') return;
-      if (duel.shotClockRemaining <= 0 || duel.shotClockExpired) {
-        triggerTurnover(getMyColor(), 'SHOT_CLOCK');
+      if (duel.shotClockRemaining <= 0 || duel.shotClockExpired
+        || (duel.shotClockDeadline > 0 && Date.now() >= duel.shotClockDeadline)) {
+        triggerTurnover(p.color, 'SHOT_CLOCK');
         return;
       }
-
-      const p = duel.players[getMyColor()];
-      const def = duel.players[getOppColor()];
 
       const distToHoop = Math.hypot(p.x - HOOP_X, p.y - HOOP_Y);
       const distToDef = Math.hypot(p.x - def.x, p.y - def.y);
@@ -2022,7 +2184,7 @@
 
       // Finishing at the rim: driving downhill, already at the rim, or gathered after a Eurostep.
       // Anything close to the basket is a layup/dunk attempt, never a "middy".
-      const sprintHeld = duel.keys.i && !duel.keys.k;
+      const sprintHeld = keys.i && !keys.k;
       const isSprintingDownhill = !p.ballPickedUp && sprintHeld && (p.vy < -20 || distToHoop < 200);
       const insidePaint = Math.abs(p.x - HOOP_X) <= PAINT_HALF_W && p.y <= PAINT_BOTTOM;
       const nearRim = !isThree && (distToHoop <= FINISH_SHOT_RANGE || (insidePaint && distToHoop <= FINISH_PAINT_RANGE));
@@ -2037,8 +2199,10 @@
 
       duel.subPhase = 'SHOOTING';
       duel.shotClockRunning = false;
+      duel.shotClockDeadline = 0;
       duel.shotMeter.active = true;
       duel.shotMeter.progress = 0;
+      duel.shotMeter.contest = 0;
       duel.shotMeter.startX = p.x;
       duel.shotMeter.startY = p.y;
       duel.shotMeter.targetX = HOOP_X;
@@ -2054,6 +2218,7 @@
         duel.shotMeter.speed = 1.85;
 
         const windowSize = kind === 'DUNK' ? 0.28 : (distToDef > 92 ? 0.25 : 0.20);
+        duel.shotMeter.baseGreenWidth = windowSize;
         duel.shotMeter.greenStart = 0.62;
         duel.shotMeter.greenEnd = 0.62 + windowSize;
 
@@ -2081,13 +2246,16 @@
         const spaceBonus = (p.moveType === 'stepback' || distToDef > 105) ? 0.035 : 0;
         const greenWidth = Math.max(0.085, 0.215 - normDist * 0.11 + spaceBonus);
 
+        duel.shotMeter.baseGreenWidth = Math.min(0.95, 0.68 + greenWidth) - 0.68;
         duel.shotMeter.greenStart = 0.68;
-        duel.shotMeter.greenEnd = Math.min(0.95, 0.68 + greenWidth);
+        duel.shotMeter.greenEnd = 0.68 + duel.shotMeter.baseGreenWidth;
         p.moveType = null;
 
         p.jumpZ = 1;
         p.jumpVz = 115;
       }
+
+      updateShotMeterContest(p, def);
     }
 
     // Aim point on the rim: made shots target the center, misses clip the iron
@@ -2103,7 +2271,12 @@
     }
 
     function releaseShotMeter() {
-      if (duel.phase !== 'PLAYING' || duel.subPhase !== 'SHOOTING' || !isMyOffense()) return;
+      if (!isMyOffense()) return;
+      releaseShotMeterFor(duel.players[getMyColor()]);
+    }
+
+    function releaseShotMeterFor(p) {
+      if (duel.phase !== 'PLAYING' || duel.subPhase !== 'SHOOTING' || duel.offenseColor !== p.color) return;
       if (!duel.shotMeter.active) return;
 
       const prog = duel.shotMeter.progress;
@@ -2111,7 +2284,6 @@
 
       duel.shotMeter.active = false;
 
-      const p = duel.players[getMyColor()];
       const distToHoop = Math.hypot(p.x - HOOP_X, p.y - HOOP_Y);
 
       // ---- Layup / Dunk: play the finishing animation; the ball leaves the hand at the top of the jump ----
@@ -2142,7 +2314,7 @@
         duel.ball.shotType = kind;
         duel.ball.shotPoints = 2;
         duel.ball.shotMade = made;
-        duel.ball.shooterColor = getMyColor();
+        duel.ball.shooterColor = p.color;
         duel.ball.shotResolved = false;
         duel.ball.underNet = false;
         return;
@@ -2177,7 +2349,7 @@
       b.shotType = duel.shotMeter.shotLabel;
       b.shotPoints = duel.shotMeter.points;
       b.shotMade = made;
-      b.shooterColor = getMyColor();
+      b.shooterColor = p.color;
     }
 
     // Layup / dunk jump: kinematic so the shooter always ends up at the rim
@@ -2376,6 +2548,7 @@
       duel.shotMeter.active = false;
       duel.shotClockRunning = false;
       duel.shotClockRemaining = 0;
+      duel.shotClockDeadline = 0;
       duel.shotClockExpired = true;
       updateShotClockHud();
       duel.ball.state = 'LOOSE';
@@ -2402,8 +2575,10 @@
       // The shooter is the single authority for possession results. Store the payload and
       // repeat it in every ball_sync until the defender acknowledges (or the next possession
       // starts), so a dropped broadcast can never desync the two clients.
-      duel.pendingResolution = payload;
-      duel.channel?.send({ type: 'broadcast', event: 'possession_event', payload });
+      if (!duel.isBotMatch) {
+        duel.pendingResolution = payload;
+        duel.channel?.send({ type: 'broadcast', event: 'possession_event', payload });
+      }
       applyPossessionResolution(payload);
     }
 
@@ -2411,7 +2586,7 @@
       const b = duel.ball;
       // Only the offense resolves the shot. The defender waits for this result (it is repeated
       // in ball_sync until acknowledged), so the two clients can never resolve it twice.
-      if (!isMyOffense() || b.shotResolved) return;
+      if ((!duel.isBotMatch && !isMyOffense()) || b.shotResolved) return;
       b.shotResolved = true;
 
       const shooter = b.shooterColor;
@@ -2458,8 +2633,10 @@
           winner: hasWon ? shooter : null
         };
 
-        duel.pendingResolution = payload;
-        duel.channel?.send({ type: 'broadcast', event: 'possession_event', payload });
+        if (!duel.isBotMatch) {
+          duel.pendingResolution = payload;
+          duel.channel?.send({ type: 'broadcast', event: 'possession_event', payload });
+        }
         applyPossessionResolution(payload);
       } else {
         // Missed shot: clang off the iron and rebound back out toward the court
@@ -2491,8 +2668,10 @@
           winner: null
         };
 
-        duel.pendingResolution = payload;
-        duel.channel?.send({ type: 'broadcast', event: 'possession_event', payload });
+        if (!duel.isBotMatch) {
+          duel.pendingResolution = payload;
+          duel.channel?.send({ type: 'broadcast', event: 'possession_event', payload });
+        }
         applyPossessionResolution(payload);
       }
     }
@@ -2513,6 +2692,7 @@
         duel.shotClockRemaining = SHOT_CLOCK_SECONDS;
         duel.shotClockRunning = true;
         duel.shotClockExpired = false;
+        duel.shotClockDeadline = Date.now() + SHOT_CLOCK_SECONDS * 1000;
         updateShotClockHud();
         duel.shotMeter.active = false;
         duel.scores = { ...payload.scores };
@@ -2554,6 +2734,12 @@
         b.restX = null;
         b.restY = null;
         duel.looseBallAt = 0;
+        if (duel.isBotMatch) {
+          duel.bot.reactionTimer = 0.11;
+          duel.bot.plan = 'PROBE';
+          duel.bot.planTimer = 0.45;
+          duel.bot.moveCooldown = 0.25;
+        }
 
         showCallout(payload.title || 'STEAL', payload.sub, 850);
         return;
@@ -2580,6 +2766,7 @@
 
       duel.possessionId += 1;
       duel.shotClockRunning = false;
+      duel.shotClockDeadline = 0;
       if (payload.kind === 'SHOT_CLOCK') {
         duel.shotClockRemaining = 0;
         duel.shotClockExpired = true;
@@ -2698,6 +2885,10 @@
 
     function requestRematch() {
       if (duel.phase !== 'GAME_OVER' || duel.rematch.myChoice === 'rematch') return;
+      if (duel.isBotMatch) {
+        startRematch();
+        return;
+      }
       duel.rematch.myChoice = 'rematch';
       const btn = document.getElementById('btn-rematch');
       btn.disabled = true;
@@ -2735,14 +2926,26 @@
      */
     function beginGameplayLoop() {
       duel.phase = 'PLAYING';
+      duel.lastInputAt = Date.now();
+      duel.idleTimeoutHandled = false;
+      const remote = duel.players[getOppColor()];
+      remote.idleMs = 0;
+      remote.lastActivitySyncAt = performance.now();
       duel.lastFrameTime = performance.now();
       duel.lastBroadcastTime = 0;
 
       function loop(now) {
         if (duel.phase !== 'PLAYING' && duel.phase !== 'GAME_OVER') return;
+        if (duel.phase === 'PLAYING' && checkIdleTimeout()) return;
 
         const dt = Math.min(0.05, (now - duel.lastFrameTime) / 1000);
         duel.lastFrameTime = now;
+
+        if (duel.phase === 'PLAYING' && tickShotClock()) {
+          drawArena();
+          duel.rafId = requestAnimationFrame(loop);
+          return;
+        }
 
         updateSimulation(dt, now);
         drawArena();
@@ -2751,6 +2954,30 @@
       }
 
       duel.rafId = requestAnimationFrame(loop);
+    }
+
+    function checkIdleTimeout() {
+      if (duel.idleTimeoutHandled || duel.phase !== 'PLAYING') return duel.idleTimeoutHandled;
+
+      const now = Date.now();
+      if (Object.values(duel.keys).some(Boolean)) duel.lastInputAt = now;
+      const localIdleMs = Math.max(0, now - duel.lastInputAt);
+      if (localIdleMs >= IDLE_TIMEOUT_MS) {
+        handleIdleTimeout(getMyColor(), true);
+        return true;
+      }
+
+      if (!duel.isBotMatch) {
+        const remote = duel.players[getOppColor()];
+        const nowPerf = performance.now();
+        const sinceSync = Math.max(0, nowPerf - (remote.lastActivitySyncAt || nowPerf));
+        const remoteIdleMs = Math.max(0, remote.idleMs || 0) + sinceSync;
+        if (remoteIdleMs >= IDLE_TIMEOUT_MS) {
+          handleIdleTimeout(getOppColor(), true);
+          return true;
+        }
+      }
+      return false;
     }
 
     // Smoothly follow the remote player: glide between 30 Hz network packets instead of stepping
@@ -2780,80 +3007,321 @@
       }
     }
 
-    function updateSimulation(dt, now) {
-      const myColor = getMyColor();
-      const oppColor = getOppColor();
-      const me = duel.players[myColor];
-      const opp = duel.players[oppColor];
+    /**
+     * =========================================================================
+     * STORY MODE BOT AI (Uses identical inputs, moves, meter & physics)
+     * =========================================================================
+     */
+    function resetBotBrain() {
+      const b = duel.bot;
+      b.keys = { w: false, a: false, s: false, d: false, i: false, j: false, k: false, l: false, space: false };
+      b.plan = 'PROBE';
+      b.planTimer = 0.55;
+      b.driveSide = Math.random() < 0.5 ? -1 : 1;
+      b.moveCooldown = 0.35;
+      b.reactionTimer = 0.08;
+      b.contestDelay = 0;
+      b.contestShotSeen = false;
+      b.swipeDecisionTimer = 0.45;
+      b.shotTargetRelease = 0.76;
+      b.shotHoldAge = 0;
+    }
 
-      // Visual effect timers (rim shake, glass flash, net swish)
-      const fx = duel.fx;
-      fx.rim = Math.max(0, fx.rim - dt);
-      fx.glass = Math.max(0, fx.glass - dt);
-      fx.net = Math.max(0, fx.net - dt);
+    function clearBotDirectionalKeys(keys) {
+      keys.w = false;
+      keys.a = false;
+      keys.s = false;
+      keys.d = false;
+      keys.i = false;
+      keys.k = false;
+    }
 
-      // 1. Check-Ball Bounce Pass Sequence at start of every possession
-      if (duel.subPhase === 'CHECK') {
-        const offP = duel.players[duel.offenseColor];
-        const defP = duel.players[duel.offenseColor === 'red' ? 'blue' : 'red'];
+    function steerBotKeys(bot, keys, tx, ty, sprint = false, keepInBounds = false, deadzone = 10) {
+      let aimX = tx;
+      let aimY = ty;
+      if (keepInBounds) {
+        aimX = Math.max(COURT_X + 38, Math.min(COURT_RIGHT - 38, aimX));
+        aimY = Math.max(COURT_Y + 38, Math.min(COURT_BOTTOM - 38, aimY));
+      }
+      const dx = aimX - bot.x;
+      const dy = aimY - bot.y;
+      keys.a = dx < -deadzone;
+      keys.d = dx > deadzone;
+      keys.w = dy < -deadzone;
+      keys.s = dy > deadzone;
 
-        duel.ball.progress += dt / duel.ball.duration;
-        const t = Math.min(1, duel.ball.progress);
-        duel.ball.x = duel.ball.startX + (duel.ball.endX - duel.ball.startX) * t;
-        duel.ball.y = duel.ball.startY + (duel.ball.endY - duel.ball.startY) * t;
-        duel.ball.z = Math.abs(Math.cos(t * Math.PI)) * 18;
-        duel.ball.spin += dt * 14;
+      if (keepInBounds) {
+        if (bot.x < COURT_X + 30) { keys.a = false; keys.d = true; }
+        if (bot.x > COURT_RIGHT - 30) { keys.d = false; keys.a = true; }
+        if (bot.y < COURT_Y + 30) { keys.w = false; keys.s = true; }
+        if (bot.y > COURT_BOTTOM - 30) { keys.s = false; keys.w = true; }
+      }
+      keys.i = Boolean(sprint && (Math.hypot(dx, dy) > deadzone));
+    }
 
-        if (t >= 1) {
-          if (duel.checkStage === 'TO_DEF') {
-            duel.checkStage = 'TO_OFF';
-            // Return the check pass from the defender's hands back to the offense's hands
-            const defHands = getCheckHandsPoint(defP);
-            const offHands = getCheckHandsPoint(offP);
-            duel.ball.startX = defHands.x;
-            duel.ball.startY = defHands.y;
-            duel.ball.endX = offHands.x;
-            duel.ball.endY = offHands.y;
-            duel.ball.progress = 0;
-            duel.ball.duration = 0.34;
+    function triggerBotShot(bot, human) {
+      startShotAttemptFor(bot, human, duel.bot.keys);
+      if (duel.shotMeter.active) {
+        const baseW = duel.shotMeter.baseGreenWidth || 0.14;
+        const targetFrac = 0.25 + Math.random() * 0.45;
+        const jitter = (Math.random() - 0.5) * 0.085;
+        duel.bot.shotTargetRelease = Math.max(
+          0.56,
+          Math.min(0.98, duel.shotMeter.greenStart + baseW * targetFrac + jitter)
+        );
+      }
+    }
+
+    function updateBotAI(dt) {
+      const bot = duel.players.blue;
+      const human = duel.players.red;
+      const ai = duel.bot;
+      const keys = ai.keys;
+      const ball = duel.ball;
+
+      if (duel.phase !== 'PLAYING' || duel.subPhase === 'CHECK' || duel.subPhase === 'POPUP') {
+        clearBotDirectionalKeys(keys);
+        keys.space = false;
+        ai.contestShotSeen = false;
+        return;
+      }
+
+      if (ai.moveCooldown > 0) ai.moveCooldown = Math.max(0, ai.moveCooldown - dt);
+      if (ai.reactionTimer > 0) ai.reactionTimer = Math.max(0, ai.reactionTimer - dt);
+      if (ai.swipeDecisionTimer > 0) ai.swipeDecisionTimer = Math.max(0, ai.swipeDecisionTimer - dt);
+      if (ai.planTimer > 0) ai.planTimer = Math.max(0, ai.planTimer - dt);
+
+      const botIsOffense = (duel.offenseColor === 'blue');
+
+      // 1. Loose ball scramble: both players sprint to scoop the ball
+      if (duel.subPhase === 'LIVE' && ball.state === 'LOOSE' && !ball.underNet) {
+        ai.contestShotSeen = false;
+        keys.space = false;
+        if (ai.reactionTimer > 0) return;
+        const predX = ball.x + (ball.vx || 0) * 0.09;
+        const predY = ball.y + (ball.vy || 0) * 0.09;
+        steerBotKeys(bot, keys, predX, predY, true, true, 6);
+        return;
+      }
+
+      // 2. Bot on Offense
+      if (botIsOffense) {
+        ai.contestShotSeen = false;
+        if (duel.subPhase === 'SHOOTING') {
+          clearBotDirectionalKeys(keys);
+          keys.space = true;
+          if (duel.shotMeter.active && duel.shotMeter.progress >= ai.shotTargetRelease) {
+            keys.space = false;
+            releaseShotMeterFor(bot);
+          }
+          return;
+        }
+        if (duel.subPhase !== 'LIVE') {
+          clearBotDirectionalKeys(keys);
+          keys.space = false;
+          return;
+        }
+
+        keys.space = false;
+        if (ai.reactionTimer > 0) return;
+
+        // Gathered after stepback/euro -> immediately shoot
+        if (bot.ballPickedUp && !bot.moveType) {
+          clearBotDirectionalKeys(keys);
+          triggerBotShot(bot, human);
+          return;
+        }
+
+        const distToHoop = Math.hypot(bot.x - HOOP_X, bot.y - HOOP_Y);
+        const distToDef = Math.hypot(bot.x - human.x, bot.y - human.y);
+        const laneClear = isLaneClear(bot, human);
+        const inThree = isThreePointLocation(bot.x, bot.y);
+        const inPaint = Math.abs(bot.x - HOOP_X) <= PAINT_HALF_W && bot.y <= PAINT_BOTTOM;
+        const clockUrgent = duel.shotClockRemaining <= 1.75;
+
+        // Urgent shot clock or good open look
+        if (clockUrgent && !bot.moveType) {
+          triggerBotShot(bot, human);
+          return;
+        }
+
+        if (!bot.moveType && duel.shotClockRemaining < SHOT_CLOCK_SECONDS - 0.35) {
+          const canFinish = !inThree && (distToHoop <= 136 && (laneClear || distToDef >= 76)
+            || (inPaint && distToHoop <= 178 && laneClear));
+          const openThree = inThree && distToDef >= 114;
+          const openMiddy = !inThree && distToHoop > 145 && distToHoop <= 305 && distToDef >= 104;
+
+          if (canFinish || openThree || openMiddy) {
+            triggerBotShot(bot, human);
+            return;
+          }
+        }
+
+        // Choose skill moves naturally while probing or attacking
+        if (!bot.moveType && ai.moveCooldown <= 0 && !bot.ballPickedUp) {
+          const canLeft = bot.x > COURT_X + 75;
+          const canRight = bot.x < COURT_RIGHT - 75;
+          const openSideKey = (human.x >= bot.x + 8 && canLeft)
+            ? 'j'
+            : ((human.x <= bot.x - 8 && canRight) ? 'l' : (ai.driveSide < 0 && canLeft ? 'j' : 'l'));
+          const targetHand = openSideKey === 'j' ? 'L' : 'R';
+          const isSameHand = (bot.ballHand === targetHand);
+
+          // Eurostep around rim protector near the paint
+          if (distToHoop <= 190 && distToHoop >= 92 && !laneClear && distToDef < 96 && bot.y > HOOP_Y + 60) {
+            const euroKey = bot.ballHand === 'L' ? 'j' : 'l';
+            keys.i = false;
+            keys.k = false;
+            triggerDribbleMoveFor(bot, keys, euroKey, true);
+            ai.moveCooldown = 0.85;
+            return;
+          }
+
+          // Stepback pull-up when closely guarded in jumper range
+          if (distToDef < 84 && distToHoop >= 175 && distToHoop <= 375 && bot.y < COURT_BOTTOM - 95 && Math.random() < 0.32) {
+            keys.i = false;
+            keys.k = false;
+            triggerDribbleMoveFor(bot, keys, 'k', true);
+            ai.moveCooldown = 0.95;
+            return;
+          }
+
+          // Contact bump if defender is tight or sprinting into lane
+          if (distToDef < 72 && (human.sprinting || !human.defStance) && bot.y < 570 && Math.random() < 0.32) {
+            keys.k = false;
+            keys.i = true;
+            triggerDribbleMoveFor(bot, keys, 'i', true);
+            ai.moveCooldown = 0.95;
+            return;
+          }
+
+          // Perimeter crossover / spin / float to beat defender off the dribble
+          if (distToDef < 120) {
+            keys.k = false;
+            if (!isSameHand) {
+              const useSpin = (bot.y < 520 && distToDef < 82 && Math.random() < 0.35);
+              triggerDribbleMoveFor(bot, keys, openSideKey, useSpin);
+              ai.driveSide = openSideKey === 'j' ? -1 : 1;
+              ai.plan = 'DRIVE';
+              ai.planTimer = 0.85;
+            } else {
+              triggerDribbleMoveFor(bot, keys, openSideKey, false);
+              ai.plan = 'DRIVE';
+              ai.planTimer = 0.65;
+            }
+            ai.moveCooldown = 0.55 + Math.random() * 0.45;
+            return;
+          }
+        }
+
+        // Movement steering according to current offensive plan
+        if (ai.plan === 'POST') {
+          if (ai.planTimer <= 0 || distToHoop < 145 || distToDef > 95) {
+            ai.plan = 'DRIVE';
+            ai.planTimer = 0.8;
           } else {
-            duel.subPhase = 'LIVE';
-            duel.ball.state = 'HELD';
-            duel.ball.z = 0;
-            if (isMyOffense() && !duel.shotClockRunning) {
-              duel.shotClockRemaining = SHOT_CLOCK_SECONDS;
-              duel.shotClockRunning = true;
-              duel.shotClockExpired = false;
-              updateShotClockHud();
+            steerBotKeys(bot, keys, HOOP_X, HOOP_Y + 85, false, true, 8);
+            keys.i = false;
+            keys.k = true;
+            return;
+          }
+        }
+
+        if (ai.plan === 'DRIVE') {
+          const attackX = HOOP_X + ai.driveSide * (laneClear ? 16 : 62);
+          const attackY = HOOP_Y + 70;
+          const sprint = distToDef > 48 || laneClear;
+          steerBotKeys(bot, keys, attackX, attackY, sprint, true, 8);
+          if (ai.planTimer <= 0) {
+            if (distToHoop < 250 && distToDef < 78 && !human.defStance && Math.random() < 0.35) {
+              ai.plan = 'POST';
+              ai.planTimer = 0.75;
+            } else {
+              ai.plan = 'PROBE';
+              ai.driveSide = human.x > bot.x ? -1 : 1;
+              ai.planTimer = 0.55 + Math.random() * 0.4;
             }
           }
+          return;
+        }
+
+        // PROBE: attack the perimeter seam or look for an open three
+        const probeX = HOOP_X + ai.driveSide * 115;
+        const probeY = HOOP_Y + 345;
+        steerBotKeys(bot, keys, probeX, probeY, distToDef > 110, true, 12);
+        if (ai.planTimer <= 0) {
+          ai.plan = 'DRIVE';
+          ai.driveSide = human.x >= bot.x ? -1 : 1;
+          ai.planTimer = 0.85 + Math.random() * 0.4;
         }
         return;
       }
 
-      // 2. Smooth the remote opponent
-      stepRemotePlayer(opp, dt);
+      // 3. Bot on Defense
+      keys.space = false;
 
-      // 3. Local Player Jump & Follow-Through Timers
+      // Active shot or finish: sprint to contest and jump-block after human reaction delay
+      if (duel.subPhase === 'SHOOTING' || duel.subPhase === 'FINISH') {
+        if (!ai.contestShotSeen) {
+          ai.contestShotSeen = true;
+          ai.contestDelay = 0.11 + Math.random() * 0.08;
+        }
+        if (ai.contestDelay > 0) ai.contestDelay = Math.max(0, ai.contestDelay - dt);
+
+        steerBotKeys(bot, keys, ball.x, ball.y, true, false, 6);
+        keys.k = false;
+
+        const distToBall = Math.hypot(ball.x - bot.x, ball.y - bot.y);
+        if (ai.contestDelay <= 0 && distToBall <= 132 && bot.blockCooldown <= 0) {
+          triggerBlockJumpFor(bot);
+        }
+        return;
+      }
+
+      ai.contestShotSeen = false;
+      if (ai.reactionTimer > 0) return;
+
+      // Guard between human and hoop, shading toward the ball hand
+      const hx = HOOP_X - human.x;
+      const hy = HOOP_Y - human.y;
+      const hLen = Math.hypot(hx, hy) || 1;
+      const guardDist = human.ballPickedUp ? 42 : (human.sprinting ? 64 : 52);
+      const ballShadeX = Math.max(-12, Math.min(12, (ball.x - human.x) * 0.45));
+      const guardX = Math.max(COURT_X + 20, Math.min(COURT_RIGHT - 20, human.x + (hx / hLen) * guardDist + ballShadeX));
+      const guardY = Math.max(COURT_Y + 20, Math.min(COURT_BOTTOM - 20, human.y + (hy / hLen) * guardDist));
+
+      const distToSpot = Math.hypot(guardX - bot.x, guardY - bot.y);
+      const distToHuman = Math.hypot(human.x - bot.x, human.y - bot.y);
+      const behindBallHandler = human.y < bot.y + 8;
+      const needSprint = distToSpot > 36 || (human.sprinting && distToSpot > 20) || behindBallHandler;
+
+      steerBotKeys(bot, keys, guardX, guardY, needSprint, false, 7);
+      if (!needSprint && distToHuman < 82) {
+        keys.k = true;
+        keys.i = false;
+      }
+
+      // Opportunistic steal swipe when the ball is exposed within reach
+      if (duel.subPhase === 'LIVE' && ball.state === 'HELD'
+        && bot.swipeCooldown <= 0 && ai.swipeDecisionTimer <= 0) {
+        const distToBall = Math.hypot(ball.x - bot.x, ball.y - bot.y);
+        if (distToBall <= DEF_SWIPE_RANGE - 8 && (ball.z || 0) <= 14) {
+          ai.swipeDecisionTimer = 0.55 + Math.random() * 0.55;
+          triggerSwipeFor(bot);
+        }
+      }
+    }
+
+    function stepPlayerSimulation(me, opp, keys, isOffense, dt, now) {
+      // Player Jump & Follow-Through Timers
       if (me.releaseTimer > 0) {
         me.releaseTimer = Math.max(0, me.releaseTimer - dt);
       }
       updateDefenseTimers(me, dt);
 
-      // Only the offense owns the shot clock. Its value is broadcast with ball_sync so
-      // both clients display the same countdown and only one can trigger expiration.
-      if (isMyOffense() && duel.shotClockRunning && duel.subPhase === 'LIVE') {
-        duel.shotClockRemaining = Math.max(0, duel.shotClockRemaining - dt);
-        updateShotClockHud();
-        if (duel.shotClockRemaining <= 0 && !duel.shotClockExpired) {
-          triggerTurnover(myColor, 'SHOT_CLOCK');
-          return;
-        }
-      }
-
       if (me.finishState !== 'AIR' && (me.jumpZ > 0 || me.jumpVz > 0)) {
         // While charging shot meter, hold near jump apex; after release, fall with gravity
-        if (duel.subPhase === 'SHOOTING' && isMyOffense()) {
+        if (duel.subPhase === 'SHOOTING' && isOffense) {
           me.jumpVz -= 190 * dt;
           me.jumpZ = Math.max(10, Math.min(24, me.jumpZ + me.jumpVz * dt));
         } else {
@@ -2868,7 +3336,7 @@
         }
       }
 
-      // 4. Local Player Movement & Special Moves
+      // Player Movement & Special Moves
       if (me.stunTimer > 0) {
         me.stunTimer = Math.max(0, me.stunTimer - dt);
       }
@@ -2880,20 +3348,20 @@
       me.defStance = false;
       me.sprinting = false;
 
-      const sprintHeld = duel.keys.i && !duel.keys.k;
-      const postHeld = duel.keys.k && !duel.keys.i;
+      const sprintHeld = keys.i && !keys.k;
+      const postHeld = keys.k && !keys.i;
 
       if (me.finishState === 'AIR') {
         // Layup / dunk jump animation drives the player directly
         updateFinishAir(me, dt);
       } else {
         // The defender may keep moving while the opponent is charging/releasing a shot.
-        const defenseCanMove = !isMyOffense()
+        const defenseCanMove = !isOffense
           && (duel.subPhase === 'SHOOTING' || duel.subPhase === 'FINISH');
         if ((duel.subPhase === 'LIVE' || defenseCanMove) && me.stunTimer <= 0) {
           // Normalize raw WASD input so diagonal speed is identical to cardinal speed
-          let rawX = (duel.keys.d ? 1 : 0) - (duel.keys.a ? 1 : 0);
-          let rawY = (duel.keys.s ? 1 : 0) - (duel.keys.w ? 1 : 0);
+          let rawX = (keys.d ? 1 : 0) - (keys.a ? 1 : 0);
+          let rawY = (keys.s ? 1 : 0) - (keys.w ? 1 : 0);
           const rawLen = Math.hypot(rawX, rawY);
           let dirX = rawLen > 0 ? rawX / rawLen : 0;
           let dirY = rawLen > 0 ? rawY / rawLen : 0;
@@ -2913,7 +3381,7 @@
           let speed = BASE_SPEED;
           const ballLoose = duel.subPhase === 'LIVE' && duel.ball.state === 'LOOSE' && !duel.ball.underNet;
 
-          if (isMyOffense() && !me.ballPickedUp && !me.moveType && !ballLoose) {
+          if (isOffense && !me.ballPickedUp && !me.moveType && !ballLoose) {
             if (postHeld) {
               // Post-up only engages while you're actually walking into the defender;
               // holding K on its own shouldn't snap/pivot the player in place.
@@ -2939,7 +3407,7 @@
             if (sprintHeld) {
               speed = SPRINT_SPEED;
             }
-          } else if (!isMyOffense()) {
+          } else if (!isOffense) {
             me.sprinting = sprintHeld;
             if (postHeld && me.blockTimer <= 0) {
               // Defensive stance: arms out, a touch slower, wider hitbox.
@@ -3011,11 +3479,13 @@
                 opp.targetX = opp.x;
                 opp.targetY = opp.y;
 
-                duel.channel?.send({
-                  type: 'broadcast',
-                  event: 'bump_defender',
-                  payload: { dx: pushX, dy: pushY, isBackdown: false }
-                });
+                if (!duel.isBotMatch) {
+                  duel.channel?.send({
+                    type: 'broadcast',
+                    event: 'bump_defender',
+                    payload: { dx: pushX, dy: pushY, isBackdown: false }
+                  });
+                }
               }
             }
 
@@ -3033,11 +3503,11 @@
           }
 
           // A defender's block jump carries its lunge through the air.
-          if (!isMyOffense() && me.jumpZ > 0.5 && !me.moveType) {
+          if (!isOffense && me.jumpZ > 0.5 && !me.moveType) {
             moveVx = me.airVx;
             moveVy = me.airVy;
           }
-        } else if (duel.subPhase === 'SHOOTING' && isMyOffense()) {
+        } else if (duel.subPhase === 'SHOOTING' && isOffense) {
           if (me.finishState === 'DRIVE') {
             // 1-2 step drive toward the rim before the jump
             me.moveTimer = Math.max(0, me.moveTimer - dt);
@@ -3079,19 +3549,15 @@
       }
 
       // Body Collision & Post-Up Back-Down Mechanic.
-      // Only the offense's client resolves contact. Each client only ever moves its own
-      // authoritative player, so resolving collisions against the other player's lagging
-      // network copy on both sides can feed back into a runaway shove.
+      // Only the offense resolves contact to avoid runaway shoves across lagging network copies.
       const bodyDx = me.x - opp.x;
       const bodyDy = me.y - opp.y;
       const bodyDist = Math.hypot(bodyDx, bodyDy);
       const minSep = getBodySeparation(me, opp);
 
-      if (isMyOffense() && bodyDist > 0 && bodyDist < minSep
+      if (isOffense && bodyDist > 0 && bodyDist < minSep
         && me.moveType !== 'spin' && me.jumpZ <= 0) {
         const overlap = minSep - bodyDist;
-        // Real walk-in overlaps are only a few pixels per frame; cap the correction so a
-        // transient sync mismatch can never fling the carrier across the court.
         const selfPush = Math.min(overlap * 0.55, 3);
 
         if (me.postUp && (moveVx !== 0 || moveVy !== 0)) {
@@ -3112,12 +3578,10 @@
           opp.targetX = opp.x;
           opp.targetY = opp.y;
 
-          // No snapping into place: normal body contact holds the gap,
-          // so you still have to keep walking into the defender to back him down.
           me.x += (bodyDx / bodyDist) * selfPush;
           me.y += (bodyDy / bodyDist) * selfPush;
 
-          if (duel.channel && now - duel.lastBackdownSendTime >= 40) {
+          if (!duel.isBotMatch && duel.channel && now - duel.lastBackdownSendTime >= 40) {
             duel.lastBackdownSendTime = now;
             duel.channel.send({
               type: 'broadcast',
@@ -3143,21 +3607,16 @@
         let desired = me.facing;
         const ballDistFromMe = Math.hypot(duel.ball.x - me.x, duel.ball.y - me.y);
         if (duel.subPhase === 'LIVE' && duel.ball.state === 'LOOSE' && !duel.ball.underNet && me.jumpZ <= 0.5) {
-          // Recovering a loose ball: both grounded players turn to and reach for the ball.
           if (ballDistFromMe >= 6) desired = Math.atan2(duel.ball.y - me.y, duel.ball.x - me.x);
-        } else if (!isMyOffense() && me.blockTimer > 0) {
-          // Blocking a shot: turn toward the ball so the blocking hand extends forward at it.
+        } else if (!isOffense && me.blockTimer > 0) {
           if (ballDistFromMe >= 6) desired = Math.atan2(duel.ball.y - me.y, duel.ball.x - me.x);
-        } else if (!isMyOffense() && me.defStance) {
-          // In stance, face away from the rim so the broad lateral hitbox is always
-          // perpendicular to the radial path to the net, regardless of movement input.
+        } else if (!isOffense && me.defStance) {
           desired = Math.atan2(me.y - HOOP_Y, me.x - HOOP_X);
         } else if (me.postUp) {
-          // Side-on post stance: chest toward the nearest sideline, shoulder/back to the lane
           const toHoopAngle = Math.atan2(HOOP_Y - me.y, HOOP_X - me.x);
           const sideSign = me.x >= HOOP_X ? 1 : -1;
           desired = toHoopAngle + sideSign * (Math.PI / 2);
-        } else if (isMyOffense()) {
+        } else if (isOffense) {
           desired = Math.atan2(HOOP_Y - me.y, HOOP_X - me.x);
         } else {
           desired = Math.atan2(opp.y - me.y, opp.x - me.x);
@@ -3172,44 +3631,123 @@
       }
 
       // Defender block contest (double-tap SPACE)
-      tryDefenderBlock(me);
-      if (me.blockConsumed) return;
+      tryDefenderBlockFor(me);
+      if (me.blockConsumed) return 'STOP';
 
       // Out-of-bounds rule: Cannot be out of bounds while in the air!
       const isAirborne = (me.jumpZ > 0.5) || duel.subPhase === 'SHOOTING' || duel.subPhase === 'FINISH';
 
-      if (!isMyOffense()) {
+      if (!isOffense) {
         me.x = Math.max(18, Math.min(CANVAS_W - 18, me.x));
         me.y = Math.max(18, Math.min(CANVAS_H - 18, me.y));
       } else if (duel.subPhase === 'LIVE' && !isAirborne && duel.ball.state === 'HELD') {
         const ballWorldPos = getDribbleBallWorldPosition(me);
         if (isOutOfBounds(me.x, me.y) || isOutOfBounds(ballWorldPos.x, ballWorldPos.y)) {
-          triggerTurnover(myColor);
+          triggerTurnover(me.color);
+          return 'STOP';
+        }
+      }
+      return 'OK';
+    }
+
+    function updateSimulation(dt, now) {
+      const myColor = getMyColor();
+      const oppColor = getOppColor();
+      const me = duel.players[myColor];
+      const opp = duel.players[oppColor];
+
+      // Visual effect timers (rim shake, glass flash, net swish)
+      const fx = duel.fx;
+      fx.rim = Math.max(0, fx.rim - dt);
+      fx.glass = Math.max(0, fx.glass - dt);
+      fx.net = Math.max(0, fx.net - dt);
+
+      // 1. Check-Ball Bounce Pass Sequence at start of every possession
+      if (duel.subPhase === 'CHECK') {
+        const offP = duel.players[duel.offenseColor];
+        const defP = duel.players[duel.offenseColor === 'red' ? 'blue' : 'red'];
+
+        duel.ball.progress += dt / duel.ball.duration;
+        const t = Math.min(1, duel.ball.progress);
+        duel.ball.x = duel.ball.startX + (duel.ball.endX - duel.ball.startX) * t;
+        duel.ball.y = duel.ball.startY + (duel.ball.endY - duel.ball.startY) * t;
+        duel.ball.z = Math.abs(Math.cos(t * Math.PI)) * 18;
+        duel.ball.spin += dt * 14;
+
+        if (t >= 1) {
+          if (duel.checkStage === 'TO_DEF') {
+            duel.checkStage = 'TO_OFF';
+            // Return the check pass from the defender's hands back to the offense's hands
+            const defHands = getCheckHandsPoint(defP);
+            const offHands = getCheckHandsPoint(offP);
+            duel.ball.startX = defHands.x;
+            duel.ball.startY = defHands.y;
+            duel.ball.endX = offHands.x;
+            duel.ball.endY = offHands.y;
+            duel.ball.progress = 0;
+            duel.ball.duration = 0.34;
+          } else {
+            duel.subPhase = 'LIVE';
+            duel.ball.state = 'HELD';
+            duel.ball.z = 0;
+            if ((duel.isBotMatch || isMyOffense()) && !duel.shotClockRunning) {
+              duel.shotClockRemaining = SHOT_CLOCK_SECONDS;
+              duel.shotClockRunning = true;
+              duel.shotClockExpired = false;
+              duel.shotClockDeadline = Date.now() + SHOT_CLOCK_SECONDS * 1000;
+              updateShotClockHud();
+            }
+          }
+        }
+        return;
+      }
+
+      // 2. Shot clock is advanced from the shared wall-clock deadline in the main loop.
+
+      // 3 & 4. Simulate Player(s)
+      if (duel.isBotMatch) {
+        updateBotAI(dt);
+        const humanIsOffense = (duel.offenseColor === 'red');
+        if (stepPlayerSimulation(duel.players.red, duel.players.blue, duel.keys, humanIsOffense, dt, now) === 'STOP') {
+          return;
+        }
+        if (stepPlayerSimulation(duel.players.blue, duel.players.red, duel.bot.keys, !humanIsOffense, dt, now) === 'STOP') {
+          return;
+        }
+      } else {
+        stepRemotePlayer(opp, dt);
+        if (stepPlayerSimulation(me, opp, duel.keys, isMyOffense(), dt, now) === 'STOP') {
           return;
         }
       }
 
       // 5. Ball
       const b = duel.ball;
-      if (isMyOffense()) {
-        // I own the ball: the carrier's hand drives it, shots and loose balls are simulated here
+      const isOffenseAuthority = duel.isBotMatch || isMyOffense();
+      const offPlayer = duel.players[duel.offenseColor];
+      const defPlayer = duel.players[duel.offenseColor === 'red' ? 'blue' : 'red'];
+      const offSpeedMag = Math.hypot(offPlayer.vx, offPlayer.vy);
+
+      if (isOffenseAuthority) {
+        // Offense authority drives held ball, shot meter + contest, shots, and loose balls
         if ((duel.subPhase === 'LIVE' || duel.subPhase === 'FINISH') && b.state === 'HELD') {
-          const pos = getDribbleBallWorldPosition(me);
+          const pos = getDribbleBallWorldPosition(offPlayer);
           b.x = pos.x;
           b.y = pos.y;
           b.z = pos.z;
           // A gathered/picked-up ball is palmed in two hands — freeze its rotation.
-          if (!me.ballPickedUp) b.spin += dt * (speedMag > 15 ? 10 : 4);
+          if (!offPlayer.ballPickedUp) b.spin += dt * (offSpeedMag > 15 ? 10 : 4);
         } else if (duel.subPhase === 'SHOOTING' && duel.shotMeter.active) {
           duel.shotMeter.progress += duel.shotMeter.speed * dt;
-          const pos = getDribbleBallWorldPosition(me);
+          const pos = getDribbleBallWorldPosition(offPlayer);
           b.x = pos.x;
           b.y = pos.y;
           b.z = pos.z;
+          updateShotMeterContest(offPlayer, defPlayer);
 
           if (duel.shotMeter.progress >= 1) {
             duel.shotMeter.progress = 1;
-            releaseShotMeter();
+            releaseShotMeterFor(offPlayer);
           }
         } else if (b.state === 'SHOT') {
           stepBallShot(b, dt);
@@ -3228,24 +3766,26 @@
                 possessionId: duel.possessionId,
                 kind: 'OOB',
                 title: 'OUT OF BOUNDS',
-                sub: `${myColor.toUpperCase()} BALL`,
+                sub: `${offPlayer.color.toUpperCase()} BALL`,
                 scores: { ...duel.scores },
-                nextOffense: myColor,
+                nextOffense: offPlayer.color,
                 winner: null
               };
-              duel.pendingResolution = payload;
-              duel.channel?.send({ type: 'broadcast', event: 'possession_event', payload });
+              if (!duel.isBotMatch) {
+                duel.pendingResolution = payload;
+                duel.channel?.send({ type: 'broadcast', event: 'possession_event', payload });
+              }
               applyPossessionResolution(payload);
               return;
             }
 
             if (now - (duel.looseBallAt || 0) >= LOOSE_PICKUP_DELAY * 1000
               && (b.z || 0) <= LOOSE_PICKUP_HEIGHT) {
-              const dOff = Math.hypot(b.x - me.x, b.y - me.y);
-              const dDef = Math.hypot(b.x - opp.x, b.y - opp.y);
-              const offCanGrab = dOff <= LOOSE_PICKUP_RADIUS && (me.jumpZ || 0) < 12;
-              const defCanGrab = dDef <= LOOSE_PICKUP_RADIUS && (opp.jumpZ || 0) < 12
-                && !isOutOfBounds(opp.x, opp.y);
+              const dOff = Math.hypot(b.x - offPlayer.x, b.y - offPlayer.y);
+              const dDef = Math.hypot(b.x - defPlayer.x, b.y - defPlayer.y);
+              const offCanGrab = dOff <= LOOSE_PICKUP_RADIUS && (offPlayer.jumpZ || 0) < 12;
+              const defCanGrab = dDef <= LOOSE_PICKUP_RADIUS && (defPlayer.jumpZ || 0) < 12
+                && !isOutOfBounds(defPlayer.x, defPlayer.y);
 
               if (defCanGrab && (!offCanGrab || dDef < dOff)) {
                 // Defender recovers: they become the offense and play continues live.
@@ -3253,25 +3793,27 @@
                   possessionId: duel.possessionId,
                   kind: 'STEAL',
                   title: 'STEAL',
-                  sub: `${oppColor.toUpperCase()} BALL`,
+                  sub: `${defPlayer.color.toUpperCase()} BALL`,
                   scores: { ...duel.scores },
-                  nextOffense: oppColor,
+                  nextOffense: defPlayer.color,
                   winner: null,
                   live: true
                 };
-                duel.pendingResolution = payload;
-                duel.channel?.send({ type: 'broadcast', event: 'possession_event', payload });
+                if (!duel.isBotMatch) {
+                  duel.pendingResolution = payload;
+                  duel.channel?.send({ type: 'broadcast', event: 'possession_event', payload });
+                }
                 applyPossessionResolution(payload);
                 return;
               }
 
               if (offCanGrab) {
                 // Offense recovers its own loose ball: the possession simply continues.
-                me.ballPickedUp = false;
-                me.postUp = false;
-                me.moveType = null;
-                me.moveTimer = 0;
-                const pos = getDribbleBallWorldPosition(me);
+                offPlayer.ballPickedUp = false;
+                offPlayer.postUp = false;
+                offPlayer.moveType = null;
+                offPlayer.moveTimer = 0;
+                const pos = getDribbleBallWorldPosition(offPlayer);
                 b.state = 'HELD';
                 b.x = pos.x;
                 b.y = pos.y;
@@ -3307,11 +3849,12 @@
         }
         if (duel.shotMeter.active) {
           duel.shotMeter.progress = Math.min(1, duel.shotMeter.progress + duel.shotMeter.speed * dt);
+          updateShotMeterContest(opp, me);
         }
       }
 
-      // 6. Broadcast Network State (~30Hz)
-      if (duel.channel && now - duel.lastBroadcastTime >= 33) {
+      // 6. Broadcast Network State (~30Hz) in PVP mode
+      if (!duel.isBotMatch && duel.channel && now - duel.lastBroadcastTime >= 33) {
         duel.lastBroadcastTime = now;
         duel.playerSyncSeq += 1;
         duel.channel.send({
@@ -3320,6 +3863,7 @@
           payload: {
             syncSeq: duel.playerSyncSeq,
             color: myColor,
+            idleMs: Math.max(0, Date.now() - duel.lastInputAt),
             x: Math.round(me.x * 10) / 10,
             y: Math.round(me.y * 10) / 10,
             facing: Math.round(me.facing * 100) / 100,
@@ -3357,8 +3901,10 @@
               // Repeated until the defender acknowledges, so a lost event can't split possession.
               resolution: duel.pendingResolution,
               shotClock: {
-                remaining: Math.round(duel.shotClockRemaining * 100) / 100,
-                running: duel.shotClockRunning
+                remaining: Number(duel.shotClockRemaining.toFixed(1)),
+                running: duel.shotClockRunning,
+                expired: duel.shotClockExpired,
+                deadline: duel.shotClockDeadline
               },
               ball: {
                 state: b.state,
@@ -3390,7 +3936,9 @@
                 progress: Math.round(duel.shotMeter.progress * 1000) / 1000,
                 speed: duel.shotMeter.speed,
                 greenStart: duel.shotMeter.greenStart,
-                greenEnd: duel.shotMeter.greenEnd
+                greenEnd: duel.shotMeter.greenEnd,
+                baseGreenWidth: duel.shotMeter.baseGreenWidth,
+                contest: Math.round((duel.shotMeter.contest || 0) * 100) / 100
               }
             }
           });
@@ -4094,6 +4642,16 @@
       ctx.strokeStyle = '#09090b';
       ctx.stroke();
 
+      const contestPct = Math.round((meter.contest || 0) * 100);
+      if (contestPct >= 12) {
+        const label = contestPct >= 65 ? `HEAVY ${contestPct}%` : `CONTEST ${contestPct}%`;
+        ctx.font = '800 9px Inter, monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = contestPct >= 65 ? '#ef4444' : '#fbbf24';
+        ctx.fillText(label, shooter.x, meterY - meterRadius - 14);
+      }
+
       ctx.restore();
     }
 
@@ -4113,6 +4671,9 @@
       }
 
       if (e.repeat) return;
+      if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyI', 'KeyJ', 'KeyK', 'KeyL', 'Space'].includes(code)) {
+        duel.lastInputAt = Date.now();
+      }
 
       if (code === 'KeyW') duel.keys.w = true;
       if (code === 'KeyA') duel.keys.a = true;
@@ -4139,6 +4700,10 @@
 
     window.addEventListener('keyup', (e) => {
       const code = e.code;
+      if ((duel.phase === 'PLAYING' || duel.phase === 'COUNTDOWN')
+        && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyI', 'KeyJ', 'KeyK', 'KeyL', 'Space'].includes(code)) {
+        duel.lastInputAt = Date.now();
+      }
       if (code === 'KeyW') duel.keys.w = false;
       if (code === 'KeyA') duel.keys.a = false;
       if (code === 'KeyS') duel.keys.s = false;
