@@ -2845,7 +2845,10 @@
         && Math.abs(b.vz || 0) <= 1
         && Math.hypot(b.vx || 0, b.vy || 0) <= 8;
 
-      if (deadlineReached && settled) {
+      if (deadlineReached) {
+        // The minimum block animation time has elapsed. Release possession even if the
+        // ball never settles (e.g. a weak block barely lifts the ball), so the game can
+        // never freeze waiting for a settle condition that may never arrive.
         duel.blockResetTimer = null;
         duel.blockResetAt = 0;
         b.blockDead = false;
