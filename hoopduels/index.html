@@ -22,9 +22,6 @@
 
     .hidden { display: none !important; }
 
-    .sidebar-footer { display: none; }
-    @media (min-width: 768px) { .sidebar-footer { display: block; } }
-
     .app-shell { display: flex; flex-direction: column; min-height: 100vh; background: #09090b; }
     .app-body-row { display: flex; flex-direction: column; flex: 1; min-height: 0; }
     @media (min-width: 768px) {
@@ -202,15 +199,6 @@
           <span class="ml-auto hidden md:inline-block w-2 h-2 rounded-full bg-orange-400"></span>
         </a>
       </nav>
-
-      <!-- Sidebar Footer Info (Desktop) -->
-      <div class="sidebar-footer pt-4 border-t border-zinc-800 text-[11px] text-zinc-500 space-y-1">
-        <div class="flex items-center justify-between">
-          <span>Balance</span>
-          <span class="font-mono font-bold"><span id="sidebar-vc" class="text-white">0</span> <span class="text-pink-400">VC</span></span>
-        </div>
-        <div class="font-mono text-zinc-400 text-xs">1V1 HALFCOURT</div>
-      </div>
     </aside>
 
     <!-- Main Workspace Column -->
@@ -663,11 +651,8 @@
     }
 
     function renderVcBalance() {
-      const count = String(getVcBalance());
       const homeEl = document.getElementById('home-vc');
-      const sideEl = document.getElementById('sidebar-vc');
-      if (homeEl) homeEl.textContent = count;
-      if (sideEl) sideEl.textContent = count;
+      if (homeEl) homeEl.textContent = String(getVcBalance());
     }
 
     function addVc(amount) {
@@ -885,7 +870,7 @@
     const DEF_SWIPE_RANGE = 60;                 // Reach of a one-tap steal swipe
     const DEF_SWIPE_DURATION = 0.24;            // Swipe arm animation length
     const DEF_SWIPE_COOLDOWN = 0.55;            // Time between swipe attempts
-    const DEF_BLOCK_RANGE = 48;                 // Close-range horizontal reach for a block
+    const DEF_BLOCK_RANGE = 26;                 // Must be within arm's reach of the ball to block
     const DEF_BLOCK_DURATION = 0.62;            // How long the block contest stays active
     const DEF_BLOCK_COOLDOWN = 0.85;            // Time between block jumps
     const DEF_BLOCK_JUMP_VZ = 165;              // Upward launch speed of the block jump
@@ -3206,14 +3191,25 @@
         return;
       }
 
-      showCallout(payload.title, payload.sub, payload.kind === 'BLOCK' ? 1050 : 1550, () => {
-        if (duel.phase !== 'PLAYING') return;
-        if (payload.kind === 'BLOCK') {
-          waitForBlockBallToSettle(payload.nextOffense);
-        } else {
+      // Blocks and misses are silent, non-popup results. A block still plays out as a
+      // dead ball (bounce/settle) before the check; a miss immediately starts the next check.
+      if (payload.kind === 'BLOCK') {
+        waitForBlockBallToSettle(payload.nextOffense);
+        return;
+      }
+      if (payload.kind === 'MISS') {
+        // Keep the pending result attached to ball_sync until the defender acknowledges it.
+        setupPossession(payload.nextOffense, { clearPendingResolution: false });
+        return;
+      }
+
+      // Only made baskets and non-steal turnovers show the callout popup.
+      if (payload.kind === 'MAKE' || payload.kind === 'SHOT_CLOCK' || payload.kind === 'TURNOVER') {
+        showCallout(payload.title, payload.sub, 1550, () => {
+          if (duel.phase !== 'PLAYING') return;
           setupPossession(payload.nextOffense);
-        }
-      });
+        });
+      }
     }
 
     /**
