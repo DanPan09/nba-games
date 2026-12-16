@@ -22,6 +22,9 @@
 
     .hidden { display: none !important; }
 
+    .sidebar-footer { display: none; }
+    @media (min-width: 768px) { .sidebar-footer { display: block; } }
+
     .app-shell { display: flex; flex-direction: column; min-height: 100vh; background: #09090b; }
     .app-body-row { display: flex; flex-direction: column; flex: 1; min-height: 0; }
     @media (min-width: 768px) {
@@ -185,9 +188,9 @@
         <!-- Active Tab: Hoopduels (Game Controller Icon) -->
         <a
           href="/nba-games/hoopduels/"
-          class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-orange-900/20 border border-orange-500/40 text-orange-300 font-bold text-sm transition-all shrink-0"
+          class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-orange-500/15 border border-orange-500/40 text-white font-bold text-sm shadow-sm transition-all shrink-0"
         >
-          <span class="w-7 h-7 rounded-lg bg-orange-500 text-orange-950 flex items-center justify-center shrink-0 shadow-lg shadow-orange-500/30">
+          <span class="w-7 h-7 rounded-lg bg-orange-500 text-white flex items-center justify-center shrink-0 shadow shadow-orange-500/30">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <rect x="2" y="6" width="20" height="12" rx="4" />
               <path stroke-linecap="round" stroke-linejoin="round" d="M6 12h4M8 10v4" />
@@ -196,15 +199,15 @@
             </svg>
           </span>
           <span class="tracking-wide">Hoopduels</span>
-          <span class="ml-auto hidden md:inline-block w-2 h-2 rounded-full bg-orange-500"></span>
+          <span class="ml-auto hidden md:inline-block w-2 h-2 rounded-full bg-orange-400"></span>
         </a>
       </nav>
 
       <!-- Sidebar Footer Info (Desktop) -->
-      <div class="hidden md:block pt-4 border-t border-zinc-800 text-[11px] text-zinc-500 space-y-1">
+      <div class="sidebar-footer pt-4 border-t border-zinc-800 text-[11px] text-zinc-500 space-y-1">
         <div class="flex items-center justify-between">
-          <span>Games Played</span>
-          <span id="sidebar-games-played" class="text-white font-mono font-bold">0</span>
+          <span>Balance</span>
+          <span class="font-mono font-bold"><span id="sidebar-vc" class="text-white">0</span> <span class="text-pink-400">VC</span></span>
         </div>
         <div class="font-mono text-zinc-400 text-xs">1V1 HALFCOURT</div>
       </div>
@@ -217,7 +220,7 @@
       <main class="flex-1 w-full max-w-5xl mx-auto px-3 sm:px-5 py-4 sm:py-6 flex flex-col items-center justify-center">
 
         <!-- SCREEN 1: HOME SCREEN (MENU GRID WITH ICONS) -->
-        <section id="home-screen" class="w-full max-w-md bg-zinc-900 border border-zinc-800 rounded-3xl p-6 sm:p-8 animate-pop">
+        <section id="home-screen" class="w-full max-w-md bg-[#1d1d21] border border-zinc-800 rounded-3xl p-6 sm:p-8 animate-pop">
           <div class="text-center mb-8">
             <div class="inline-flex items-center justify-center gap-2 mb-3">
               <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center shadow-lg shadow-orange-500/20">
@@ -231,117 +234,85 @@
               Hoop<span class="text-orange-400">duels</span>
             </h2>
             <p class="text-xs text-zinc-500 uppercase tracking-widest">1v1 Halfcourt Hoops</p>
-            <div class="mt-4 inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-zinc-950 border border-zinc-800 font-mono text-xs font-bold text-zinc-300">
-              <span>Games Played:</span>
-              <span id="home-games-played" class="text-white">0</span>
+            <div class="mt-4 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-zinc-950 border border-zinc-800 font-mono text-xs font-bold text-zinc-300">
+              <span id="home-vc" class="text-white">0</span>
+              <span class="text-pink-400">VC</span>
+            </div>
+
+            <!-- Player Name -->
+            <div class="mt-4 max-w-[230px] mx-auto">
+              <label for="input-player-name" class="block text-[10px] font-black uppercase tracking-widest text-zinc-500 mb-1.5">Your Name</label>
+              <input
+                id="input-player-name"
+                type="text"
+                maxlength="18"
+                placeholder="Player 1"
+                autocomplete="off"
+                spellcheck="false"
+                oninput="onPlayerNameInput(this.value)"
+                class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 focus:border-orange-500/60 focus:outline-none text-white font-bold text-base text-center transition"
+              />
             </div>
           </div>
 
-          <!-- Menu Grid -->
-          <div class="grid grid-cols-2 gap-3">
-            <!-- Story Mode -->
-            <button
-              id="btn-story-mode"
-              type="button"
-              onclick="startStoryMode()"
-              class="menu-card group relative overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950/80 hover:bg-zinc-900 hover:border-orange-500/50 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_20px_40px_-10px_rgba(249,115,22,0.15)]"
-            >
-              <div class="absolute inset-y-0 left-0 w-1 bg-orange-500"></div>
-              <div class="relative z-10 flex flex-col items-center pt-5 pb-3 gap-2">
-                <div class="w-10 h-10 rounded-xl bg-orange-500/20 flex items-center justify-center text-orange-400 group-hover:text-orange-400 transition-colors">
-                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
-                </div>
-                <div class="text-center">
-                  <div class="font-bold text-white text-sm tracking-tight">Story Mode</div>
-                  <div class="text-[10px] text-zinc-500 uppercase tracking-wider mt-0.5">Play vs AI</div>
-                </div>
-              </div>
-            </button>
+          <!-- Main Actions -->
+          <div class="flex flex-col gap-3">
+            <div class="flex gap-3">
+              <!-- Story Mode -->
+              <button
+                id="btn-story-mode"
+                type="button"
+                onclick="startStoryMode()"
+                class="flex-1 py-4 rounded-2xl border border-zinc-800 bg-zinc-950/80 hover:bg-zinc-900 hover:border-orange-500/50 text-white font-black text-sm tracking-tight transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_10px_20px_-8px_rgba(249,115,22,0.15)]"
+              >
+                Story Mode
+              </button>
 
-            <!-- My Player -->
-            <button
-              id="btn-my-player"
-              type="button"
-              class="menu-card group relative overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950/80 hover:bg-zinc-900 hover:border-blue-500/50 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_20px_40px_-10px_rgba(59,130,246,0.15)]"
-            >
-              <div class="absolute inset-y-0 left-0 w-1 bg-blue-500"></div>
-              <div class="relative z-10 flex flex-col items-center pt-5 pb-3 gap-2">
-                <div class="w-10 h-10 rounded-xl bg-blue-500/20 flex items-center justify-center text-blue-400 group-hover:text-blue-400 transition-colors">
-                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                  </svg>
-                </div>
-                <div class="text-center">
-                  <div class="font-bold text-white text-sm tracking-tight">My Player</div>
-                  <div class="text-[10px] text-zinc-500 uppercase tracking-wider mt-0.5">Profile</div>
-                </div>
-              </div>
-            </button>
+              <!-- My Player -->
+              <button
+                id="btn-my-player"
+                type="button"
+                class="flex-1 py-4 rounded-2xl border border-zinc-800 bg-zinc-950/80 hover:bg-zinc-900 hover:border-blue-500/50 text-white font-black text-sm tracking-tight transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_10px_20px_-8px_rgba(59,130,246,0.15)]"
+              >
+                My Player
+              </button>
+            </div>
 
-            <!-- Create PVP -->
-            <button
-              id="btn-create-pvp"
-              type="button"
-              onclick="createLobby()"
-              class="menu-card group relative overflow-hidden rounded-2xl border border-white/30 bg-white hover:bg-zinc-100 text-zinc-950 font-black transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_20px_40px_-10px_rgba(255,255,255,0.2)]"
-            >
-              <div class="absolute inset-y-0 left-0 w-1 bg-white"></div>
-              <div class="relative z-10 flex flex-col items-center pt-5 pb-3 gap-2">
-                <div class="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center text-white group-hover:text-white transition-colors">
-                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
-                  </svg>
-                </div>
-                <div class="text-center">
-                  <div class="font-bold text-zinc-950 text-sm tracking-tight">Create PVP</div>
-                  <div class="text-[10px] text-zinc-500 uppercase tracking-wider mt-0.5">Host Lobby</div>
-                </div>
-              </div>
-            </button>
+            <!-- Create & Join grouped together -->
+            <div class="flex gap-1 rounded-xl border border-zinc-800 bg-zinc-950/80 overflow-hidden">
+              <button
+                id="btn-create-pvp"
+                type="button"
+                onclick="createLobby()"
+                class="flex-1 py-4 border-r-0 rounded-none bg-orange-500/10 text-orange-300 font-black text-sm tracking-tight hover:bg-orange-500/20 hover:text-orange-200 transition-all"
+              >
+                Create
+              </button>
+              <button
+                id="btn-join-pvp"
+                type="button"
+                onclick="toggleJoinPanel()"
+                class="flex-1 py-4 rounded-none bg-zinc-950/80 text-zinc-200 font-black text-sm tracking-tight hover:bg-zinc-800 hover:text-white transition-all"
+              >
+                Join
+              </button>
+            </div>
+          </div>
 
-            <!-- Join PVP -->
-            <button
-              id="btn-join-pvp"
-              type="button"
-              onclick="toggleJoinPanel()"
-              class="menu-card group relative overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950/80 hover:bg-zinc-900 hover:border-indigo-500/50 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_20px_40px_-10px_rgba(99,102,241,0.15)]"
-            >
-              <div class="absolute inset-y-0 left-0 w-1 bg-indigo-500"></div>
-              <div class="relative z-10 flex flex-col items-center pt-5 pb-3 gap-2">
-                <div class="w-10 h-10 rounded-xl bg-indigo-500/20 flex items-center justify-center text-indigo-400 group-hover:text-indigo-400 transition-colors">
-                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
-                  </svg>
-                </div>
-                <div class="text-center">
-                  <div class="font-bold text-white text-sm tracking-tight">Join PVP</div>
-                  <div class="text-[10px] text-zinc-500 uppercase tracking-wider mt-0.5">Enter Code</div>
-                </div>
-              </div>
-            </button>
-
+          <!-- Secondary Actions (icons only) -->
+          <div class="mt-5 flex gap-2 items-center">
             <!-- Locker -->
             <button
               id="btn-locker"
               type="button"
               onclick="showNotification('Locker coming soon', true)"
-              class="menu-card group relative overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950/80 hover:bg-zinc-900 hover:border-purple-500/50 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_20px_40px_-10px_rgba(168,85,247,0.15)]"
+              title="Locker"
+              class="group flex-1 h-11 flex items-center justify-center rounded-xl border border-zinc-800 bg-zinc-950/80 hover:bg-zinc-900 hover:border-purple-500/50 transition-all duration-200 hover:-translate-y-0.5"
             >
-              <div class="absolute inset-y-0 left-0 w-1 bg-purple-500"></div>
-              <div class="relative z-10 flex flex-col items-center pt-5 pb-3 gap-2">
-                <div class="w-10 h-10 rounded-xl bg-purple-500/20 flex items-center justify-center text-purple-400 group-hover:text-purple-400 transition-colors">
-                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4h5v11H4V4zm5 0h5v11H9V4zM4 15h5v11H4v-11zm5 0h5v11H9v-11z" />
-                  </svg>
-                </div>
-                <div class="text-center">
-                  <div class="font-bold text-white text-sm tracking-tight">Locker</div>
-                  <div class="text-[10px] text-zinc-500 uppercase tracking-wider mt-0.5">Outfit</div>
-                </div>
-              </div>
+              <svg class="w-5 h-5 text-purple-400 group-hover:text-purple-300 transition-colors" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                <path d="M12 10V9.1a2.7 2.7 0 1 1 2.7-2.7" />
+                <path d="M12 10 3.3 16.2a1.4 1.4 0 0 0 .8 2.5h15.8a1.4 1.4 0 0 0 .8-2.5L12 10Z" />
+              </svg>
             </button>
 
             <!-- Stats -->
@@ -349,20 +320,15 @@
               id="btn-stats"
               type="button"
               onclick="showNotification('Stats coming soon', true)"
-              class="menu-card group relative overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950/80 hover:bg-zinc-900 hover:border-amber-500/50 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_20px_40px_-10px_rgba(245,158,11,0.15)]"
+              title="Stats"
+              class="group flex-1 h-11 flex items-center justify-center rounded-xl border border-zinc-800 bg-zinc-950/80 hover:bg-zinc-900 hover:border-amber-500/50 transition-all duration-200 hover:-translate-y-0.5"
             >
-              <div class="absolute inset-y-0 left-0 w-1 bg-amber-500"></div>
-              <div class="relative z-10 flex flex-col items-center pt-5 pb-3 gap-2">
-                <div class="w-10 h-10 rounded-xl bg-amber-500/20 flex items-center justify-center text-amber-400 group-hover:text-amber-400 transition-colors">
-                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
-                  </svg>
-                </div>
-                <div class="text-center">
-                  <div class="font-bold text-white text-sm tracking-tight">Stats</div>
-                  <div class="text-[10px] text-zinc-500 uppercase tracking-wider mt-0.5">Career</div>
-                </div>
-              </div>
+              <svg class="w-5 h-5 text-amber-400 group-hover:text-amber-300 transition-colors" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                <path d="M4 19h16" />
+                <path d="M7 19v-5.5" />
+                <path d="M12 19V6" />
+                <path d="M17 19v-8.5" />
+              </svg>
             </button>
 
             <!-- Leaderboard -->
@@ -370,20 +336,13 @@
               id="btn-leaderboard"
               type="button"
               onclick="showNotification('Leaderboard coming soon', true)"
-              class="menu-card group relative overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950/80 hover:bg-zinc-900 hover:border-rose-500/50 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_20px_40px_-10px_rgba(244,63,94,0.15)]"
+              title="Leaderboard"
+              class="group flex-1 h-11 flex items-center justify-center rounded-xl border border-zinc-800 bg-zinc-950/80 hover:bg-zinc-900 hover:border-rose-500/50 transition-all duration-200 hover:-translate-y-0.5"
             >
-              <div class="absolute inset-y-0 left-0 w-1 bg-rose-500"></div>
-              <div class="relative z-10 flex flex-col items-center pt-5 pb-3 gap-2">
-                <div class="w-10 h-10 rounded-xl bg-rose-500/20 flex items-center justify-center text-rose-400 group-hover:text-rose-400 transition-colors">
-                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4a1 1 0 112 0v1a1 1 0 11-2 0V4zm1 4a1 1 0 100 2v1a1 1 0 100-2V9zm3-4a1 1 0 112 0v1a1 1 0 11-2 0V5zm0 4a1 1 0 100 2v1a1 1 0 100-2V9zm1 9a1 1 0 112 0v4a1 1 0 11-2 0v-4z" />
-                  </svg>
-                </div>
-                <div class="text-center">
-                  <div class="font-bold text-white text-sm tracking-tight">Leaderboard</div>
-                  <div class="text-[10px] text-zinc-500 uppercase tracking-wider mt-0.5">Rankings</div>
-                </div>
-              </div>
+              <svg class="w-5 h-5 text-rose-400 group-hover:text-rose-300 transition-colors" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                <circle cx="12" cy="9" r="5" />
+                <path d="M8.8 13 7 22l5-2.6L17 22l-1.8-9" />
+              </svg>
             </button>
 
             <!-- Settings -->
@@ -391,21 +350,13 @@
               id="btn-settings"
               type="button"
               onclick="showNotification('Settings coming soon', true)"
-              class="menu-card group relative overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950/80 hover:bg-zinc-900 hover:border-zinc-500/50 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_20px_40px_-10px_rgba(156,163,175,0.15)]"
+              title="Settings"
+              class="group flex-1 h-11 flex items-center justify-center rounded-xl border border-zinc-800 bg-zinc-950/80 hover:bg-zinc-900 hover:border-zinc-500/50 transition-all duration-200 hover:-translate-y-0.5"
             >
-              <div class="absolute inset-y-0 left-0 w-1 bg-zinc-500"></div>
-              <div class="relative z-10 flex flex-col items-center pt-5 pb-3 gap-2">
-                <div class="w-10 h-10 rounded-xl bg-zinc-500/20 flex items-center justify-center text-zinc-400 group-hover:text-zinc-400 transition-colors">
-                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                    <circle cx="12" cy="12" r="3" />
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 1v2m0 18v2M4.22 4.22l1.42 1.42m12.72 12.72 1.42 1.42M1 12h2m21 0h-2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" />
-                  </svg>
-                </div>
-                <div class="text-center">
-                  <div class="font-bold text-white text-sm tracking-tight">Settings</div>
-                  <div class="text-[10px] text-zinc-500 uppercase tracking-wider mt-0.5">Options</div>
-                </div>
-              </div>
+              <svg class="w-5 h-5 text-zinc-400 group-hover:text-zinc-300 transition-colors" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" viewBox="0 0 24 24">
+                <path d="M10.40 6.01 L10.66 2.49 L13.34 2.49 L13.60 6.01 L15.10 6.63 L17.78 4.33 L19.67 6.22 L17.37 8.90 L17.99 10.40 L21.51 10.66 L21.51 13.34 L17.99 13.60 L17.37 15.10 L19.67 17.78 L17.78 19.67 L15.10 17.37 L13.60 17.99 L13.34 21.51 L10.66 21.51 L10.40 17.99 L8.90 17.37 L6.22 19.67 L4.33 17.78 L6.63 15.10 L6.01 13.60 L2.49 13.34 L2.49 10.66 L6.01 10.40 L6.63 8.90 L4.33 6.22 L6.22 4.33 L8.90 6.63 Z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
             </button>
           </div>
 
@@ -449,7 +400,7 @@
               PVP Lobby Ready
             </h2>
             <p id="waiting-subtitle" class="text-xs text-zinc-400">
-              Share this code or invite link. Match starts automatically when Player 2 joins.
+              Share this code or invite link. The match starts automatically when your opponent joins.
             </p>
           </div>
 
@@ -497,7 +448,7 @@
               <span id="hud-room-chip" class="px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-800 font-mono text-xs font-black text-zinc-400">
                 <span id="hud-room-label">ROOM</span> <span id="hud-room-code" class="text-white">----</span>
               </span>
-              <span id="hud-player-badge" class="px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-700 font-mono text-xs font-black text-white">
+              <span id="hud-player-badge" class="inline-block max-w-[150px] truncate align-middle px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-700 font-mono text-xs font-black text-white">
                 YOU: RED
               </span>
             </div>
@@ -506,13 +457,13 @@
             <div class="flex items-center gap-3 bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-1.5">
               <div class="flex items-center gap-2">
                 <span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>
-                <span class="font-mono text-xs font-bold text-zinc-400">RED</span>
+                <span id="score-red-label" class="inline-block font-mono text-xs font-bold text-zinc-400 max-w-[110px] truncate">RED</span>
                 <span id="score-red" class="font-mono text-xl sm:text-2xl font-black text-white leading-none">0</span>
               </div>
               <span class="font-mono text-xs font-black text-zinc-600">VS</span>
               <div class="flex items-center gap-2">
                 <span id="score-blue" class="font-mono text-xl sm:text-2xl font-black text-white leading-none">0</span>
-                <span class="font-mono text-xs font-bold text-zinc-400">BLUE</span>
+                <span id="score-blue-label" class="inline-block font-mono text-xs font-bold text-zinc-400 max-w-[110px] truncate">BLUE</span>
                 <span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span>
               </div>
               <span class="hidden sm:inline-block pl-2 border-l border-zinc-800 font-mono text-[10px] font-black uppercase tracking-wider text-zinc-400">
@@ -644,13 +595,26 @@
     const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
     /**
-     * Single-Browser Identity, Cross-Tab Lock & Persistent Games Played Storage
+     * Single-Browser Identity, Cross-Tab Lock, VC Balance & Player Profile Storage
      */
     const STORAGE_KEYS = {
       browserId: 'hoopduels_browser_id_v1',
-      gamesPlayed: 'hoopduels_games_played_v1',
+      vcBalance: 'hoopduels_vc_balance_v1',
+      playerName: 'hoopduels_player_name_v1',
       activeSession: 'hoopduels_active_session_v1'
     };
+
+    // VC payouts per completed game. Kept in one place so they are easy to rebalance.
+    // Story Mode (solo vs bot) pays more; online PVP pays a smaller amount.
+    const VC_REWARDS = {
+      storyWin: 25,
+      storyLoss: 5,
+      onlineWin: 3,
+      onlineLoss: 1
+    };
+    const DEFAULT_PLAYER_NAME = 'Player 1';
+    const BOT_PLAYER_NAME = 'Cedric Coward';
+    const PLAYER_NAME_MAX = 18;
 
     const _memoryStore = {};
     const tabId = (window.crypto && crypto.randomUUID)
@@ -693,24 +657,83 @@
 
     const myBrowserId = getBrowserId();
 
-    function getGamesPlayed() {
-      const raw = parseInt(readStorage(STORAGE_KEYS.gamesPlayed) || '0', 10);
+    function getVcBalance() {
+      const raw = parseInt(readStorage(STORAGE_KEYS.vcBalance) || '0', 10);
       return Number.isFinite(raw) && raw >= 0 ? raw : 0;
     }
 
-    function renderGamesPlayed() {
-      const count = String(getGamesPlayed());
-      const homeEl = document.getElementById('home-games-played');
-      const sideEl = document.getElementById('sidebar-games-played');
+    function renderVcBalance() {
+      const count = String(getVcBalance());
+      const homeEl = document.getElementById('home-vc');
+      const sideEl = document.getElementById('sidebar-vc');
       if (homeEl) homeEl.textContent = count;
       if (sideEl) sideEl.textContent = count;
     }
 
-    function incrementGamesPlayed() {
-      const next = getGamesPlayed() + 1;
-      writeStorage(STORAGE_KEYS.gamesPlayed, next);
-      renderGamesPlayed();
-      broadcastTabMessage({ type: 'games_updated', count: next });
+    function addVc(amount) {
+      const gain = Math.max(0, Math.round(Number(amount) || 0));
+      if (!gain) return 0;
+      const next = getVcBalance() + gain;
+      writeStorage(STORAGE_KEYS.vcBalance, next);
+      renderVcBalance();
+      broadcastTabMessage({ type: 'vc_updated', balance: next });
+      return gain;
+    }
+
+    // Award VC once per completed game based on mode and outcome.
+    function awardGameVc(won) {
+      if (duel.vcAwarded) return 0;
+      duel.vcAwarded = true;
+      const amount = duel.isBotMatch
+        ? (won ? VC_REWARDS.storyWin : VC_REWARDS.storyLoss)
+        : (won ? VC_REWARDS.onlineWin : VC_REWARDS.onlineLoss);
+      return addVc(amount);
+    }
+
+    function sanitizePlayerName(value) {
+      return String(value == null ? '' : value)
+        .replace(/\s+/g, ' ')
+        .trimStart()
+        .slice(0, PLAYER_NAME_MAX);
+    }
+
+    // Returns the name shown for the local player, falling back to "Player 1".
+    function getPlayerName() {
+      const stored = sanitizePlayerName(readStorage(STORAGE_KEYS.playerName)).trim();
+      return stored || DEFAULT_PLAYER_NAME;
+    }
+
+    function onPlayerNameInput(value) {
+      const name = sanitizePlayerName(value);
+      if (name.trim()) writeStorage(STORAGE_KEYS.playerName, name.trim());
+      else removeStorage(STORAGE_KEYS.playerName);
+      updateNameLabels();
+      if (duel.phase === 'WAITING') renderWaitingScreen(duel.isHost);
+      broadcastTabMessage({ type: 'name_updated' });
+    }
+
+    function initPlayerNameInput() {
+      const input = document.getElementById('input-player-name');
+      if (!input) return;
+      const stored = sanitizePlayerName(readStorage(STORAGE_KEYS.playerName)).trim();
+      input.value = stored;
+    }
+
+    // Paint the local player's and opponent's names into the scoreboard/HUD.
+    function updateNameLabels() {
+      const myName = getPlayerName();
+      const oppName = duel.isBotMatch ? BOT_PLAYER_NAME : (duel.opponentName || 'Player 2');
+      const myColor = getMyColor();
+      const redName = myColor === 'red' ? myName : oppName;
+      const blueName = myColor === 'blue' ? myName : oppName;
+
+      const redEl = document.getElementById('score-red-label');
+      const blueEl = document.getElementById('score-blue-label');
+      if (redEl) redEl.textContent = redName.toUpperCase();
+      if (blueEl) blueEl.textContent = blueName.toUpperCase();
+
+      const badge = document.getElementById('hud-player-badge');
+      if (badge) badge.textContent = `YOU: ${myName.toUpperCase()}`;
     }
 
     const LOCK_TTL_MS = 7000;
@@ -777,15 +800,20 @@
       browserChannel.onmessage = (e) => {
         const data = e?.data;
         if (!data || data.fromTab === tabId) return;
-        if (data.type === 'games_updated') {
-          renderGamesPlayed();
+        if (data.type === 'vc_updated') {
+          renderVcBalance();
+        } else if (data.type === 'name_updated') {
+          updateNameLabels();
         }
       };
     }
 
     window.addEventListener('storage', (e) => {
-      if (e.key === STORAGE_KEYS.gamesPlayed) {
-        renderGamesPlayed();
+      if (e.key === STORAGE_KEYS.vcBalance) {
+        renderVcBalance();
+      } else if (e.key === STORAGE_KEYS.playerName) {
+        initPlayerNameInput();
+        updateNameLabels();
       }
     });
 
@@ -844,7 +872,9 @@
     const ACCEL = 1050;                         // speeding up from a standstill
     const BRAKE = 1400;                         // slowing down / stopping
     const TURN_ACCEL = 1900;                    // sharp direction changes
-    const MOVE_ACCEL = 3600;                    // skill-move bursts (crossover, spin, step-back...)
+    const MOVE_ACCEL = 3600;                    // skill-move bursts (spin, step-back, euro...)
+    const CROSSOVER_ACCEL = 1500;               // crossovers glide rather than explode
+    const FLOAT_ACCEL = 1150;                   // floaters are the softest burst
     const FACING_TURN_RATE = 15;                // rad/s body turn speed
 
     // Defense (hold K = stance, I = sprint, SPACE = steal / double-tap = block)
@@ -883,6 +913,8 @@
       channel: null,
       hadOpponent: false,
       gameCounted: false,
+      opponentName: 'Player 2',   // Synced from the peer's player_sync payload
+      vcAwarded: false,           // One VC payout per completed game
       joinedAt: 0,
 
       countdownTimer: null,
@@ -905,6 +937,7 @@
       shotClockExpired: false,
       shotClockDeadline: 0,
       lastInputAt: Date.now(),
+      prevSubPhase: 'CHECK',
       idleTimeoutHandled: false,
       pendingSwipeTimer: null,
 
@@ -1180,8 +1213,8 @@
       if (title) title.textContent = asHost ? 'PVP Lobby Ready' : "You're in the Lobby";
       if (sub) {
         sub.textContent = asHost
-          ? 'Share this code or invite link. Match starts automatically when Player 2 joins.'
-          : 'Connected as Player 2 (BLUE). Waiting for the host to start the match…';
+          ? 'Share this code or invite link. The match starts automatically when your opponent joins.'
+          : `Connected as ${getPlayerName()} (BLUE). Waiting for the host to start the match…`;
       }
       if (badge) badge.textContent = asHost ? 'Waiting for Opponent (1/2)' : 'Guest Connected (2/2)';
     }
@@ -1374,8 +1407,10 @@
       if (duel.channel) {
         const ch = duel.channel;
         duel.channel = null;
-        try { await ch.untrack(); } catch (_) {}
-        try { await sb.removeChannel(ch); } catch (_) {}
+        // Fire-and-forget cleanup: awaiting the network here could hang the teardown
+        // (leaving the match frozen), so the UI/state reset must not depend on it.
+        try { Promise.resolve(ch.untrack()).catch(() => {}); } catch (_) {}
+        try { Promise.resolve(sb.removeChannel(ch)).catch(() => {}); } catch (_) {}
       }
 
       duel.phase = 'HOME';
@@ -1385,6 +1420,8 @@
       duel.isBotMatch = false;
       duel.hadOpponent = false;
       duel.gameCounted = false;
+      duel.opponentName = 'Player 2';
+      duel.vcAwarded = false;
       duel.pendingResolution = null;
       duel.keys = { w: false, a: false, s: false, d: false, i: false, j: false, k: false, l: false, space: false };
       resetBotBrain();
@@ -1558,6 +1595,12 @@
           p.lastSyncSeq = payload.syncSeq;
         }
 
+        const opponentName = sanitizePlayerName(payload.name).trim();
+        if (opponentName && opponentName !== duel.opponentName) {
+          duel.opponentName = opponentName;
+          updateNameLabels();
+        }
+
         // Remember how fast the opponent is moving so we can glide instead of stepping at 30 Hz
         const nowMs = performance.now();
         const gap = Math.max(0.016, Math.min(0.2, (nowMs - (p.lastSyncAt || nowMs - 33)) / 1000));
@@ -1667,7 +1710,10 @@
           // at full framerate on the defender instead of snapping at 30 Hz.
           if (nb.state === 'SHOT') {
             // Never re-arm a resolved shot from a stale in-flight sync.
-            if (!b.shotResolved) Object.assign(b, nb);
+            if (!b.shotResolved) {
+              Object.assign(b, nb);
+              b.velInit = false;   // re-solve velocities from the synced arc, keep synced position
+            }
           } else if (nb.state === 'LOOSE') {
             const wasLoose = (b.state === 'LOOSE' && !b.underNet && !nb.underNet);
             if (!wasLoose || Math.hypot((nb.x || 0) - (b.x || 0), (nb.y || 0) - (b.y || 0)) > 28) {
@@ -1959,10 +2005,9 @@
       duel.phase = 'COUNTDOWN';
       duel.scores = { red: 0, blue: 0 };
 
-      if (!duel.gameCounted) {
-        duel.gameCounted = true;
-        incrementGamesPlayed();
-      }
+      duel.vcAwarded = false;
+      if (duel.isBotMatch) duel.opponentName = BOT_PLAYER_NAME;
+      updateNameLabels();
 
       const offense = startOffense === 'blue' ? 'blue' : 'red';
       setupPossession(offense);
@@ -1981,10 +2026,9 @@
         if (roomCodeEl) roomCodeEl.textContent = duel.roomCode;
       }
 
-      const badgeEl = document.getElementById('hud-player-badge');
       const hintEl = document.getElementById('countdown-role-hint');
       const myColor = duel.isHost ? 'red' : 'blue';
-      badgeEl.textContent = `YOU: ${myColor.toUpperCase()}`;
+      updateNameLabels();
       hintEl.textContent = `You are ${myColor.toUpperCase()} • ${offense === myColor ? 'Starting with the ball' : 'Checking ball first'}`;
 
       showScreen('arena-screen');
@@ -2631,6 +2675,10 @@
       b.startX = releasePos.x;
       b.startY = releasePos.y;
       b.startZ = releasePos.z;
+      b.x = releasePos.x;
+      b.y = releasePos.y;
+      b.z = releasePos.z;
+      b.velInit = false;                          // solve the launch velocity on the first step
       const aim = getShotAimPoint(p.x, p.y, made);
       b.endX = aim.x;
       b.endY = aim.y;
@@ -2694,6 +2742,7 @@
       b.state = 'SHOT';
       b.shotResolved = false;
       b.progress = 0;
+      b.velInit = false;
       b.glassHit = false;
       b.startX = rel.x;
       b.startY = rel.y;
@@ -2713,9 +2762,22 @@
     // Shared by both clients so every screen sees the same smooth ball flight
     function stepBallShot(b, dt) {
       const T = Math.max(0.05, b.duration || 0.85);
+      const z0 = (typeof b.startZ === 'number') ? b.startZ : 20;
+
+      // Initialize the launch velocity exactly once per shot, BEFORE progress advances.
+      // (Checking b.progress === 0 after incrementing never matched, leaving the shot
+      // with stale dribble/steal velocities: the ball flew off court and vanished.)
+      // Only velocities are set, so a defender re-initializing from a mid-flight
+      // snapshot keeps the synced position.
+      if (!b.velInit) {
+        b.velInit = true;
+        b.vx = (b.endX - b.startX) / T;
+        b.vy = (b.endY - b.startY) / T;
+        b.vz = (RIM_Z - z0) / T + 0.5 * GRAVITY * T;
+      }
+
       b.progress += dt / T;
       const t = Math.min(1, b.progress);
-      const z0 = (typeof b.startZ === 'number') ? b.startZ : 20;
       let x, y, z;
 
       if (b.arcMode === 'DUNK' || b.arcMode === 'LAYUP') {
@@ -2748,19 +2810,10 @@
         z = (y - screenY) / BALL_LIFT;
         b.vz = -140;                                  // arrives descending into the net
       } else {
-        // Real ballistic flight: integrate velocity with gravity and light air drag so
-        // the mid-air ball has a consistent velocity that blocks and deflections can
-        // read off directly. Launch velocity is solved so the ball arrives at rim height
-        // (RIM_Z) after T seconds for a natural rise-and-drop arc.
-        if (b.progress === 0) {
-          b.vx = (b.endX - b.startX) / T;
-          b.vy = (b.endY - b.startY) / T;
-          b.vz = (RIM_Z - z0) / T + 0.5 * GRAVITY * T;
-          b.spin = 0;
-        }
-        const airDrag = Math.exp(-1.1 * dt);
-        b.vx *= airDrag;
-        b.vy *= airDrag;
+        // Real ballistic flight: integrate velocity with gravity so the mid-air ball
+        // has a consistent velocity that blocks and deflections can read off directly.
+        // The launch velocity is solved so the ball arrives at rim height (RIM_Z) after
+        // T seconds for a natural rise-and-drop arc.
         b.vz -= GRAVITY * dt;
         x = b.x + b.vx * dt;
         y = b.y + b.vy * dt;
@@ -3133,6 +3186,8 @@
         }
         b.state = 'LOOSE';
         b.shotResolved = true;
+        b.velInit = false;
+        b.stuckFrames = 0;
         b.underNet = false;
         b.blockDead = true;
         b.blockBounceCount = 0;
@@ -3184,12 +3239,16 @@
 
       const myColor = getMyColor();
       const s = duel.scores;
-      document.getElementById('gameover-result').textContent =
-        winner === myColor ? 'YOU WIN' : 'YOU LOSE';
+      const won = winner === myColor;
+      awardGameVc(won);
+      const winnerName = won
+        ? getPlayerName()
+        : (duel.isBotMatch ? BOT_PLAYER_NAME : (duel.opponentName || 'Player 2'));
+      document.getElementById('gameover-result').textContent = won ? 'YOU WIN' : 'YOU LOSE';
       document.getElementById('gameover-score').textContent =
         `RED ${s.red} — ${s.blue} BLUE`;
       document.getElementById('gameover-note').textContent =
-        `${winner.toUpperCase()} STARTS WITH THE BALL`;
+        `${winnerName.toUpperCase()} STARTS WITH THE BALL`;
 
       duel.rematch.myChoice = null;
       duel.rematch.oppChoice = null;
@@ -3264,7 +3323,7 @@
         || (duel.scores.red > duel.scores.blue ? 'red'
           : duel.scores.blue > duel.scores.red ? 'blue' : 'red');
       hideGameOver();
-      duel.gameCounted = false;      // count the rematch as a new game
+      duel.vcAwarded = false;        // a rematch is a fresh paid game
       startCountdownSequence(winner);
     }
 
@@ -3285,21 +3344,27 @@
 
       function loop(now) {
         if (duel.phase !== 'PLAYING' && duel.phase !== 'GAME_OVER') return;
-        if (duel.phase === 'PLAYING' && checkIdleTimeout()) return;
 
         const dt = Math.min(0.05, (now - duel.lastFrameTime) / 1000);
         duel.lastFrameTime = now;
 
-        if (duel.phase === 'PLAYING' && tickShotClock()) {
+        // One bad frame must never kill the animation loop (which would freeze the match
+        // with the ball stranded). Log and keep going; tickShotClock may resolve state.
+        try {
+          if (duel.phase === 'PLAYING' && !checkIdleTimeout()) {
+            if (!(duel.phase === 'PLAYING' && tickShotClock())) {
+              updateSimulation(dt, now);
+            }
+          }
           drawArena();
-          duel.rafId = requestAnimationFrame(loop);
-          return;
+        } catch (err) {
+          console.error('Gameplay frame error:', err);
         }
 
-        updateSimulation(dt, now);
-        drawArena();
-
-        duel.rafId = requestAnimationFrame(loop);
+        // Keep scheduling while the match is active; teardown changes the phase.
+        if (duel.phase === 'PLAYING' || duel.phase === 'GAME_OVER') {
+          duel.rafId = requestAnimationFrame(loop);
+        }
       }
 
       duel.rafId = requestAnimationFrame(loop);
@@ -3309,6 +3374,22 @@
       if (duel.idleTimeoutHandled || duel.phase !== 'PLAYING') return duel.idleTimeoutHandled;
 
       const now = Date.now();
+      // Input is only expected during live play. Callouts, checks and shot animations
+      // are hands-off, so they must not count as idling (a block sequence alone runs ~5s).
+      if (duel.subPhase !== 'LIVE') {
+        duel.lastInputAt = now;
+        duel.prevSubPhase = duel.subPhase;
+        return false;
+      }
+      if (duel.prevSubPhase !== 'LIVE') {
+        // Entering live play starts a fresh idle window for both sides. Without this,
+        // idle time accumulated during the lobby/countdown would instantly kick a match.
+        duel.lastInputAt = now;
+        const peer = duel.players[getOppColor()];
+        peer.idleMs = 0;
+        peer.lastActivitySyncAt = performance.now();
+      }
+      duel.prevSubPhase = duel.subPhase;
       if (Object.values(duel.keys).some(Boolean)) duel.lastInputAt = now;
       const localIdleMs = Math.max(0, now - duel.lastInputAt);
       if (localIdleMs >= IDLE_TIMEOUT_MS) {
@@ -3905,9 +3986,21 @@
           me.airVx *= drag;
           me.airVy *= drag;
         } else {
-          const accel = burst ? MOVE_ACCEL : (sprintHeld ? ACCEL * 0.72 : ACCEL);
-          const brake = burst ? MOVE_ACCEL : BRAKE;
-          steerVelocity(me, moveVx, moveVy, dt, accel, brake, burst ? MOVE_ACCEL : TURN_ACCEL);
+          let steerAccel = burst ? MOVE_ACCEL : (sprintHeld ? ACCEL * 0.72 : ACCEL);
+          let steerBrake = burst ? MOVE_ACCEL : BRAKE;
+          let steerTurn = burst ? MOVE_ACCEL : TURN_ACCEL;
+          // Crossovers and float dribbles are gliding changes of direction, not
+          // explosive bursts: cap their acceleration so they ramp up smoothly.
+          if (me.moveType === 'crossover') {
+            steerAccel = CROSSOVER_ACCEL;
+            steerBrake = BRAKE;
+            steerTurn = TURN_ACCEL;
+          } else if (me.moveType === 'float') {
+            steerAccel = FLOAT_ACCEL;
+            steerBrake = BRAKE;
+            steerTurn = TURN_ACCEL;
+          }
+          steerVelocity(me, moveVx, moveVy, dt, steerAccel, steerBrake, steerTurn);
         }
         me.x += me.vx * dt;
         me.y += me.vy * dt;
@@ -4116,7 +4209,19 @@
           }
         } else if (b.state === 'SHOT') {
           stepBallShot(b, dt);
-          if (b.progress >= 1) finalizeShotFlight();
+          if (b.progress >= 1) {
+            finalizeShotFlight();
+            // Watchdog: a shot that has finished its flight but was already marked
+            // resolved can otherwise wedge the match in POPUP forever with no ball.
+            b.stuckFrames = (b.state === 'SHOT') ? (b.stuckFrames || 0) + 1 : 0;
+            if (b.state === 'SHOT' && b.stuckFrames > 45) {
+              b.shotResolved = false;
+              b.shotMade = false;
+              finalizeShotFlight();
+            }
+          } else {
+            b.stuckFrames = 0;
+          }
         } else if (b.state === 'NET_DROP') {
           stepNetDrop(b, dt);
         } else if (b.state === 'LOOSE' || b.state === 'NET_BOUNCE') {
@@ -4228,7 +4333,10 @@
           payload: {
             syncSeq: duel.playerSyncSeq,
             color: myColor,
-            idleMs: Math.max(0, Date.now() - duel.lastInputAt),
+            name: getPlayerName(),
+            // Only report idle time during an active match; lobby/countdown time is
+            // not "idling" and must not leak into the opponent's timeout estimate.
+            idleMs: duel.phase === 'PLAYING' ? Math.max(0, Date.now() - duel.lastInputAt) : 0,
             x: Math.round(me.x * 10) / 10,
             y: Math.round(me.y * 10) / 10,
             facing: Math.round(me.facing * 100) / 100,
@@ -5105,7 +5213,9 @@
      * Initialize Saved Stats & Auto-Join if Opened via ?room=XXXX Invite Link
      */
     window.addEventListener('DOMContentLoaded', () => {
-      renderGamesPlayed();
+      renderVcBalance();
+      initPlayerNameInput();
+      updateNameLabels();
       const urlCode = new URLSearchParams(window.location.search).get('room');
       if (urlCode && /^[A-Za-z0-9]{4}$/.test(urlCode.trim())) {
         if (isAnotherTabActiveInBrowser()) {
