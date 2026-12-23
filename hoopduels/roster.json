@@ -16,13 +16,13 @@
       "block": 0,
       "strength": 1,
       "speed": 6,
-      "agility": 8,
+      "agility": 6,
       "vertical": 15,
       "stamina": 3
     },
     "tendencies": {
       "layupDunk": 40,
-      "midThree": 85,
+      "midThree": 80,
       "postHandle": 97,
       "contactFade": 50,
       "lefty": false,

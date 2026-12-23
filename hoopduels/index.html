@@ -1167,20 +1167,6 @@
             </div>
           </div>
 
-          <!-- Compact Controls Reference Strip -->
-          <div class="w-full max-w-[780px] bg-zinc-900 border border-zinc-800 rounded-2xl px-4 py-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 font-mono text-[11px] text-zinc-400">
-            <span><strong class="text-white">WASD</strong> Move</span>
-            <span><strong class="text-white">J / L</strong> Cross / Float</span>
-            <span><strong class="text-white">2×J / 2×L</strong> Spin (Left / Right)</span>
-            <span><strong class="text-white">Hold I / 2×I</strong> Sprint / Contact</span>
-            <span><strong class="text-white">Hold K / 2×K</strong> Post Up / Stepback</span>
-            <span><strong class="text-white">SPACE</strong> Shot Meter</span>
-            <span><strong class="text-white">Sprint to rim + SPACE</strong> Layup / Dunk</span>
-            <span><strong class="text-white">Hold K (defense)</strong> Stance</span>
-            <span><strong class="text-white">SPACE (defense)</strong> Steal / 2× Block</span>
-            <span><strong class="text-white">10 SEC</strong> Shot Clock</span>
-          </div>
-
         </section>
 
       </main>
@@ -3049,8 +3035,10 @@
       const reference = `<div class="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-3">
         <div class="mb-2 text-center text-[9px] font-black uppercase tracking-[0.25em] text-zinc-400">Controls Reference</div>
         <div class="space-y-1.5">
-          ${refRow('Offense', `${keycapChip(off.w)}${keycapChip(off.a)}${keycapChip(off.s)}${keycapChip(off.d)} Move ${keycapChip(off.i)} Sprint ${keycapChip(off.j)}${keycapChip(off.l)} Hands ${keycapChip(off.k)} Post ${keycapChip(off.space)} Shoot`)}
-          ${refRow('Defense', `${keycapChip(defB.w)}${keycapChip(defB.a)}${keycapChip(defB.s)}${keycapChip(defB.d)} Move ${keycapChip(defB.i)} Sprint ${keycapChip(defB.k)} Stance ${keycapChip(defB.space)} Steal`)}
+          ${refRow('Offense', `${keycapChip(off.w)}${keycapChip(off.a)}${keycapChip(off.s)}${keycapChip(off.d)} Move · ${keycapChip(off.i)} Sprint · ${keycapChip(off.j)}${keycapChip(off.l)} Hands · ${keycapChip(off.k)} Post · ${keycapChip(off.space)} Shoot`)}
+          ${refRow('Off. 2×', `${keycapChip(off.j)}${keycapChip(off.l)} Spin · ${keycapChip(off.i)} Contact · ${keycapChip(off.k)} Stepback · ${keycapChip(off.space)} Forced Dunk`)}
+          ${refRow('Defense', `${keycapChip(defB.w)}${keycapChip(defB.a)}${keycapChip(defB.s)}${keycapChip(defB.d)} Move · ${keycapChip(defB.i)} Sprint · ${keycapChip(defB.k)} Stance · ${keycapChip(defB.space)} Steal`)}
+          ${refRow('Def. 2×', `${keycapChip(defB.space)} Block`)}
           ${refRow('Ability', `${keycapChip(bindings.ability)} Use`)}
         </div>
       </div>`;
