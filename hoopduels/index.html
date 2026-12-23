@@ -4589,12 +4589,15 @@
       const rewardEl = document.getElementById('story-detail-reward');
       if (rewardEl) {
         if (unlocked) {
-          const packLabel = opp.level % 2 === 0 ? 'Abilities Pack' : 'Badges Pack';
           const first = isFirstStoryWin(storySelectedIndex);
           const multiplier = first ? (isBossStage ? 3 : 2) : 1;
           const vcAmount = opp.reward * multiplier;
-          const vcColor = isBossStage ? 'text-purple-400' : (first ? 'text-yellow-400' : 'text-zinc-400');
-          rewardEl.innerHTML = `<span class="${vcColor}">${vcAmount} VC</span> + <span class="text-zinc-400">${packLabel}</span>`;
+          const vcColor = first ? (isBossStage ? 'text-purple-400' : 'text-yellow-400') : 'text-zinc-400';
+          const packName = opp.level % 2 === 0 ? 'Abilities' : 'Badges';
+          // A repeat win is VC only - the pack is a first-win reward.
+          rewardEl.innerHTML = first
+            ? `<span class="${vcColor}">${vcAmount} VC</span> and <span class="text-zinc-400">${isBossStage ? `${packName}+` : `${packName} Pack`}</span>`
+            : `<span class="${vcColor}">${vcAmount} VC</span>`;
         } else {
           rewardEl.textContent = '';
         }

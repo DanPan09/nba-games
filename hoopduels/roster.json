@@ -325,7 +325,7 @@
     "wingspanInches": 75,
     "weightLb": 185,
     "attributes": {
-      "finishing": 6,
+      "finishing":7,
       "midRange": 7,
       "threePointer": 6,
       "ballHandling": 14,
@@ -334,7 +334,7 @@
       "strength": 0,
       "speed": 15,
       "agility": 14,
-      "vertical": 5,
+      "vertical": 6,
       "stamina": 8
     },
     "tendencies": {
@@ -370,7 +370,7 @@
     "weightLb": 207,
     "attributes": {
       "finishing": 7,
-      "midRange": 6,
+      "midRange": 8,
       "threePointer": 5,
       "ballHandling": 6,
       "steal": 2,
@@ -383,8 +383,8 @@
     },
     "tendencies": {
       "layupDunk": 60,
-      "midThree": 50,
-      "postHandle": 35,
+      "midThree": 35,
+      "postHandle": 40,
       "contactFade": 50,
       "lefty": false,
       "allow": 5
@@ -404,14 +404,14 @@
     "wingspanInches": 75,
     "weightLb": 220,
     "attributes": {
-      "finishing": 6,
+      "finishing": 7,
       "midRange": 5,
-      "threePointer": 8,
+      "threePointer": 9,
       "ballHandling": 5,
-      "steal": 9,
+      "steal": 12,
       "block": 3,
-      "strength": 12,
-      "speed": 4,
+      "strength": 13,
+      "speed": 7,
       "agility": 4,
       "vertical": 4,
       "stamina": 8
@@ -427,5 +427,163 @@
     "reward": 160,
     "badges": [],
     "abilities": {}
+  },
+  {
+    "name": "Han Sun",
+    "country": "CHN",
+    "level": 12,
+    "playstyle": "Crafty Big",
+    "heightInches": 85,
+    "wingspanInches": 84,
+    "weightLb": 270,
+    "attributes": {
+      "finishing": 10,
+      "midRange": 1,
+      "threePointer": 6,
+      "ballHandling": 6,
+      "steal": 2,
+      "block": 4,
+      "strength": 11,
+      "speed": 2,
+      "agility": 7,
+      "vertical": 2,
+      "stamina": 4
+    },
+    "tendencies": {
+      "layupDunk": 25,
+      "midThree": 95,
+      "postHandle": 50,
+      "contactFade": 50,
+      "lefty": false,
+      "allow": 7
+    },
+    "reward": 175,
+    "badges": [
+      {
+        "name": "bruiser",
+        "level": 2
+      }
+    ],
+    "abilities": {}
+  },
+  {
+    "name": "Leonardo",
+    "country": "CAN",
+    "level": 13,
+    "playstyle": "Lanky Wing",
+    "heightInches": 82,
+    "wingspanInches": 84,
+    "weightLb": 220,
+    "attributes": {
+      "finishing": 13,
+      "midRange": 4,
+      "threePointer": 4,
+      "ballHandling": 3,
+      "steal": 8,
+      "block": 7,
+      "strength": 5,
+      "speed": 9,
+      "agility": 8,
+      "vertical": 9,
+      "stamina": 8
+    },
+    "tendencies": {
+      "layupDunk": 10,
+      "midThree": 75,
+      "postHandle": 80,
+      "contactFade": 50,
+      "lefty": false,
+      "allow": 3
+    },
+    "reward": 195,
+    "badges": [
+      {
+        "name": "acrobat",
+        "level": 3
+      }
+    ],
+    "abilities": {
+      "rocketboost": 2
+    }
+  },
+  {
+    "name": "Bridget",
+    "country": "USA",
+    "level": 14,
+    "playstyle": "BOSS",
+    "heightInches": 79,
+    "wingspanInches": 79,
+    "weightLb": 225,
+    "attributes": {
+      "finishing": 13,
+      "midRange": 7,
+      "threePointer": 8,
+      "ballHandling": 6,
+      "steal": 4,
+      "block": 3,
+      "strength": 9,
+      "speed": 6,
+      "agility": 5,
+      "vertical": 14,
+      "stamina": 7
+    },
+    "tendencies": {
+      "layupDunk": 85,
+      "midThree": 55,
+      "postHandle": 30,
+      "contactFade": 65,
+      "lefty": true,
+      "allow": 4.5
+    },
+    "reward": 215,
+    "badges": [
+      {
+        "name": "acrobat",
+        "level": 5
+      }
+    ],
+    "abilities": {
+      "hothand": 2
+    }
+  },
+  {
+    "name": "Great Barrier Thief",
+    "country": "AUS",
+    "level": 15,
+    "playstyle": "Pickpocket",
+    "heightInches": 79,
+    "wingspanInches": 82,
+    "weightLb": 199,
+    "attributes": {
+      "finishing": 11,
+      "midRange": 5,
+      "threePointer": 2,
+      "ballHandling": 8,
+      "steal": 20,
+      "block": 2,
+      "strength": 5,
+      "speed": 9,
+      "agility": 8,
+      "vertical": 6,
+      "stamina": 8
+    },
+    "tendencies": {
+      "layupDunk": 25,
+      "midThree": 55,
+      "postHandle": 85,
+      "contactFade": 65,
+      "lefty": false,
+      "allow": 3
+    },
+    "reward": 235,
+    "badges": [
+      {
+        "name": "bulldozer",
+        "level": 2
+      }
+    ],
+    "abilities": {
+      "rocketboost": 3
+    }
   }
 ]
