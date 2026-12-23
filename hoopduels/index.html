@@ -1103,7 +1103,7 @@
               <div id="ability-hud-icon" class="relative w-14 h-14 rounded-full border-2 border-white/70 bg-zinc-900 transition">
                 <img id="ability-hud-img" src="" alt="" class="absolute inset-0 h-full w-full object-contain p-1.5" />
                 <div id="ability-hud-timer" class="absolute inset-0 hidden items-center justify-center bg-zinc-950/65 font-mono text-[13px] font-black text-white"></div>
-                <div class="absolute bottom-0 right-0 w-5 h-5 rounded-full bg-white text-zinc-950 text-[10px] font-black flex items-center justify-center border border-zinc-950">U</div>
+                <div id="ability-hud-key" class="absolute bottom-0 right-0 min-w-5 h-5 px-0.5 rounded-full bg-white text-zinc-950 text-[10px] font-black flex items-center justify-center border border-zinc-950">U</div>
               </div>
             </div>
 
@@ -1116,7 +1116,7 @@
                 3
               </div>
               <div id="countdown-role-hint" class="mt-3 px-3.5 py-1 rounded-full bg-zinc-900 border border-zinc-700 text-xs font-bold text-zinc-200">
-                WASD Move • IJKL Dribble • SPACE Shoot
+                Get Ready
               </div>
             </div>
 
@@ -2456,6 +2456,8 @@
       hud.classList.remove('hidden');
       const img = document.getElementById('ability-hud-img');
       if (img && img.getAttribute('src') !== def.icon) img.setAttribute('src', def.icon);
+      const keyEl = document.getElementById('ability-hud-key');
+      if (keyEl) keyEl.textContent = formatKeyLabel(readControlBindings().ability);
       const now = performance.now();
       const remaining = Math.max(0, ((ability.readyAt || 0) - now) / 1000);
       // Unusable (e.g. on defense) is displayed like a cooldown.
@@ -2808,6 +2810,13 @@
     const CONTROL_ACTIONS = Object.freeze(['w', 'a', 's', 'd', 'i', 'j', 'k', 'l', 'space']);
     // WASD movement is fixed and can't be rebound.
     const LOCKED_CONTROL_ACTIONS = Object.freeze(['w', 'a', 's', 'd']);
+
+    // Defense has no use for J/L, so they're locked there too.
+    function isControlLocked(mode, action) {
+      if (LOCKED_CONTROL_ACTIONS.includes(action)) return true;
+      if (mode === 'defense' && (action === 'j' || action === 'l')) return true;
+      return false;
+    }
     const DEFAULT_CONTROL_BINDINGS = Object.freeze({
       offense: Object.freeze({ w: 'KeyW', a: 'KeyA', s: 'KeyS', d: 'KeyD', i: 'KeyI', j: 'KeyJ', k: 'KeyK', l: 'KeyL', space: 'Space' }),
       defense: Object.freeze({ w: 'KeyW', a: 'KeyA', s: 'KeyS', d: 'KeyD', i: 'KeyI', j: 'KeyJ', k: 'KeyK', l: 'KeyL', space: 'Space' }),
@@ -2950,7 +2959,7 @@
     }
 
     function startKeyCapture(mode, action) {
-      if (mode !== 'ability' && LOCKED_CONTROL_ACTIONS.includes(action)) return;
+      if (mode !== 'ability' && isControlLocked(mode, action)) return;
       controlCapture = { mode, action };
       renderControlsSettings();
     }
@@ -3006,7 +3015,7 @@
           </div>
           <div class="flex flex-col items-center gap-1">
             ${keycap(mode, 'i', CONTROL_LABELS[mode].i, false)}
-            <div class="flex gap-1">${keycap(mode, 'j', CONTROL_LABELS[mode].j, false)}${keycap(mode, 'k', CONTROL_LABELS[mode].k, false)}${keycap(mode, 'l', CONTROL_LABELS[mode].l, false)}</div>
+            <div class="flex gap-1">${keycap(mode, 'j', CONTROL_LABELS[mode].j, isControlLocked(mode, 'j'))}${keycap(mode, 'k', CONTROL_LABELS[mode].k, isControlLocked(mode, 'k'))}${keycap(mode, 'l', CONTROL_LABELS[mode].l, isControlLocked(mode, 'l'))}</div>
           </div>
         </div>
         <div class="mt-2 flex justify-center">${keycap(mode, 'space', CONTROL_LABELS[mode].space, false)}</div>
@@ -3027,7 +3036,22 @@
           </div>
         </div>`;
       };
-      list.innerHTML = pad('offense', 'Offense') + pad('defense', 'Defense') + abilityCap();
+      const keycapChip = (code) => `<span class="rounded border border-zinc-700 bg-zinc-900 px-1 py-0.5 font-mono text-[9px] font-black uppercase text-white">${formatKeyLabel(code)}</span>`;
+      const refRow = (label, html) => `<div class="flex items-start gap-2">
+        <span class="w-14 shrink-0 text-[8px] font-black uppercase tracking-wider text-zinc-500">${label}</span>
+        <span class="flex flex-wrap items-center gap-1 text-[8px] font-bold uppercase tracking-wider text-zinc-500">${html}</span>
+      </div>`;
+      const off = bindings.offense;
+      const defB = bindings.defense;
+      const reference = `<div class="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-3">
+        <div class="mb-2 text-center text-[9px] font-black uppercase tracking-[0.25em] text-zinc-400">Controls Reference</div>
+        <div class="space-y-1.5">
+          ${refRow('Offense', `${keycapChip(off.w)}${keycapChip(off.a)}${keycapChip(off.s)}${keycapChip(off.d)} Move ${keycapChip(off.i)} Sprint ${keycapChip(off.j)}${keycapChip(off.l)} Hands ${keycapChip(off.k)} Post ${keycapChip(off.space)} Shoot`)}
+          ${refRow('Defense', `${keycapChip(defB.w)}${keycapChip(defB.a)}${keycapChip(defB.s)}${keycapChip(defB.d)} Move ${keycapChip(defB.i)} Sprint ${keycapChip(defB.k)} Stance ${keycapChip(defB.space)} Steal`)}
+          ${refRow('Ability', `${keycapChip(bindings.ability)} Use`)}
+        </div>
+      </div>`;
+      list.innerHTML = pad('offense', 'Offense') + pad('defense', 'Defense') + abilityCap() + reference;
     }
 
     function renderShop() {
@@ -5456,6 +5480,8 @@
           // In the post, J/L switch the ball hand instead of crossing over. The
           // body makes one half turn around the back, away from the defender.
           const prevHand = p.ballHand;
+          p.postHandPrev = prevHand;
+          p.postHandTapAt = performance.now();
           p.ballHand = key === 'j' ? 'L' : 'R';
           if (prevHand !== p.ballHand) {
             const opp = duel.players[p.color === 'red' ? 'blue' : 'red'];
@@ -5476,6 +5502,16 @@
           return;
         }
         if (isDoubleTap) {
+          // The first tap of the double already ran a crossover / post hand switch:
+          // undo it so the spin's own midway crossover is the only one.
+          if (p.moveType === 'crossover' && p.crossFromHand) {
+            p.ballHand = p.crossFromHand;
+          }
+          p.crossFromHand = null;
+          if (p.postHandPrev && (performance.now() - (p.postHandTapAt || 0)) <= DOUBLE_TAP_MS) {
+            p.ballHand = p.postHandPrev;
+          }
+          p.postHandPrev = null;
           if (p.postUp) {
             // Post drop-step: a tight pivot around the defender that gathers the ball.
             p.moveType = 'dropstep';
@@ -5483,8 +5519,10 @@
             p.moveTimer = p.moveDuration;
             p.moveProgress = 0;
             p.spinAngle = 0;
+            p.spinCrossed = false;
             p.spinBaseFacing = p.facing;
-            p.spinSign = dirSign === -1 ? 1 : -1;
+            // Only opposite-side spins: right hand turns clockwise, left counter.
+            p.spinSign = p.ballHand === 'R' ? 1 : -1;
             // Diagonal forward drive: always toward the rim plus a lateral swerve,
             // so it never depends on which way the post shield happens to face.
             const toRimX = HOOP_X - p.x;
@@ -5510,9 +5548,11 @@
           p.spinAngle = 0;
           p.spinCrossed = false;
           p.spinBaseFacing = p.facing;
-          // Canvas angles grow clockwise: a left spin turns clockwise (+), a right
-          // spin turns counterclockwise (-).
-          p.spinSign = dirSign === -1 ? 1 : -1;
+          // Only opposite-side spins: right hand turns clockwise (+), left hand
+          // turns counter-clockwise (-). The button on the spin side goes at the
+          // rim; the other button is a spin back, away from it diagonally.
+          p.spinSign = p.ballHand === 'R' ? 1 : -1;
+          const driveSign = dirSign === -p.spinSign ? 1 : -1;
           const sprinting = keys.i && !keys.k;
           const curSpeed = Math.hypot(p.vx, p.vy);
           if (sprinting && curSpeed > 40) {
@@ -5527,12 +5567,21 @@
             p.moveDirX = p.spinMomentumX / curSpeed;
             p.moveDirY = p.spinMomentumY / curSpeed;
           } else {
-            // Standing spin: half turn that carries the player diagonally forward.
+            // Standing spin: diagonal, toward the rim on the spin side or away
+            // from it on the other button.
             p.spinMomentum = false;
             p.spinMomentumX = 0;
             p.spinMomentumY = 0;
-            const sx = dirSign * basis.rx + 0.9 * basis.fx;
-            const sy = dirSign * basis.ry + 0.9 * basis.fy;
+            const toRimX = HOOP_X - p.x;
+            const toRimY = HOOP_Y - p.y;
+            const rimLen = Math.hypot(toRimX, toRimY) || 1;
+            const ux = toRimX / rimLen;
+            const uy = toRimY / rimLen;
+            // Both buttons carry you to the same side (left for a clockwise
+            // spin), only the forward/back part differs.
+            const lateralSign = -p.spinSign;
+            const sx = lateralSign * -uy + driveSign * ux;
+            const sy = lateralSign * ux + driveSign * uy;
             const sLen = Math.hypot(sx, sy) || 1;
             p.moveDirX = sx / sLen;
             p.moveDirY = sy / sLen;
@@ -6722,7 +6771,13 @@
           // An open dunk is automatic; a dunk forced through a tight contest can
           // rim out.
           const dunkOpen = getDunkOpenness(p, def);
-          const dunkMake = Math.max(0.4, Math.min(0.98, 0.5 + dunkOpen * 0.48));
+          // Contact matters: if the defender isn't actually contesting (no jump,
+          // no stance), a hard dunk is barely penalized.
+          const activelyContesting = (def.blockTimer || 0) > 0
+            || (def.jumpZ || 0) > 4 || def.defStance;
+          const dunkMake = activelyContesting
+            ? Math.max(0.35, Math.min(0.95, 0.45 + dunkOpen * 0.5))
+            : Math.max(0.8, Math.min(0.99, 0.85 + dunkOpen * 0.14));
           const boardBlockedDunk = isUnderOrBehindBackboard(p.x, p.y);
           if (boardBlockedDunk) duel.fx.glass = 0.22;
           beginFinishRelease(p, boardBlockedDunk ? false : Math.random() < dunkMake);
@@ -9112,8 +9167,14 @@
               }
             } else if (me.moveType === 'dropstep') {
               // Tight post pivot around the defender.
-              // Half turn, staying in the post.
+              // Half turn, staying in the post - the ball also switches hands
+              // halfway through.
               me.spinAngle = progress * Math.PI * (me.spinSign || 1);
+              if (progress >= 0.5 && !me.spinCrossed) {
+                me.spinCrossed = true;
+                me.crossFromHand = me.ballHand;
+                me.ballHand = me.ballHand === 'L' ? 'R' : 'L';
+              }
               moveVx = me.moveDirX * 150 * ankleScale;
               moveVy = me.moveDirY * 150 * ankleScale;
             } else if (me.moveType === 'contact') {
@@ -9141,6 +9202,7 @@
                 moveVx = 0;
                 moveVy = 0;
               }
+              if (finishedMove === 'crossover') me.crossFromHand = null;
             }
           }
 
@@ -10146,6 +10208,17 @@
           12,
           (leftHand.raise + rightHand.raise) * 0.5
         );
+      }
+
+      // Spin: the ball crosses over midway through the turn.
+      if ((player.moveType === 'spin' || player.moveType === 'dropstep') && player.crossFromHand
+        && player.crossFromHand !== player.ballHand) {
+        const t = Math.min(1, Math.max(0, (player.moveProgress - 0.5) / 0.3));
+        const oldHand = getArmJoints(player, player.crossFromHand);
+        const bx = oldHand.handX + (activeHand.handX - oldHand.handX) * t;
+        const by = oldHand.handY + (activeHand.handY - oldHand.handY) * t;
+        const bz = Math.abs(Math.cos(t * Math.PI)) * 16;
+        return at(bx, by, bz);
       }
 
       // Crossover sweep between old hand and new hand
