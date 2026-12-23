@@ -1,0 +1,431 @@
+[
+  {
+    "name": "Brownie",
+    "country": "USA",
+    "level": 1,
+    "playstyle": "Small Guard",
+    "heightInches": 73,
+    "wingspanInches": 74,
+    "weightLb": 190,
+    "attributes": {
+      "finishing": 2,
+      "midRange": 1,
+      "threePointer": 1,
+      "ballHandling": 2,
+      "steal": 3,
+      "block": 0,
+      "strength": 1,
+      "speed": 6,
+      "agility": 10,
+      "vertical": 15,
+      "stamina": 3
+    },
+    "tendencies": {
+      "layupDunk": 40,
+      "midThree": 85,
+      "postHandle": 97,
+      "contactFade": 50,
+      "lefty": false,
+      "allow": 2.5
+    },
+    "reward": 30,
+    "badges": [
+      {
+        "name": "acrobat",
+        "level": 1
+      }
+    ],
+    "abilities": {}
+  },
+  {
+    "name": "Tennisis",
+    "country": "GRE",
+    "level": 2,
+    "playstyle": "All-Rounder",
+    "heightInches": 78,
+    "wingspanInches": 80,
+    "weightLb": 220,
+    "attributes": {
+      "finishing": 4,
+      "midRange": 3,
+      "threePointer": 3,
+      "ballHandling": 1,
+      "steal": 3,
+      "block": 1,
+      "strength": 8,
+      "speed": 4,
+      "agility": 3,
+      "vertical": 9,
+      "stamina": 1
+    },
+    "tendencies": {
+      "layupDunk": 50,
+      "midThree": 50,
+      "postHandle": 50,
+      "contactFade": 10,
+      "lefty": false,
+      "allow": 3.5
+    },
+    "reward": 40,
+    "badges": [
+      {
+        "name": "bulldozer",
+        "level": 1
+      }
+    ],
+    "abilities": {
+      "rocketboost": 1
+    }
+  },
+  {
+    "name": "Krillion",
+    "country": "FRA",
+    "level": 3,
+    "playstyle": "Shifty Guard",
+    "heightInches": 76,
+    "wingspanInches": 76,
+    "weightLb": 200,
+    "attributes": {
+      "finishing": 2,
+      "midRange": 2,
+      "threePointer": 2,
+      "ballHandling": 8,
+      "steal": 0,
+      "block": 0,
+      "strength": 1,
+      "speed": 4,
+      "agility": 10,
+      "vertical": 4,
+      "stamina": 2
+    },
+    "tendencies": {
+      "layupDunk": 5,
+      "midThree": 50,
+      "postHandle": 100,
+      "contactFade": 75,
+      "lefty": true,
+      "allow": 3
+    },
+    "reward": 50,
+    "badges": [
+      {
+        "name": "ankle breaker",
+        "level": 2
+      }
+    ],
+    "abilities": {}
+  },
+  {
+    "name": "Portal",
+    "country": "AUT",
+    "level": 4,
+    "playstyle": "BOSS",
+    "heightInches": 84,
+    "wingspanInches": 86,
+    "weightLb": 255,
+    "attributes": {
+      "finishing": 12,
+      "midRange": 0,
+      "threePointer": 0,
+      "ballHandling": 0,
+      "steal": 1,
+      "block": 4,
+      "strength": 12,
+      "speed": 0,
+      "agility": 3,
+      "vertical": 1,
+      "stamina": 0
+    },
+    "tendencies": {
+      "layupDunk": 75,
+      "midThree": 10,
+      "postHandle": 0,
+      "contactFade": 0,
+      "lefty": false,
+      "allow": 6
+    },
+    "reward": 80,
+    "badges": [
+      {
+        "name": "bruiser",
+        "level": 3
+      },
+      {
+        "name": "bulldozer",
+        "level": 1
+      }
+    ],
+    "abilities": {}
+  },
+  {
+    "name": "Trench Jr.",
+    "country": "USA",
+    "level": 5,
+    "playstyle": "Shooter",
+    "heightInches": 77,
+    "wingspanInches": 79,
+    "weightLb": 200,
+    "attributes": {
+      "finishing": 1,
+      "midRange": 3,
+      "threePointer": 11,
+      "ballHandling": 3,
+      "steal": 1,
+      "block": 0,
+      "strength": 4,
+      "speed": 4,
+      "agility": 2,
+      "vertical": 3,
+      "stamina": 7
+    },
+    "tendencies": {
+      "layupDunk": 20,
+      "midThree": 92,
+      "postHandle": 90,
+      "contactFade": 80,
+      "lefty": false,
+      "allow": 4.5
+    },
+    "reward": 60,
+    "badges": [
+      {
+        "name": "deadeye",
+        "level": 1
+      }
+    ],
+    "abilities": {
+      "hothand": 2
+    }
+  },
+  {
+    "name": "Fluffy",
+    "country": "AUS",
+    "level": 6,
+    "playstyle": "Athletic Finisher",
+    "heightInches": 80,
+    "wingspanInches": 81,
+    "weightLb": 200,
+    "attributes": {
+      "finishing": 11,
+      "midRange": 2,
+      "threePointer": 2,
+      "ballHandling": 1,
+      "steal": 2,
+      "block": 2,
+      "strength": 3,
+      "speed": 6,
+      "agility": 4,
+      "vertical": 12,
+      "stamina": 10
+    },
+    "tendencies": {
+      "layupDunk": 85,
+      "midThree": 50,
+      "postHandle": 80,
+      "contactFade": 5,
+      "lefty": false,
+      "allow": 4
+    },
+    "reward": 75,
+    "badges": [
+      {
+        "name": "acrobat",
+        "level": 3
+      }
+    ],
+    "abilities": {}
+  },
+  {
+    "name": "Connect",
+    "country": "USA",
+    "level": 7,
+    "playstyle": "Shooter",
+    "heightInches": 78,
+    "wingspanInches": 78,
+    "weightLb": 215,
+    "attributes": {
+      "finishing": 2,
+      "midRange": 7,
+      "threePointer": 8,
+      "ballHandling": 3,
+      "steal": 1,
+      "block": 0,
+      "strength": 2,
+      "speed": 2,
+      "agility": 4,
+      "vertical": 2,
+      "stamina": 4
+    },
+    "tendencies": {
+      "layupDunk": 20,
+      "midThree": 60,
+      "postHandle": 95,
+      "contactFade": 90,
+      "lefty": false,
+      "allow": 5
+    },
+    "reward": 90,
+    "badges": [
+      {
+        "name": "deadeye",
+        "level": 2
+      }
+    ],
+    "abilities": {
+      "hothand": 3
+    }
+  },
+  {
+    "name": "Puff",
+    "country": "USA",
+    "level": 8,
+    "playstyle": "Stretch Big",
+    "heightInches": 85,
+    "wingspanInches": 87,
+    "weightLb": 240,
+    "attributes": {
+      "finishing": 8,
+      "midRange": 1,
+      "threePointer": 6,
+      "ballHandling": 1,
+      "steal": 1,
+      "block": 9,
+      "strength": 7,
+      "speed": 1,
+      "agility": 2,
+      "vertical": 6,
+      "stamina": 2
+    },
+    "tendencies": {
+      "layupDunk": 85,
+      "midThree": 98,
+      "postHandle": 10,
+      "contactFade": 5,
+      "lefty": false,
+      "allow": 5.5
+    },
+    "reward": 105,
+    "reverseDunks": true,
+    "badges": [
+      {
+        "name": "acrobat",
+        "level": 1
+      }
+    ],
+    "abilities": {
+      "bouncycastle": 3
+    }
+  },
+  {
+    "name": "De'Aaron Martez F*x",
+    "country": "USA",
+    "level": 9,
+    "playstyle": "BOSS",
+    "heightInches": 75,
+    "wingspanInches": 75,
+    "weightLb": 185,
+    "attributes": {
+      "finishing": 6,
+      "midRange": 7,
+      "threePointer": 5,
+      "ballHandling": 9,
+      "steal": 6,
+      "block": 0,
+      "strength": 0,
+      "speed": 15,
+      "agility": 13,
+      "vertical": 5,
+      "stamina": 8
+    },
+    "tendencies": {
+      "layupDunk": 5,
+      "midThree": 30,
+      "postHandle": 100,
+      "contactFade": 90,
+      "lefty": true,
+      "allow": 3.5
+    },
+    "reward": 130,
+    "badges": [
+      {
+        "name": "ankle breaker",
+        "level": 4
+      },
+      {
+        "name": "deadeye",
+        "level": 1
+      }
+    ],
+    "abilities": {
+      "rocketboost": 4
+    }
+  },
+  {
+    "name": "Lament",
+    "country": "USA",
+    "level": 10,
+    "playstyle": "Big Wing",
+    "heightInches": 82,
+    "wingspanInches": 83,
+    "weightLb": 207,
+    "attributes": {
+      "finishing": 7,
+      "midRange": 6,
+      "threePointer": 5,
+      "ballHandling": 4,
+      "steal": 1,
+      "block": 4,
+      "strength": 3,
+      "speed": 5,
+      "agility": 3,
+      "vertical": 5,
+      "stamina": 4
+    },
+    "tendencies": {
+      "layupDunk": 60,
+      "midThree": 50,
+      "postHandle": 35,
+      "contactFade": 50,
+      "lefty": false,
+      "allow": 4.5
+    },
+    "reward": 120,
+    "badges": [],
+    "abilities": {
+      "bouncycastle": 1
+    }
+  },
+  {
+    "name": "Dirt",
+    "country": "CAN",
+    "level": 11,
+    "playstyle": "Stocky Guard",
+    "heightInches": 76,
+    "wingspanInches": 75,
+    "weightLb": 220,
+    "attributes": {
+      "finishing": 6,
+      "midRange": 4,
+      "threePointer": 7,
+      "ballHandling": 5,
+      "steal": 9,
+      "block": 3,
+      "strength": 11,
+      "speed": 4,
+      "agility": 4,
+      "vertical": 4,
+      "stamina": 7
+    },
+    "tendencies": {
+      "layupDunk": 10,
+      "midThree": 75,
+      "postHandle": 80,
+      "contactFade": 50,
+      "lefty": false,
+      "allow": 3
+    },
+    "reward": 120,
+    "badges": [],
+    "abilities": {}
+  }
+]
