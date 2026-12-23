@@ -6480,7 +6480,9 @@
       const m = duel.shotMeter;
       if (!m.active) return;
       const instant = computeShotContest(shooter, defender);
-      const contest = Math.max(m.contest || 0, instant);
+      // Layups react live - a defender flying by re-opens the window - while
+      // jumpers keep their peak contest.
+      const contest = m.isFinish ? instant : Math.max(m.contest || 0, instant);
       m.contest = contest;
       const baseW = m.baseGreenWidth || 0.16;
       const minBar = Math.min(baseW, 0.028);
@@ -6694,7 +6696,9 @@
       const closeFinish = !isThree && distToHoop <= 130 + acroRange;
       const paintFinish = !isThree && insidePaint && distToHoop <= 165 + acroRange;
       const momentumFinish = !isThree && distToHoop <= 210 + acroRange && towardRimSpeed >= 70;
-      const gatheredNearRim = p.ballPickedUp && !isThree && distToHoop <= 170 + acroRange;
+      // Leaning toward the rim after picking up the ball turns it into a layup.
+      const leaningIn = p.ballPickedUp && (p.gatherLeanY || 0) < -0.4;
+      const gatheredNearRim = p.ballPickedUp && !isThree && distToHoop <= (leaningIn ? 210 : 170) + acroRange;
       const isFinishRange = !movingAway && (closeFinish || paintFinish || momentumFinish || gatheredNearRim);
 
       // Posting up within 10 feet but outside point-blank range: skyhook.
@@ -7148,7 +7152,9 @@
       const rimScreenY = HOOP_Y - RIM_Z * BALL_LIFT;
       const headMargin = PLAYER_RADIUS + 2;
       // A dunk still needs to read as a jump even when attacking from under the hoop.
-      const jumpFloor = (p.finishState === 'AIR' && p.finishKind === 'DUNK') ? 34 : 0;
+      // Never fully ground a player: right under the rim the head clamp would
+      // otherwise cancel the whole jump.
+      const jumpFloor = (p.finishState === 'AIR' && p.finishKind === 'DUNK') ? 34 : 24;
       const maxJumpZ = Math.max(jumpFloor, (p.y - rimScreenY - headMargin) / 0.55);
       if ((p.jumpZ || 0) > maxJumpZ) {
         p.jumpZ = maxJumpZ;
@@ -8850,49 +8856,41 @@
         return;
       }
 
-      // Guard where they are going, not where they are: project the handler's
-      // momentum to the point they'd reach the rim and get there first. Moving
-      // away from the basket, just guard them normally.
+      // Stay on the line between the handler and the rim. Anticipation only
+      // pushes that spot toward the basket - never sideways out of the line.
       const humanVx = human.vx || human.rvx || 0;
       const humanVy = human.vy || human.rvy || 0;
-      const rimDistNow = Math.hypot(HOOP_X - human.x, HOOP_Y - human.y) || 1;
-      const rimUnitX = (HOOP_X - human.x) / rimDistNow;
-      const rimUnitY = (HOOP_Y - human.y) / rimDistNow;
+      const hx = HOOP_X - human.x;
+      const hy = HOOP_Y - human.y;
+      const hLen = Math.hypot(hx, hy) || 1;
+      const rimUnitX = hx / hLen;
+      const rimUnitY = hy / hLen;
       const rimSpeed = humanVx * rimUnitX + humanVy * rimUnitY;
       const interceptTime = rimSpeed > 5
-        ? Math.max(0, Math.min(0.4, rimDistNow / rimSpeed))
+        ? Math.max(0, Math.min(0.4, hLen / rimSpeed))
         : 0;
-      // Cutting off matters most in the mid-range: near the rim just protect the
-      // lane, far out sag. Paths heading away from the rim or into a corner are
-      // rim protection too.
-      const humanSpeed = Math.hypot(humanVx, humanVy) || 1;
       const pathEndX = human.x + humanVx * 0.35;
       const pathEndY = human.y + humanVy * 0.35;
       const pathToRimX = HOOP_X - pathEndX;
       const pathToRimY = HOOP_Y - pathEndY;
       const pathLen = Math.hypot(pathToRimX, pathToRimY) || 1;
-      const pathToRimDot = (humanVx * pathToRimX + humanVy * pathToRimY) / (humanSpeed * pathLen);
+      const pathToRimDot = (humanVx * pathToRimX + humanVy * pathToRimY)
+        / ((Math.hypot(humanVx, humanVy) || 1) * pathLen);
       const cornerPath = Math.abs(pathEndX - HOOP_X) > 240;
       const midRangeFactor = Math.max(0, Math.min(1,
-        Math.min((rimDistNow - 100) / 180, (460 - rimDistNow) / 180)));
+        Math.min((hLen - 100) / 180, (460 - hLen) / 180)));
       const leadFactor = (pathToRimDot > 0.2 && !cornerPath) ? midRangeFactor : 0;
-      const leadTime = interceptTime * leadFactor;
-      const aimX = human.x + humanVx * leadTime;
-      const aimY = human.y + humanVy * leadTime;
-      const hx = HOOP_X - aimX;
-      const hy = HOOP_Y - aimY;
-      const hLenToAim = Math.hypot(hx, hy) || 1;
+      const leadDepth = Math.min(70, rimSpeed * interceptTime * 0.5 * leadFactor);
       const guardDist = getBotGuardDistance(human, bot);
-      // Never step past the rim while cutting them off.
-      const guardToward = Math.min(guardDist, Math.max(0, hLenToAim - 30));
+      const guardToward = Math.min(guardDist + leadDepth, Math.max(0, hLen - 30));
       const ballShadeX = human.moveType === 'crossover'
         ? 0
         : Math.max(-6, Math.min(6, (ball.x - human.x) * 0.15));
-      let guardX = Math.max(COURT_X + 20, Math.min(COURT_RIGHT - 20, aimX + (hx / hLenToAim) * guardToward + ballShadeX));
-      let guardY = Math.max(COURT_Y + 20, Math.min(COURT_BOTTOM - 20, aimY + (hy / hLenToAim) * guardToward));
+      let guardX = Math.max(COURT_X + 20, Math.min(COURT_RIGHT - 20, human.x + rimUnitX * guardToward + ballShadeX));
+      let guardY = Math.max(COURT_Y + 20, Math.min(COURT_BOTTOM - 20, human.y + rimUnitY * guardToward));
       // Shuffle with the handler's side-to-side movement instead of standing still.
-      const perpX = -hy / hLenToAim;
-      const perpY = hx / hLenToAim;
+      const perpX = -rimUnitY;
+      const perpY = rimUnitX;
       const lateralVel = humanVx * perpX + humanVy * perpY;
       const lateralLead = Math.max(-30, Math.min(30, lateralVel * 0.12));
       guardX += perpX * lateralLead;
@@ -8919,9 +8917,10 @@
       const distToHuman = Math.hypot(human.x - bot.x, human.y - bot.y);
       // "Beaten" means the handler has gotten past the defender (not between him
       // and the rim anymore, or already closer to the basket).
+      // "Definitively behind": blown by, or clearly closer to the rim.
       const beaten = isDefenderBlownBy(human, bot)
         || Math.hypot(human.x - HOOP_X, human.y - HOOP_Y)
-          < Math.hypot(bot.x - HOOP_X, bot.y - HOOP_Y) - 8;
+          < Math.hypot(bot.x - HOOP_X, bot.y - HOOP_Y) - 20;
       // Hold the stance whenever the bot is in front and near; sprint only when
       // clearly beaten or badly out of position.
       const sepX = human.x - bot.x;
@@ -8936,8 +8935,8 @@
 
       // A stance should never freeze the defender: tiny deadzone keeps his feet moving.
       steerBotKeys(bot, keys, guardX, guardY, needSprint, false, needSprint ? 7 : 2);
-      const inContact = distToHuman < getBodySeparation(bot, human) + 6;
-      if (!needSprint || (inContact && !beaten)) {
+      // Once beaten, get out of the stance and sprint to recover.
+      if (!needSprint && !beaten) {
         keys.k = true;
         keys.i = false;
       }
@@ -8948,12 +8947,19 @@
         guardY += Math.cos(performance.now() / 210) * 5;
       }
 
-      // Bite on the shot motion - real or fake. That's what lets a pump fake
-      // take the defender off their feet.
-      if (duel.subPhase === 'LIVE' && human.ballPickedUp && (human.releaseTimer || 0) > 0
-        && bot.blockCooldown <= 0 && (bot.jumpCooldown || 0) <= 0
+      // Bite on the shot motion - but a defender who can still contest after the
+      // shooter leaves the floor stays down and waits for the real jump. Being
+      // behind or beside the handler makes a defender bite more often.
+      const fakeActive = duel.subPhase === 'LIVE' && human.ballPickedUp && (human.releaseTimer || 0) > 0;
+      if (fakeActive && bot.blockCooldown <= 0 && (bot.jumpCooldown || 0) <= 0
         && (bot.jumpZ || 0) <= 0.5) {
-        triggerBlockJumpFor(bot);
+        const distToHandler = Math.hypot(human.x - bot.x, human.y - bot.y);
+        const inFront = !isDefenderBlownBy(human, bot);
+        const canContestAfterJump = inFront && distToHandler <= 70;
+        if (!canContestAfterJump) {
+          const biteChance = inFront ? 0.45 : 0.85;
+          if (Math.random() < biteChance) triggerBlockJumpFor(bot);
+        }
       }
 
       // Stay in a defensive stance first; only poke at the ball occasionally when
@@ -8977,8 +8983,13 @@
           // More aggressive the closer the handler is to the rim.
           const rimDist = Math.hypot(human.x - HOOP_X, human.y - HOOP_Y);
           const closeness = Math.max(0, Math.min(1, 1 - rimDist / 380));
-          ai.swipeDecisionTimer = (postMismatch ? 0.55 : 1.1 - 0.5 * closeness) + Math.random() * 0.5;
-          if (Math.random() < (postMismatch ? 0.5 : 0.18 + 0.32 * closeness)) triggerSwipeFor(bot);
+          const stealRating = getAttributeLevel(bot, 'steal');
+          // Diminishing returns: most of the gain is before 13.
+          const stealSkill = 1 - Math.exp(-stealRating / 6);
+          ai.swipeDecisionTimer = (postMismatch ? 0.55 : 1.0 - 0.45 * stealSkill - 0.2 * closeness)
+            + Math.random() * 0.4;
+          const swipeChance = 0.12 + 0.35 * stealSkill + (postMismatch ? 0.2 : 0.1 * closeness);
+          if (Math.random() < swipeChance) triggerSwipeFor(bot);
         }
       }
     }
