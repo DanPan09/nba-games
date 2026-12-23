@@ -241,6 +241,17 @@
       color: #f472b6;
     }
     .upgrade-cost.is-current { color: #71717a; }
+    /* The Player tab uses blue accents instead of orange/magenta. */
+    #upgrade-screen .upgrade-cost,
+    #upgrade-screen .upgrade-plus-cost,
+    #upgrade-screen .upgrade-attribute-cost { color: #60a5fa; }
+    #upgrade-screen .upgrade-slider::-webkit-slider-runnable-track {
+      background: linear-gradient(to right, #3b82f6 var(--slider-pct, 0%), #27272a var(--slider-pct, 0%));
+    }
+    #upgrade-screen .upgrade-slider::-moz-range-progress { background: #3b82f6; }
+    #upgrade-screen .upgrade-slider:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px #3b82f6; }
+    #upgrade-screen .upgrade-plus:hover:not(:disabled) { background: rgba(59, 130, 246, 0.18); }
+    #upgrade-screen .upgrade-buy { background: #3b82f6; color: #fff; }
     .upgrade-cost.is-unaffordable { color: #fb7185; }
 
     .upgrade-buy {
@@ -271,6 +282,81 @@
 
     button { cursor: pointer; }
 
+    .menu-tab {
+      position: relative;
+      z-index: 1;
+      width: 86px;
+      padding: 0.55rem 0;
+      text-align: center;
+      font-size: 0.72rem;
+      font-weight: 900;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: #a1a1aa;
+      white-space: nowrap;
+      transition: color 0.2s ease;
+    }
+    .mode-card { flex: 1 1 0%; transition: flex-grow 0.25s ease; }
+    .mode-card:hover { flex-grow: 1.7; }
+    .menu-tab:hover { color: #fff; }
+    .menu-tab.is-active { color: #09090b; }
+
+    /* Ambient animated background for the menus */
+    #app-ambient {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      pointer-events: none;
+      background: radial-gradient(circle at 50% 0%, rgba(249, 115, 22, 0.07), transparent 60%);
+    }
+    .ambient-shape {
+      position: absolute;
+      background-color: var(--ambient-color, #f97316);
+      transition: background-color 0.7s ease, left 0.7s ease, top 0.7s ease,
+        width 0.7s ease, height 0.7s ease;
+      animation: ambientFloat 6s ease-in-out infinite;
+    }
+    .ambient-shape-a {
+      clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
+      opacity: 0.16;
+    }
+    .ambient-shape-b {
+      clip-path: polygon(25% 0%, 100% 0%, 75% 100%, 0% 100%);
+      opacity: 0.12;
+      animation-duration: 8s;
+      animation-delay: -2s;
+    }
+    .ambient-shape-c {
+      clip-path: polygon(50% 0%, 100% 38%, 82% 100%, 18% 100%, 0% 38%);
+      opacity: 0.1;
+      animation-duration: 7s;
+      animation-delay: -4s;
+    }
+    @keyframes ambientFloat {
+      0%, 100% { transform: translate3d(0, 0, 0); }
+      50% { transform: translate3d(10px, -8px, 0); }
+    }
+    .ambient-basketballs {
+      position: absolute;
+      inset: 0;
+      opacity: 0.12;
+      background-color: var(--ambient-color, #f97316);
+      transition: background-color 0.7s ease;
+      -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'%3E%3Cg fill='none' stroke='white' stroke-width='2'%3E%3Ccircle cx='36' cy='36' r='16'/%3E%3Cpath d='M20 36h32M36 20v32'/%3E%3Cpath d='M24 25c7 6 7 16 0 22M48 25c-7 6-7 16 0 22'/%3E%3C/g%3E%3C/svg%3E");
+      mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'%3E%3Cg fill='none' stroke='white' stroke-width='2'%3E%3Ccircle cx='36' cy='36' r='16'/%3E%3Cpath d='M20 36h32M36 20v32'/%3E%3Cpath d='M24 25c7 6 7 16 0 22M48 25c-7 6-7 16 0 22'/%3E%3C/g%3E%3C/svg%3E");
+      -webkit-mask-size: 72px 72px;
+      mask-size: 72px 72px;
+      animation: ambientBallDrift 12s linear infinite;
+    }
+    @keyframes ambientBallDrift {
+      from { -webkit-mask-position: 0 0; mask-position: 0 0; }
+      to { -webkit-mask-position: 216px 216px; mask-position: 216px 216px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .ambient-shape, .ambient-basketballs { animation: none; }
+    }
+
     /* Fullscreen mode hides the site header and sidebar. */
     body.app-fullscreen > header,
     body.app-fullscreen .app-sidebar { display: none; }
@@ -278,8 +364,16 @@
 </head>
 <body class="app-shell flex flex-col min-h-screen selection:bg-white selection:text-zinc-950">
 
+  <!-- Animated ambient background -->
+  <div id="app-ambient" aria-hidden="true">
+    <div class="ambient-shape ambient-shape-a"></div>
+    <div class="ambient-shape ambient-shape-b"></div>
+    <div class="ambient-shape ambient-shape-c"></div>
+    <div class="ambient-basketballs"></div>
+  </div>
+
   <!-- Top Header -->
-  <header class="w-full border-b border-zinc-800 bg-zinc-950 sticky top-0 z-40">
+  <header class="relative w-full border-b border-zinc-800 bg-zinc-950 sticky top-0 z-40">
     <div class="w-full px-4 py-3.5 flex items-center justify-center">
       <div class="flex items-center justify-center text-center">
         <h1 class="text-lg sm:text-xl font-black tracking-tight text-white leading-none">Ball Knowledge Central</h1>
@@ -288,7 +382,7 @@
   </header>
 
   <!-- Below-Header Row: Left Sidebar + Main Workspace -->
-  <div class="app-body-row flex-1 flex flex-col md:flex-row min-w-0">
+  <div class="app-body-row relative z-10 flex-1 flex flex-col md:flex-row min-w-0">
 
     <!-- Left Game Switcher Sidebar -->
     <aside class="app-sidebar w-full md:w-60 bg-zinc-950 border-b md:border-b-0 md:border-r border-zinc-800 flex flex-row md:flex-col justify-between px-4 py-3 md:p-4 shrink-0 z-30">
@@ -407,15 +501,41 @@
     </aside>
 
     <!-- Main Workspace Column -->
-    <div class="flex-1 flex flex-col justify-between min-w-0 bg-zinc-950">
+    <div class="relative flex-1 flex flex-col justify-between min-w-0">
 
       <!-- Main Content Container -->
-      <main class="flex-1 w-full max-w-5xl mx-auto px-3 sm:px-5 py-4 sm:py-6 flex flex-col items-center justify-center">
+      <!-- Top menu bar: fixed to the top of the screen, with the account + VC on it -->
+      <div id="menu-tabbar" class="hidden fixed inset-x-0 top-0 z-40 flex justify-center px-3 pt-3 pointer-events-none">
+        <div class="pointer-events-auto flex w-full max-w-5xl items-center justify-between gap-3 rounded-2xl border border-zinc-800 bg-zinc-950/95 px-3 py-2.5 shadow-xl">
+          <div class="relative flex items-center overflow-hidden rounded-full border border-zinc-800 bg-zinc-900/60 p-1" role="tablist" aria-label="Main menu">
+            <div id="menu-tab-highlight" class="pointer-events-none absolute bottom-1 left-1 top-1 w-[80px] rounded-full bg-white transition-transform duration-200 ease-out"></div>
+            <button type="button" data-menu-tab="home" onclick="setMenuTab('home')" class="menu-tab is-active">Home</button>
+            <button type="button" data-menu-tab="player" onclick="setMenuTab('player')" class="menu-tab">Player</button>
+            <button type="button" data-menu-tab="locker" onclick="setMenuTab('locker')" class="menu-tab">Locker</button>
+            <button type="button" data-menu-tab="inventory" onclick="setMenuTab('inventory')" class="menu-tab">Inventory</button>
+            <button type="button" data-menu-tab="shop" onclick="setMenuTab('shop')" class="menu-tab">Shop</button>
+            <button type="button" data-menu-tab="options" onclick="setMenuTab('options')" class="menu-tab">Options</button>
+          </div>
+          <div id="auth-controls" class="flex items-center gap-1.5"></div>
+        </div>
+      </div>
+
+      <main class="flex-1 w-full max-w-5xl mx-auto px-3 sm:px-5 pt-24 pb-6 flex flex-col items-center justify-center">
+
+        <button id="home-exit-btn" type="button" onclick="exitToStartScreen()" title="Exit to start menu"
+          class="hidden fixed bottom-4 left-4 z-20 flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-2 text-[10px] font-black uppercase tracking-wider text-white transition hover:bg-red-500">
+          <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 4h5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-5" />
+            <path d="M9 8l-4 4 4 4" />
+            <path d="M5 12h10" />
+          </svg>
+          Exit
+        </button>
 
         <!-- SCREEN 1: HOME SCREEN (MENU GRID WITH ICONS) -->
-        <section id="home-screen" class="relative w-full max-w-md bg-[#1d1d21] border border-zinc-800 rounded-3xl p-6 sm:p-8 animate-pop">
-          <div id="auth-controls" class="absolute right-4 top-4 flex items-center gap-1.5"></div>
-          <div class="text-center mb-8">
+        <!-- START MENU -->
+        <section id="start-screen" class="w-full max-w-md bg-[#1d1d21] border border-zinc-800 rounded-3xl p-6 sm:p-8 animate-pop">
+          <div class="text-center">
             <div class="inline-flex items-center justify-center gap-2 mb-3">
               <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center shadow-lg shadow-orange-500/20">
                 <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
@@ -428,146 +548,115 @@
               Hoop<span class="text-orange-400">duels</span>
             </h2>
             <p class="text-xs text-zinc-500 uppercase tracking-widest">1v1 Halfcourt Hoops</p>
-            <div class="mt-4 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-zinc-950 border border-zinc-800 font-mono text-xs font-bold text-zinc-300">
-              <span id="home-vc" class="text-white">0</span>
-              <span class="text-pink-400">VC</span>
+          </div>
+          <div id="start-actions" class="mt-8 flex flex-col gap-3"></div>
+        </section>
+
+        <section id="home-screen" class="hidden relative w-full max-w-4xl animate-pop">
+
+          <!-- HOME -->
+          <div id="menu-panel-home" class="menu-panel mt-6">
+            <div class="rounded-3xl border border-zinc-800 bg-[#1d1d21] px-5 py-4 text-center">
+              <h2 class="text-3xl sm:text-4xl font-black tracking-tight text-white">Hoop<span class="text-orange-400">duels</span></h2>
+              <p class="mt-1 text-xs text-zinc-500 uppercase tracking-widest">1v1 Halfcourt Hoops</p>
             </div>
 
-          </div>
+            <div id="home-mode-cards" class="mt-3 flex items-stretch gap-2"></div>
 
-          <!-- Main Actions -->
-          <div class="flex flex-col gap-3">
-            <div class="flex gap-3">
-              <!-- Story Mode -->
-              <button
-                id="btn-story-mode"
-                type="button"
-                onclick="openStoryMode()"
-                class="flex-1 py-4 rounded-2xl border border-zinc-800 bg-zinc-950/80 hover:bg-zinc-900 hover:border-orange-500/50 text-white font-black text-sm tracking-tight transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_10px_20px_-8px_rgba(249,115,22,0.15)]"
-              >
-                Story Mode
-              </button>
-
-              <!-- My Player -->
-              <button
-                id="btn-my-player"
-                type="button"
-                onclick="openUpgradeMenu()"
-                class="flex-1 py-4 rounded-2xl border border-zinc-800 bg-zinc-950/80 hover:bg-zinc-900 hover:border-blue-500/50 text-white font-black text-sm tracking-tight transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_10px_20px_-8px_rgba(59,130,246,0.15)]"
-              >
-                My Player
-              </button>
+            <div id="online-panel" class="hidden mt-3">
+              <div class="flex gap-1 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950/80">
+                <button id="btn-create-pvp" type="button" onclick="createLobby()"
+                  class="flex-1 py-3 bg-orange-500/10 text-orange-300 font-black text-sm tracking-tight transition-all hover:bg-orange-500/20 hover:text-orange-200">Create</button>
+                <button id="btn-join-pvp" type="button" onclick="toggleJoinPanel()"
+                  class="flex-1 py-3 bg-zinc-950/80 text-zinc-200 font-black text-sm tracking-tight transition-all hover:bg-zinc-800 hover:text-white">Join</button>
+              </div>
+            <!-- Expandable Join PVP Code Box -->
+            <div id="join-panel" class="hidden mt-4 bg-zinc-950 border border-zinc-800 rounded-2xl p-4 space-y-3 animate-pop">
+              <label for="input-room-code" class="block text-[11px] font-black uppercase tracking-wider text-zinc-400">
+                Enter 4-Letter Lobby Code
+              </label>
+              <div class="flex gap-2">
+                <input
+                  id="input-room-code"
+                  type="text"
+                  maxlength="4"
+                  placeholder="ABCD"
+                  oninput="this.value = this.value.toUpperCase().replace(/[^A-Z0-9]/g, '')"
+                  onkeydown="if(event.key === 'Enter') { event.preventDefault(); submitJoinCode(); }"
+                  class="flex-1 min-w-0 px-4 py-3 rounded-xl bg-zinc-900 border border-zinc-700 focus:border-white focus:outline-none text-white font-mono font-black text-xl tracking-[0.25em] text-center uppercase"
+                />
+                <button
+                  id="btn-submit-join"
+                  type="button"
+                  onclick="submitJoinCode()"
+                  class="px-5 py-3 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 font-black text-xs sm:text-sm uppercase tracking-wider transition shrink-0"
+                >
+                  Join
+                </button>
+              </div>
             </div>
 
-            <!-- Create & Join grouped together -->
-            <div class="flex gap-1 rounded-xl border border-zinc-800 bg-zinc-950/80 overflow-hidden">
-              <button
-                id="btn-create-pvp"
-                type="button"
-                onclick="createLobby()"
-                class="flex-1 py-4 border-r-0 rounded-none bg-orange-500/10 text-orange-300 font-black text-sm tracking-tight hover:bg-orange-500/20 hover:text-orange-200 transition-all"
-              >
-                Create
-              </button>
-              <button
-                id="btn-join-pvp"
-                type="button"
-                onclick="toggleJoinPanel()"
-                class="flex-1 py-4 rounded-none bg-zinc-950/80 text-zinc-200 font-black text-sm tracking-tight hover:bg-zinc-800 hover:text-white transition-all"
-              >
-                Join
-              </button>
+            <p id="home-status-error" class="hidden mt-3 text-center text-xs font-bold text-zinc-300 bg-zinc-950 border border-zinc-700 rounded-xl py-2.5 px-3"></p>
             </div>
+
+            <p id="home-status-error" class="hidden mt-3 text-center text-xs font-bold text-zinc-300 bg-zinc-950 border border-zinc-700 rounded-xl py-2.5 px-3"></p>
           </div>
 
-          <!-- Secondary Actions (icons only) -->
-          <div class="mt-5 flex gap-2 items-center">
-            <!-- Locker -->
-            <button
-              id="btn-locker"
-              type="button"
-              onclick="showNotification('Locker coming soon', true)"
-              title="Locker"
-              class="group flex-1 h-11 flex items-center justify-center rounded-xl border border-zinc-800 bg-zinc-950/80 hover:bg-zinc-900 hover:border-purple-500/50 transition-all duration-200 hover:-translate-y-0.5"
-            >
-              <svg class="w-5 h-5 text-purple-400 group-hover:text-purple-300 transition-colors" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
-                <path d="M12 10V9.1a2.7 2.7 0 1 1 2.7-2.7" />
-                <path d="M12 10 3.3 16.2a1.4 1.4 0 0 0 .8 2.5h15.8a1.4 1.4 0 0 0 .8-2.5L12 10Z" />
-              </svg>
-            </button>
-
-            <!-- Inventory -->
-            <button
-              id="btn-inventory"
-              type="button"
-              onclick="openInventory()"
-              title="Inventory"
-              class="group flex-1 h-11 flex items-center justify-center rounded-xl border border-zinc-800 bg-zinc-950/80 hover:bg-zinc-900 hover:border-yellow-500/50 transition-all duration-200 hover:-translate-y-0.5"
-            >
-              <svg class="w-5 h-5 text-yellow-400 group-hover:text-yellow-300 transition-colors" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M4 10h16v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z" fill="currentColor" />
-                <path d="M4 10V8a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v2" fill="currentColor" />
-                <path d="M4 13.6h16" stroke="#09090b" />
-                <rect x="10.4" y="12" width="3.2" height="3.6" rx="0.8" fill="#09090b" stroke="none" />
-              </svg>
-            </button>
-
-            <!-- Shop -->
-            <button
-              id="btn-shop"
-              type="button"
-              onclick="openShop()"
-              title="Shop"
-              class="group flex-1 h-11 flex items-center justify-center rounded-xl border border-zinc-800 bg-zinc-950/80 hover:bg-zinc-900 hover:border-emerald-500/50 transition-all duration-200 hover:-translate-y-0.5"
-            >
-              <svg class="w-5 h-5 text-emerald-400 group-hover:text-emerald-300 transition-colors" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
-                <path d="M12 2v20" />
-                <path transform="translate(0 1.6)" d="M17 6.5c0-1.9-2.2-3-5-3s-5 1.1-5 3.2c0 4.6 10 2.4 10 7 0 2.1-2.2 3.3-5 3.3s-5-1.2-5-3.1" />
-              </svg>
-            </button>
-
-            <!-- Settings -->
-            <button
-              id="btn-settings"
-              type="button"
-              onclick="openSettings()"
-              title="Settings"
-              class="group flex-1 h-11 flex items-center justify-center rounded-xl border border-zinc-800 bg-zinc-950/80 hover:bg-zinc-900 hover:border-zinc-500/50 transition-all duration-200 hover:-translate-y-0.5"
-            >
-              <svg class="w-5 h-5 text-zinc-400 group-hover:text-zinc-300 transition-colors" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" viewBox="0 0 24 24">
-                <path d="M10.40 6.01 L10.66 2.49 L13.34 2.49 L13.60 6.01 L15.10 6.63 L17.78 4.33 L19.67 6.22 L17.37 8.90 L17.99 10.40 L21.51 10.66 L21.51 13.34 L17.99 13.60 L17.37 15.10 L19.67 17.78 L17.78 19.67 L15.10 17.37 L13.60 17.99 L13.34 21.51 L10.66 21.51 L10.40 17.99 L8.90 17.37 L6.22 19.67 L4.33 17.78 L6.63 15.10 L6.01 13.60 L2.49 13.34 L2.49 10.66 L6.01 10.40 L6.63 8.90 L4.33 6.22 L6.22 4.33 L8.90 6.63 Z" />
-                <circle cx="12" cy="12" r="3" />
-              </svg>
-            </button>
+          <!-- LOCKER -->
+          <div id="menu-panel-locker" class="menu-panel hidden mt-6">
+            <div class="rounded-2xl border border-dashed border-zinc-800 bg-zinc-950/50 px-4 py-12 text-center text-[11px] font-bold text-zinc-500">Locker coming soon</div>
           </div>
 
-          <!-- Expandable Join PVP Code Box -->
-          <div id="join-panel" class="hidden mt-4 bg-zinc-950 border border-zinc-800 rounded-2xl p-4 space-y-3 animate-pop">
-            <label for="input-room-code" class="block text-[11px] font-black uppercase tracking-wider text-zinc-400">
-              Enter 4-Letter Lobby Code
-            </label>
-            <div class="flex gap-2">
-              <input
-                id="input-room-code"
-                type="text"
-                maxlength="4"
-                placeholder="ABCD"
-                oninput="this.value = this.value.toUpperCase().replace(/[^A-Z0-9]/g, '')"
-                onkeydown="if(event.key === 'Enter') { event.preventDefault(); submitJoinCode(); }"
-                class="flex-1 min-w-0 px-4 py-3 rounded-xl bg-zinc-900 border border-zinc-700 focus:border-white focus:outline-none text-white font-mono font-black text-xl tracking-[0.25em] text-center uppercase"
-              />
-              <button
-                id="btn-submit-join"
-                type="button"
-                onclick="submitJoinCode()"
-                class="px-5 py-3 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 font-black text-xs sm:text-sm uppercase tracking-wider transition shrink-0"
-              >
-                Join
-              </button>
+          <!-- INVENTORY -->
+          <div id="menu-panel-inventory" class="menu-panel hidden mt-6">
+            <div class="rounded-2xl border border-zinc-800 bg-zinc-950/70 p-4">
+              <div class="text-[9px] font-black uppercase tracking-[0.2em] text-zinc-500">Inventory</div>
+              <div id="inventory-chest" class="mt-3 grid grid-cols-3 gap-3 sm:grid-cols-5"></div>
+              <div id="inventory-body" class="mt-2 text-[9px] font-bold uppercase tracking-wider text-zinc-600"></div>
             </div>
           </div>
 
-          <p id="home-status-error" class="hidden mt-3 text-center text-xs font-bold text-zinc-300 bg-zinc-950 border border-zinc-700 rounded-xl py-2.5 px-3"></p>
+          <!-- SHOP -->
+          <div id="menu-panel-shop" class="menu-panel hidden mt-6">
+            <div class="rounded-2xl border border-zinc-800 bg-zinc-950/70 p-3">
+              <div class="text-[9px] font-black uppercase tracking-[0.2em] text-zinc-500">Shop</div>
+              <div id="shop-grid" class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3"></div>
+            </div>
+          </div>
+
+          <!-- OPTIONS -->
+          <div id="menu-panel-options" class="menu-panel hidden mt-6 space-y-2">
+            <div class="flex items-center justify-between gap-3 rounded-2xl border border-zinc-800 bg-zinc-900/60 px-3 py-3">
+              <div class="text-[11px] font-black uppercase tracking-wider text-white">Fullscreen</div>
+              <button id="settings-fullscreen-toggle" type="button" role="switch" aria-checked="false"
+                onclick="toggleFullscreenSetting()"
+                class="relative h-6 w-12 shrink-0 rounded-full bg-zinc-700 transition-colors">
+                <span id="settings-fullscreen-knob" class="absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white transition-transform"></span>
+              </button>
+            </div>
+            <div class="space-y-2 rounded-2xl border border-zinc-800 bg-zinc-900/60 px-3 py-3">
+              <div class="flex items-center justify-between">
+                <div class="text-[11px] font-black uppercase tracking-wider text-white">Game Sounds</div>
+                <div id="settings-sfx-value" class="font-mono text-[10px] font-black text-zinc-400">50%</div>
+              </div>
+              <input id="settings-sfx-slider" type="range" min="0" max="100" step="1" value="50" aria-label="Game sounds volume"
+                oninput="onVolumeInput('sfx', this.value)" class="upgrade-slider w-full" />
+              <div class="mt-2 flex items-center justify-between">
+                <div class="text-[11px] font-black uppercase tracking-wider text-white">Menu Music</div>
+                <div id="settings-music-value" class="font-mono text-[10px] font-black text-zinc-400">50%</div>
+              </div>
+              <input id="settings-music-slider" type="range" min="0" max="100" step="1" value="50" aria-label="Menu music volume"
+                oninput="onVolumeInput('music', this.value)" class="upgrade-slider w-full" />
+            </div>
+            <button type="button" onclick="openControlsMenu()"
+              class="flex w-full items-center justify-between rounded-2xl border border-zinc-800 bg-zinc-900/60 px-3 py-3 text-left transition hover:bg-zinc-900">
+              <div>
+                <div class="text-[11px] font-black uppercase tracking-wider text-white">Controls</div>
+                <div class="text-[9px] font-bold uppercase tracking-wider text-zinc-500">Rebind keys</div>
+              </div>
+              <span class="text-zinc-500">›</span>
+            </button>
+          </div>
         </section>
 
         <!-- STORY MODE: STAGE SELECT -->
@@ -623,23 +712,6 @@
           </div>
         </section>
 
-        <!-- SHOP -->
-        <section id="shop-screen" class="hidden w-full max-w-2xl bg-[#1d1d21] border border-zinc-800 rounded-3xl p-5 sm:p-6 animate-pop">
-          <div class="flex items-center justify-between mb-4 gap-3">
-            <button type="button" onclick="closeShop()"
-              class="px-3 py-2 rounded-xl border border-zinc-700 bg-zinc-950 hover:bg-zinc-900 text-zinc-300 hover:text-white font-black text-xs uppercase tracking-wider transition">
-              ← Back
-            </button>
-            <div class="font-black tracking-[0.3em] text-zinc-400 text-[11px] uppercase">Shop</div>
-            <div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-zinc-950 border border-zinc-800 font-mono text-xs font-bold text-zinc-300">
-              <span id="shop-vc" class="text-white">0</span><span class="text-pink-400">VC</span>
-            </div>
-          </div>
-          <div class="max-h-[60vh] overflow-y-auto pr-1">
-            <div id="shop-grid" class="grid grid-cols-3 gap-2"></div>
-          </div>
-        </section>
-
         <!-- SCREEN 2: MY PLAYER UPGRADE MENU -->
         <section id="upgrade-screen" class="hidden w-full max-w-md bg-[#1d1d21] border border-zinc-800 rounded-3xl p-5 sm:p-6 animate-pop">
           <div class="flex items-center justify-between gap-3">
@@ -647,6 +719,7 @@
               id="btn-upgrade-back"
               type="button"
               onclick="closeUpgradeMenu()"
+              style="display:none"
               aria-label="Back to home"
               class="h-9 w-9 flex items-center justify-center rounded-xl border border-zinc-800 bg-zinc-950/80 hover:bg-zinc-900 hover:border-zinc-600 text-zinc-400 hover:text-white transition"
             >
@@ -654,10 +727,6 @@
                 <path d="M15 18l-6-6 6-6" />
               </svg>
             </button>
-            <div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-zinc-950 border border-zinc-800 font-mono text-xs font-bold text-zinc-300">
-              <span id="upgrade-vc" class="text-white">0</span>
-              <span class="text-pink-400">VC</span>
-            </div>
           </div>
 
           <div class="mt-4 grid grid-cols-4 gap-1 rounded-xl border border-zinc-800 bg-zinc-950/80 p-1" role="tablist" aria-label="Player upgrades">
@@ -871,6 +940,18 @@
           <div id="chest-reveal" class="hidden absolute inset-0 flex flex-col items-center justify-center px-6 text-center"></div>
         </div>
 
+        <!-- INVENTORY -->
+        <div id="inventory-overlay" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/80 px-4">
+          <div class="w-full max-w-sm rounded-3xl border-2 border-white bg-zinc-950 p-5">
+            <div class="flex items-center justify-between">
+              <div class="font-mono text-lg font-black uppercase tracking-tight text-white">Inventory</div>
+              <button type="button" onclick="closeInventory()" class="rounded-lg border border-zinc-700 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-zinc-300 hover:bg-zinc-900">Close</button>
+            </div>
+            <div id="inventory-chest" class="mt-4 grid grid-cols-3 gap-2"></div>
+            <div id="inventory-body" class="mt-2 text-[9px] font-bold uppercase tracking-wider text-zinc-600"></div>
+          </div>
+        </div>
+
         <!-- PACK REVEAL -->
         <div id="pack-reveal-overlay" class="hidden fixed inset-0 z-[60] flex flex-col items-center justify-center gap-4 bg-zinc-950/80 px-4 backdrop-blur-md">
           <div id="pack-flash" class="pointer-events-none absolute inset-0 bg-white opacity-0"></div>
@@ -937,54 +1018,18 @@
           </div>
         </div>
 
-        <!-- SETTINGS -->
+        <!-- CONTROLS -->
         <div id="settings-overlay" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/80 px-4">
-          <div class="w-full max-w-md rounded-3xl border-2 border-white bg-zinc-950 p-5">
+          <div class="w-full max-w-xl rounded-3xl border-2 border-white bg-zinc-950 p-5">
             <div class="flex items-center justify-between">
-              <div class="font-mono text-lg font-black uppercase tracking-tight text-white">Settings</div>
-              <button type="button" onclick="closeSettings()" class="rounded-lg border border-zinc-700 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-zinc-300 hover:bg-zinc-900">Close</button>
+              <div class="font-mono text-lg font-black uppercase tracking-tight text-white">Controls</div>
+              <button type="button" onclick="closeControlsMenu()" class="rounded-lg border border-zinc-700 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-zinc-300 hover:bg-zinc-900">Close</button>
             </div>
-            <div id="settings-main" class="mt-4 space-y-2">
-              <div class="flex items-center justify-between gap-3 rounded-2xl border border-zinc-800 bg-zinc-900/60 px-3 py-3">
-                <div>
-                  <div class="text-[11px] font-black uppercase tracking-wider text-white">Fullscreen</div>
-                  <div class="text-[9px] font-bold uppercase tracking-wider text-zinc-500">Hide the header and sidebar</div>
-                </div>
-                <button id="settings-fullscreen-toggle" type="button" role="switch" aria-checked="false"
-                  onclick="toggleFullscreenSetting()"
-                  class="relative h-6 w-12 shrink-0 rounded-full bg-zinc-700 transition-colors">
-                  <span id="settings-fullscreen-knob" class="absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white transition-transform"></span>
-                </button>
-              </div>
-              <button type="button" onclick="openControlsSettings()"
-                class="flex w-full items-center justify-between rounded-2xl border border-zinc-800 bg-zinc-900/60 px-3 py-3 text-left transition hover:bg-zinc-900">
-                <div>
-                  <div class="text-[11px] font-black uppercase tracking-wider text-white">Controls</div>
-                  <div class="text-[9px] font-bold uppercase tracking-wider text-zinc-500">Rebind keys</div>
-                </div>
-                <span class="text-zinc-500">›</span>
-              </button>
+            <div class="mt-3 flex items-center justify-between gap-2">
+              <div class="text-[9px] font-bold uppercase tracking-wider text-zinc-500">Click a key to rebind · WASD is fixed</div>
+              <button type="button" onclick="resetControlsToDefault()" class="rounded-lg border border-zinc-700 px-2 py-1 text-[9px] font-black uppercase tracking-wider text-zinc-300 hover:bg-zinc-900">Set to Default</button>
             </div>
-            <div id="settings-controls" class="hidden mt-4">
-              <div class="flex items-center justify-between gap-2">
-                <button type="button" onclick="closeControlsSettings()" class="rounded-lg border border-zinc-700 px-2 py-1 text-[9px] font-black uppercase tracking-wider text-zinc-300 hover:bg-zinc-900">← Back</button>
-                <div class="text-[10px] font-black uppercase tracking-[0.25em] text-zinc-400">Controls</div>
-                <button type="button" onclick="resetControlsToDefault()" class="rounded-lg border border-zinc-700 px-2 py-1 text-[9px] font-black uppercase tracking-wider text-zinc-300 hover:bg-zinc-900">Set to Default</button>
-              </div>
-              <div id="controls-list" class="mt-3 max-h-[55vh] space-y-3 overflow-y-auto pr-1"></div>
-            </div>
-          </div>
-        </div>
-
-        <!-- INVENTORY -->
-        <div id="inventory-overlay" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/80 px-4">
-          <div class="w-full max-w-sm rounded-3xl border-2 border-white bg-zinc-950 p-5">
-            <div class="flex items-center justify-between">
-              <div class="font-mono text-lg font-black uppercase tracking-tight text-white">Inventory</div>
-              <button type="button" onclick="closeInventory()" class="rounded-lg border border-zinc-700 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-zinc-300 hover:bg-zinc-900">Close</button>
-            </div>
-            <div id="inventory-chest" class="mt-4"></div>
-            <div id="inventory-body" class="mt-2 max-h-[55vh] space-y-2 overflow-y-auto pr-1"></div>
+            <div id="controls-list" class="mt-3 max-h-[60vh] space-y-3 overflow-y-auto pr-1"></div>
           </div>
         </div>
 
@@ -1171,11 +1216,6 @@
 
       </main>
 
-      <!-- Footer -->
-      <footer class="w-full py-3 text-center text-xs text-zinc-500 border-t border-zinc-900 px-4">
-        <span>Hoopduels • First to 11 • 2s &amp; 3s</span>
-      </footer>
-
     </div>
   </div>
 
@@ -1327,10 +1367,8 @@
 
     function renderVcBalance() {
       const balance = getVcBalance();
-      const homeEl = document.getElementById('home-vc');
-      if (homeEl) homeEl.textContent = String(balance);
-      const upgradeEl = document.getElementById('upgrade-vc');
-      if (upgradeEl) upgradeEl.textContent = String(balance);
+      const authEl = document.getElementById('auth-vc');
+      if (authEl) authEl.textContent = String(balance);
       const upgradeScreen = document.getElementById('upgrade-screen');
       if (upgradeScreen && !upgradeScreen.classList.contains('hidden')) {
         renderUpgradeMenu();
@@ -1699,14 +1737,12 @@
       badgeSelecting = false;
       badgeEquipSlot = null;
       setUpgradeTab('body');
-      renderUpgradeMenu();
-      renderVcBalance();
-      showScreen('upgrade-screen');
+      setMenuTab('player');
     }
 
     function closeUpgradeMenu() {
       resetUpgradeDrafts();
-      showScreen('home-screen');
+      setMenuTab('home');
     }
 
     // ---------- Badges ----------
@@ -2017,35 +2053,34 @@
     }
 
     function openInventory() {
-      const overlay = document.getElementById('inventory-overlay');
+      setMenuTab('inventory');
+    }
+
+    function renderInventoryPanel() {
       const body = document.getElementById('inventory-body');
-      if (!overlay || !body) return;
       const packs = readPacks();
       const anyPack = PACK_DEFS.some((pack) => packs[pack.key] > 0);
       const chestEl = document.getElementById('inventory-chest');
       if (chestEl) {
         chestEl.innerHTML = anyPack
           ? PACK_DEFS.filter((pack) => packs[pack.key] > 0).map((pack) => `<button type="button" onclick="openPack('${pack.key}')"
-               class="group relative w-[76px] h-[76px] rounded-xl overflow-hidden border border-zinc-700 bg-zinc-900 transition hover:border-white">
+               class="group relative aspect-square w-full overflow-hidden rounded-xl border border-zinc-700 bg-zinc-900 transition hover:border-white">
                <img src="${pack.image}" alt="" draggable="false" class="absolute inset-0 h-full w-full object-contain p-1" />
                <span class="absolute inset-0 flex flex-col items-center justify-center gap-0.5 bg-zinc-950/75 px-1 text-center opacity-0 transition group-hover:opacity-100">
-                 <span class="text-[8px] font-black uppercase tracking-wider text-white leading-none">${pack.label}</span>
-                 <span class="text-[7px] font-bold uppercase tracking-wider text-zinc-300 leading-none">Click to open</span>
+                 <span class="text-[8px] font-black uppercase tracking-wider leading-none text-white">${pack.label}</span>
+                 <span class="text-[7px] font-bold uppercase tracking-wider leading-none text-zinc-300">Click to open</span>
                </span>
                <span class="absolute bottom-1 right-1.5 font-mono text-[11px] font-black text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">x${packs[pack.key]}</span>
              </button>`).join('')
           : '';
       }
-      // Inventory holds booster packs only - badges and abilities live in their menus.
-      body.innerHTML = anyPack
-        ? ''
-        : '<div class="rounded-2xl border border-dashed border-zinc-800 px-4 py-10 text-center text-[11px] font-bold text-zinc-500">Your inventory is empty</div>';
-      overlay.classList.remove('hidden');
+      if (body) {
+        body.innerHTML = anyPack ? '' : 'No packs';
+      }
     }
 
     function closeInventory() {
-      const overlay = document.getElementById('inventory-overlay');
-      if (overlay) overlay.classList.add('hidden');
+      setMenuTab('home');
     }
 
     // chest.png is four 500x800 frames, but the artwork isn't centered inside
@@ -2565,12 +2600,276 @@
 
     // ---------- Shop ----------
     function openShop() {
-      renderShop();
-      showScreen('shop-screen');
+      showScreen('home-screen');
+      setMenuTab('shop');
     }
 
     function closeShop() {
-      showScreen('home-screen');
+      setMenuTab('home');
+    }
+
+    // ---------- Sound ----------
+    // Synthesized effects, with real files in /sounds taking over when present.
+    const SFX_VOLUME_KEY = 'hoopduels_settings_sfx_volume_v1';
+    const MUSIC_VOLUME_KEY = 'hoopduels_settings_music_volume_v1';
+    const MUSIC_BASE_VOLUME = 0.35;   // the slider is the mix, this is the ceiling
+    const MENU_MUSIC_TRACKS = Object.freeze([
+      'sounds/menu1.mp3', 'sounds/menu2.mp3', 'sounds/menu3.mp3', 'sounds/menu4.mp3'
+    ]);
+    let audioCtx = null;
+    let audioNoiseBuffer = null;
+    let sfxBus = null;
+    let menuMusic = null;
+    let menuMusicIndex = 0;
+    let audioUnlocked = false;
+
+    function getVolumeSetting(key) {
+      const raw = readStorage(key);
+      const value = Number(raw);
+      return raw !== null && raw !== '' && Number.isFinite(value)
+        ? Math.max(0, Math.min(1, value))
+        : 0.5;
+    }
+
+    function setVolumeSetting(key, value) {
+      writeStorage(key, String(Math.max(0, Math.min(1, Number(value) || 0))));
+    }
+
+    function renderSoundSetting() {
+      const sfx = Math.round(getVolumeSetting(SFX_VOLUME_KEY) * 100);
+      const music = Math.round(getVolumeSetting(MUSIC_VOLUME_KEY) * 100);
+      const sfxSlider = document.getElementById('settings-sfx-slider');
+      const musicSlider = document.getElementById('settings-music-slider');
+      if (sfxSlider) { sfxSlider.value = String(sfx); sfxSlider.style.setProperty('--slider-pct', `${sfx}%`); }
+      if (musicSlider) { musicSlider.value = String(music); musicSlider.style.setProperty('--slider-pct', `${music}%`); }
+      const sfxVal = document.getElementById('settings-sfx-value');
+      if (sfxVal) sfxVal.textContent = `${sfx}%`;
+      const musicVal = document.getElementById('settings-music-value');
+      if (musicVal) musicVal.textContent = `${music}%`;
+    }
+
+    function onVolumeInput(kind, value) {
+      const key = kind === 'music' ? MUSIC_VOLUME_KEY : SFX_VOLUME_KEY;
+      setVolumeSetting(key, Number(value) / 100);
+      renderSoundSetting();
+      if (kind === 'music') applyMusicVolume();
+      else { applySfxVolume(); playSfx('click'); }
+    }
+
+    function ensureAudio() {
+      if (!audioCtx) {
+        try {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        } catch (_) { audioCtx = null; }
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      return audioCtx;
+    }
+
+    function getSfxBus(ctx) {
+      if (!sfxBus || sfxBus.context !== ctx) {
+        sfxBus = ctx.createGain();
+        sfxBus.gain.value = getVolumeSetting(SFX_VOLUME_KEY);
+        sfxBus.connect(ctx.destination);
+      }
+      return sfxBus;
+    }
+
+    function applySfxVolume() {
+      if (sfxBus) sfxBus.gain.value = getVolumeSetting(SFX_VOLUME_KEY);
+    }
+
+    function getNoiseBuffer(ctx) {
+      if (audioNoiseBuffer && audioNoiseBuffer.sampleRate === ctx.sampleRate) return audioNoiseBuffer;
+      const length = Math.floor(ctx.sampleRate * 0.5);
+      const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
+      audioNoiseBuffer = buffer;
+      return buffer;
+    }
+
+    function playTone(ctx, { freq = 440, to = null, type = 'sine', dur = 0.15, gain = 0.08, delay = 0 }) {
+      const t0 = ctx.currentTime + delay;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, t0);
+      if (to) osc.frequency.exponentialRampToValueAtTime(Math.max(20, to), t0 + dur);
+      g.gain.setValueAtTime(gain, t0);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      osc.connect(g).connect(getSfxBus(ctx));
+      osc.start(t0);
+      osc.stop(t0 + dur + 0.02);
+    }
+
+    function playNoise(ctx, { dur = 0.15, gain = 0.06, freq = 1200, q = 1, delay = 0, type = 'bandpass' }) {
+      const t0 = ctx.currentTime + delay;
+      const src = ctx.createBufferSource();
+      src.buffer = getNoiseBuffer(ctx);
+      const filter = ctx.createBiquadFilter();
+      filter.type = type;
+      filter.frequency.setValueAtTime(freq, t0);
+      filter.Q.value = q;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(gain, t0);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      src.connect(filter).connect(g).connect(getSfxBus(ctx));
+      src.start(t0);
+      src.stop(t0 + dur + 0.02);
+    }
+
+    // Real audio files (sounds/<name>.mp3) replace the synth when available.
+    const soundFileCache = {};
+
+    function getSoundFile(ctx, name) {
+      const cached = soundFileCache[name];
+      if (cached instanceof AudioBuffer) return cached;
+      if (cached === undefined) {
+        soundFileCache[name] = null;   // while loading, use the synth
+        fetch(`sounds/${name}.mp3`)
+          .then((res) => (res.ok ? res.arrayBuffer() : null))
+          .then((buf) => (buf ? ctx.decodeAudioData(buf) : null))
+          .then((decoded) => { soundFileCache[name] = decoded || null; })
+          .catch(() => { soundFileCache[name] = null; });
+      }
+      return null;
+    }
+
+    function playSoundFile(ctx, buffer, intensity) {
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      const gain = ctx.createGain();
+      gain.gain.value = Math.max(0.05, Math.min(1, intensity));
+      src.connect(gain).connect(getSfxBus(ctx));
+      src.start();
+    }
+
+    // intensity (0-1) scales file-backed sounds for hard vs soft collisions.
+    function playSfx(name, intensity = 1) {
+      if (getVolumeSetting(SFX_VOLUME_KEY) <= 0) return;
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const file = getSoundFile(ctx, name);
+      if (file) {
+        playSoundFile(ctx, file, intensity);
+        return;
+      }
+      switch (name) {
+        case 'dribble':
+          playTone(ctx, { freq: 95, to: 50, type: 'sine', dur: 0.07, gain: 0.04 * intensity });
+          break;
+        case 'brick':
+          playTone(ctx, { freq: 1180, to: 900, type: 'triangle', dur: 0.16, gain: 0.04 * intensity });
+          playTone(ctx, { freq: 420, to: 300, type: 'sine', dur: 0.2, gain: 0.05 * intensity });
+          playNoise(ctx, { dur: 0.08, gain: 0.03 * intensity, freq: 1400, q: 5 });
+          break;
+        case 'swish':
+          playNoise(ctx, { dur: 0.3, gain: 0.08, freq: 3200, q: 0.6 });
+          playTone(ctx, { freq: 660, to: 880, type: 'triangle', dur: 0.18, gain: 0.04 });
+          break;
+        case 'whistle':
+          playTone(ctx, { freq: 2100, to: 1900, type: 'triangle', dur: 0.28, gain: 0.05 });
+          break;
+        case 'shot':
+          playNoise(ctx, { dur: 0.18, gain: 0.045, freq: 1800, q: 0.8 });
+          break;
+        case 'board':
+          playTone(ctx, { freq: 180, to: 90, type: 'sine', dur: 0.14, gain: 0.07 });
+          break;
+        case 'dunk':
+          playTone(ctx, { freq: 110, to: 55, type: 'sine', dur: 0.25, gain: 0.1 });
+          playTone(ctx, { freq: 520, to: 380, type: 'square', dur: 0.2, gain: 0.04 });
+          break;
+        case 'block':
+          playNoise(ctx, { dur: 0.12, gain: 0.09, freq: 500, q: 2 });
+          playTone(ctx, { freq: 200, to: 120, type: 'square', dur: 0.1, gain: 0.05 });
+          break;
+        case 'steal':
+          playNoise(ctx, { dur: 0.1, gain: 0.06, freq: 2400, q: 1.5 });
+          break;
+        case 'buzzer':
+          playTone(ctx, { freq: 180, type: 'square', dur: 0.5, gain: 0.06 });
+          break;
+        case 'beep':
+          playTone(ctx, { freq: 880, type: 'square', dur: 0.12, gain: 0.05 });
+          break;
+        case 'win':
+          [523, 659, 784, 1046].forEach((f, i) => playTone(ctx, { freq: f, type: 'triangle', dur: 0.22, gain: 0.05, delay: i * 0.12 }));
+          break;
+        case 'click':
+          playTone(ctx, { freq: 880, type: 'triangle', dur: 0.05, gain: 0.03 });
+          break;
+        default:
+          break;
+      }
+    }
+
+    // --- menu music: loops through the four tracks ---
+    function getMenuMusic() {
+      if (!menuMusic) {
+        menuMusic = new Audio();
+        menuMusic.preload = 'auto';
+        menuMusic.addEventListener('ended', () => {
+          menuMusicIndex = (menuMusicIndex + 1) % MENU_MUSIC_TRACKS.length;
+          if (!isArenaVisible()) playMenuTrack();
+        });
+      }
+      return menuMusic;
+    }
+
+    function getMusicVolume() {
+      return getVolumeSetting(MUSIC_VOLUME_KEY) * MUSIC_BASE_VOLUME;
+    }
+
+    function playMenuTrack() {
+      const audio = getMenuMusic();
+      const track = MENU_MUSIC_TRACKS[menuMusicIndex];
+      // Only (re)load when the track changes - otherwise just resume where it was.
+      if (audio.getAttribute('src') !== track) audio.src = track;
+      audio.volume = getMusicVolume();
+      const attempt = audio.play();
+      if (attempt && attempt.catch) attempt.catch(() => {});
+    }
+
+    function isArenaVisible() {
+      const arena = document.getElementById('arena-screen');
+      return Boolean(arena) && !arena.classList.contains('hidden');
+    }
+
+    // Music plays on the menus and stops once the game starts.
+    function isStartVisible() {
+      const el = document.getElementById('start-screen');
+      return Boolean(el) && !el.classList.contains('hidden');
+    }
+
+    function syncMenuMusic() {
+      if (!audioUnlocked || isArenaVisible() || isStartVisible() || getVolumeSetting(MUSIC_VOLUME_KEY) <= 0) {
+        if (menuMusic) { try { menuMusic.pause(); } catch (_) {} }
+        return;
+      }
+      if (!menuMusic || menuMusic.paused) playMenuTrack();
+    }
+
+    function applyMusicVolume() {
+      if (menuMusic) menuMusic.volume = getMusicVolume();
+      syncMenuMusic();
+    }
+
+    // Buttons click; tabs and game modes select.
+    document.addEventListener('click', (e) => {
+      const el = e.target.closest('button, [role="button"]');
+      if (!el || el.disabled) return;
+      if (el.matches('[data-menu-tab], .mode-card')) playSfx('select');
+      else playSfx('click');
+    });
+
+    // Browsers only allow audio after a user gesture.
+    function unlockAudio() {
+      audioUnlocked = true;
+      ensureAudio();
+      syncMenuMusic();
     }
 
     // ---------- Accounts ----------
@@ -2592,9 +2891,10 @@
     function renderAuthControls() {
       const el = document.getElementById('auth-controls');
       if (!el) return;
+      const vcPill = `<div class="inline-flex items-center gap-1 rounded-full border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 font-mono text-[10px] font-bold text-zinc-300"><span id="auth-vc" class="text-white">${getVcBalance()}</span><span class="text-pink-400">VC</span></div>`;
       if (authUser) {
         const name = authUser.displayName || authUser.username || 'Player';
-        el.innerHTML = `<button type="button" disabled
+        el.innerHTML = vcPill + `<button type="button" disabled
             class="max-w-[110px] truncate rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-zinc-300 cursor-default">${escapeHtml(name)}</button>
           <button type="button" onclick="signOutAccount()" title="Sign out"
             class="flex h-8 w-8 items-center justify-center rounded-lg bg-red-600 transition hover:bg-red-500">
@@ -2605,9 +2905,132 @@
             </svg>
           </button>`;
       } else {
-        el.innerHTML = `<button type="button" onclick="openAuthMenu()"
+        el.innerHTML = vcPill + `<button type="button" onclick="openAuthMenu()"
           class="rounded-lg bg-white px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-zinc-950 transition hover:bg-zinc-200">Sign In</button>`;
       }
+    }
+
+    function renderStartScreen() {
+      const el = document.getElementById('start-actions');
+      if (!el) return;
+      el.innerHTML = authUser
+        ? `<button type="button" onclick="leaveStartScreen()"
+             class="w-full py-4 rounded-2xl bg-white hover:bg-zinc-200 text-zinc-950 font-black text-sm uppercase tracking-wider transition">Play</button>`
+        : `<button type="button" onclick="openAuthMenu()"
+             class="w-full py-4 rounded-2xl bg-white hover:bg-zinc-200 text-zinc-950 font-black text-sm uppercase tracking-wider transition">Sign In</button>
+           <button type="button" onclick="leaveStartScreen()"
+             class="w-full py-4 rounded-2xl border border-zinc-800 bg-zinc-950/80 hover:bg-zinc-900 hover:border-zinc-600 text-white font-black text-sm uppercase tracking-wider transition">Play as Guest</button>`;
+    }
+
+    function leaveStartScreen() {
+      showScreen('home-screen');
+      setMenuTab('home');
+    }
+
+    // ---------- Main menu tabs ----------
+    const MENU_TABS = ['home', 'player', 'locker', 'inventory', 'shop', 'options'];
+
+    // Each tab has its own ambient colour and shape arrangement.
+    const AMBIENT_THEMES = Object.freeze({
+      home: Object.freeze({ color: '#f97316', layout: Object.freeze([{ left: '-6%', top: '-8%', size: 560 }, { left: '58%', top: '50%', size: 620 }, { left: '34%', top: '16%', size: 380 }]) }),
+      player: Object.freeze({ color: '#3b82f6', layout: Object.freeze([{ left: '-4%', top: '28%', size: 520 }, { left: '62%', top: '-10%', size: 580 }, { left: '38%', top: '56%', size: 360 }]) }),
+      locker: Object.freeze({ color: '#22c55e', layout: Object.freeze([{ left: '18%', top: '-12%', size: 600 }, { left: '-8%', top: '46%', size: 540 }, { left: '54%', top: '28%', size: 400 }]) }),
+      inventory: Object.freeze({ color: '#eab308', layout: Object.freeze([{ left: '-10%', top: '8%', size: 600 }, { left: '46%', top: '48%', size: 560 }, { left: '52%', top: '-6%', size: 340 }]) }),
+      shop: Object.freeze({ color: '#ec4899', layout: Object.freeze([{ left: '38%', top: '-8%', size: 560 }, { left: '-6%', top: '50%', size: 620 }, { left: '30%', top: '32%', size: 380 }]) }),
+      options: Object.freeze({ color: '#71717a', layout: Object.freeze([{ left: '-8%', top: '-10%', size: 520 }, { left: '56%', top: '44%', size: 560 }, { left: '36%', top: '18%', size: 340 }]) })
+    });
+
+    function applyAmbientTheme(tab) {
+      const theme = AMBIENT_THEMES[tab] || AMBIENT_THEMES.home;
+      const ambient = document.getElementById('app-ambient');
+      if (ambient) ambient.style.setProperty('--ambient-color', theme.color);
+      document.querySelectorAll('.ambient-shape').forEach((el, i) => {
+        const slot = theme.layout[i];
+        if (!slot) return;
+        el.style.left = slot.left;
+        el.style.top = slot.top;
+        el.style.width = `${slot.size}px`;
+        el.style.height = `${slot.size}px`;
+      });
+    }
+    let activeMenuTab = 'home';
+
+    function renderMenuTabs() {
+      const buttons = Array.from(document.querySelectorAll('[data-menu-tab]'));
+      buttons.forEach((btn) => {
+        btn.classList.toggle('is-active', btn.dataset.menuTab === activeMenuTab);
+      });
+      // The highlight slides from tab to tab.
+      const highlight = document.getElementById('menu-tab-highlight');
+      const active = buttons.find((btn) => btn.dataset.menuTab === activeMenuTab);
+      if (highlight && active && buttons.length) {
+        highlight.style.width = `${active.offsetWidth}px`;
+        highlight.style.transform = `translateX(${active.offsetLeft - buttons[0].offsetLeft}px)`;
+      }
+    }
+
+    // The Exit button only belongs on the Home tab.
+    function updateHomeExitButton() {
+      const btn = document.getElementById('home-exit-btn');
+      if (!btn) return;
+      const homeVisible = !document.getElementById('home-screen').classList.contains('hidden');
+      btn.classList.toggle('hidden', !(homeVisible && activeMenuTab === 'home'));
+    }
+
+    function setMenuTab(tab) {
+      activeMenuTab = MENU_TABS.includes(tab) ? tab : 'home';
+      if (activeMenuTab === 'player') {
+        // The Player tab is the My Player screen.
+        showScreen('upgrade-screen');
+        applyAmbientTheme('player');
+        renderUpgradeMenu();
+        renderVcBalance();
+        updateHomeExitButton();
+        return;
+      }
+      showScreen('home-screen');
+      ['home', 'locker', 'inventory', 'shop', 'options'].forEach((id) => {
+        const panel = document.getElementById(`menu-panel-${id}`);
+        if (panel) panel.classList.toggle('hidden', id !== activeMenuTab);
+      });
+      applyAmbientTheme(activeMenuTab);
+      if (activeMenuTab === 'inventory') renderInventoryPanel();
+      if (activeMenuTab === 'shop') renderShop();
+      if (activeMenuTab === 'options') { renderSettings(); renderSoundSetting(); }
+      updateHomeExitButton();
+    }
+
+    const HOME_MODES = Object.freeze([
+      Object.freeze({ key: 'story', label: 'Story Mode', desc: 'Play through the story roster, stage by stage.', action: 'openStoryMode()', image: 'assets/giannis.jpeg' }),
+      Object.freeze({ key: 'online', label: 'Online Play', desc: 'Create or join a 1v1 lobby against another player.', action: 'toggleOnlinePanel()', image: 'assets/luka.jpg' }),
+      Object.freeze({ key: 'sandbox', label: 'Sandbox', desc: 'Free shootaround - just you, the ball and the rim.', action: 'startSandbox()', image: 'assets/wemby.jpeg' }),
+      Object.freeze({ key: 'tutorial', label: 'Tutorial', desc: 'Learn the controls and the basics.', action: "showNotification('Tutorial coming soon', true)", image: 'assets/flagg.jpeg' })
+    ]);
+
+    function renderHomeModeCards() {
+      const wrap = document.getElementById('home-mode-cards');
+      if (!wrap) return;
+      wrap.innerHTML = HOME_MODES.map((mode) => `<button type="button" onclick="${mode.action}"
+        class="mode-card group relative h-56 min-w-0 overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 text-left sm:h-64">
+        <img src="${mode.image}" alt="" draggable="false"
+          class="absolute inset-0 h-full w-full object-cover brightness-[0.45] blur-[2px] transition-all duration-300 group-hover:brightness-100 group-hover:blur-0" />
+        <span class="absolute inset-0 bg-gradient-to-t from-zinc-950/95 via-zinc-950/40 to-transparent"></span>
+        <span class="absolute inset-x-0 bottom-0 p-3">
+          <span class="block text-[11px] font-black uppercase tracking-wider text-white sm:text-xs">${mode.label}</span>
+          <span class="mt-1 block max-h-0 overflow-hidden text-[9px] font-bold uppercase leading-tight tracking-wider text-zinc-300 opacity-0 transition-all duration-300 group-hover:max-h-14 group-hover:opacity-100">${mode.desc}</span>
+        </span>
+      </button>`).join('');
+    }
+
+    function toggleOnlinePanel() {
+      const panel = document.getElementById('online-panel');
+      if (panel) panel.classList.toggle('hidden');
+    }
+
+
+
+    function exitToStartScreen() {
+      showScreen('start-screen');
     }
 
     function openAuthMenu() {
@@ -2658,9 +3081,19 @@
         showAuthError('Enter a username and password.');
         return;
       }
-      if (authMode === 'signup' && !display) {
-        showAuthError('Enter a display name.');
-        return;
+      if (authMode === 'signup') {
+        if (!display) {
+          showAuthError('Enter a display name.');
+          return;
+        }
+        if (!/^[A-Za-z0-9_-]+$/.test(username)) {
+          showAuthError('Usernames can only use letters, numbers, _ and -.');
+          return;
+        }
+        if (/\s/.test(password)) {
+          showAuthError('Passwords cannot contain spaces.');
+          return;
+        }
       }
       if (!sb || !sb.auth) {
         showAuthError('Accounts are unavailable right now.');
@@ -2702,6 +3135,7 @@
         displayName: meta.display_name || ''
       };
       renderAuthControls();
+      renderStartScreen();
       closeAuthMenu();
       await loadCloudProfile(user.id, copyLocal);
     }
@@ -2709,6 +3143,7 @@
     function clearAuth() {
       authUser = null;
       cloudStore = null;
+      renderStartScreen();
       // The guest save starts fresh after an account signs out.
       CLOUD_SYNC_KEYS.forEach((key) => {
         delete _memoryStore[key];
@@ -2891,9 +3326,19 @@
     }
 
     function applyFullscreenSetting() {
-      document.body.classList.toggle('app-fullscreen', isFullscreenSettingOn());
+      // Device fullscreen is entered on the toggle click (browsers need a
+      // gesture); here we just reflect the saved preference.
       renderSettings();
     }
+
+    // Leaving fullscreen with Esc updates the toggle.
+    document.addEventListener('fullscreenchange', () => {
+      const inFullscreen = Boolean(document.fullscreenElement);
+      if (isFullscreenSettingOn() !== inFullscreen) {
+        writeStorage(FULLSCREEN_SETTING_KEY, inFullscreen ? '1' : '0');
+        renderSettings();
+      }
+    });
 
     function toggleFullscreenSetting() {
       const next = !isFullscreenSettingOn();
@@ -2911,35 +3356,33 @@
     }
 
     function openSettings() {
+      showScreen('home-screen');
+      setMenuTab('options');
       renderSettings();
-      const overlay = document.getElementById('settings-overlay');
-      if (overlay) overlay.classList.remove('hidden');
+      renderSoundSetting();
     }
 
     function closeSettings() {
-      controlCapture = null;
-      const overlay = document.getElementById('settings-overlay');
-      if (overlay) overlay.classList.add('hidden');
-      closeControlsSettings();
+      setMenuTab('home');
     }
 
     // ---------- Controls menu ----------
-    function openControlsSettings() {
+    function openControlsMenu() {
       controlCapture = null;
-      const main = document.getElementById('settings-main');
-      const controls = document.getElementById('settings-controls');
-      if (main) main.classList.add('hidden');
-      if (controls) controls.classList.remove('hidden');
+      const overlay = document.getElementById('settings-overlay');
+      if (overlay) overlay.classList.remove('hidden');
       renderControlsSettings();
     }
 
-    function closeControlsSettings() {
+    function closeControlsMenu() {
       controlCapture = null;
-      const main = document.getElementById('settings-main');
-      const controls = document.getElementById('settings-controls');
-      if (controls) controls.classList.add('hidden');
-      if (main) main.classList.remove('hidden');
+      const overlay = document.getElementById('settings-overlay');
+      if (overlay) overlay.classList.add('hidden');
     }
+
+    // Older names kept for compatibility.
+    function openControlsSettings() { openControlsMenu(); }
+    function closeControlsSettings() { closeControlsMenu(); }
 
     function resetControlsToDefault() {
       controlCapture = null;
@@ -3606,7 +4049,9 @@
     // Paint the local player's and opponent's names into the scoreboard/HUD.
     function updateNameLabels() {
       const myName = getPlayerName();
-      const oppName = duel.isBotMatch ? (duel.opponentName || BOT_PLAYER_NAME) : (duel.opponentName || 'Player 2');
+      const oppName = duel.isSandbox
+        ? ''
+        : (duel.isBotMatch ? (duel.opponentName || BOT_PLAYER_NAME) : (duel.opponentName || 'Player 2'));
       const myColor = getMyColor();
       const redName = myColor === 'red' ? myName : oppName;
       const blueName = myColor === 'blue' ? myName : oppName;
@@ -3829,6 +4274,7 @@
       storyStage: null,           // Story stage index for progress tracking
       storyOpponent: null,        // Roster entry for the current Story match
       ability: { key: null, level: 0, readyAt: 0, activeUntil: 0 },
+      isSandbox: false,          // Free shootaround
       joinedAt: 0,
 
       countdownTimer: null,
@@ -4128,10 +4574,27 @@
      * UI Screen Management
      */
     function showScreen(screenId) {
-      ['home-screen', 'story-screen', 'shop-screen', 'upgrade-screen', 'waiting-screen', 'arena-screen'].forEach((id) => {
+      ['start-screen', 'home-screen', 'story-screen', 'shop-screen', 'upgrade-screen', 'waiting-screen', 'arena-screen'].forEach((id) => {
         const el = document.getElementById(id);
         if (el) el.classList.toggle('hidden', id !== screenId);
       });
+      // The start menu is plain black; music only begins on the main menu.
+      const ambient = document.getElementById('app-ambient');
+      if (ambient) ambient.style.display = screenId === 'start-screen' ? 'none' : '';
+      const exitBtn = document.getElementById('home-exit-btn');
+      if (exitBtn) exitBtn.classList.toggle('hidden', screenId !== 'home-screen');
+      // Only the main menu hides the header/sidebar.
+      // The menu bar owns the top of the screen, so its screens hide the site chrome.
+      const menuChromeScreens = ['home-screen', 'upgrade-screen', 'story-screen', 'waiting-screen'];
+      const showTabbar = menuChromeScreens.includes(screenId);
+      document.body.classList.toggle('app-fullscreen', showTabbar);
+      const tabbar = document.getElementById('menu-tabbar');
+      if (tabbar) tabbar.classList.toggle('hidden', !showTabbar);
+      if (screenId === 'upgrade-screen') activeMenuTab = 'player';
+      else if (screenId === 'home-screen' && activeMenuTab === 'player') activeMenuTab = 'home';
+      renderMenuTabs();
+      updateHomeExitButton();
+      syncMenuMusic();
     }
 
     // Hosts get the shareable room code + invite buttons; guests only get a waiting notice.
@@ -4186,6 +4649,14 @@
     }
 
     function updateScoreHud() {
+      if (duel.isSandbox) {
+        const mine = getMyColor();
+        document.getElementById('score-red').textContent = mine === 'red' ? String(duel.scores.red) : '';
+        document.getElementById('score-blue').textContent = mine === 'blue' ? String(duel.scores.blue) : '';
+        const possEl = document.getElementById('hud-possession');
+        if (possEl) possEl.textContent = 'SHOOTAROUND';
+        return;
+      }
       document.getElementById('score-red').textContent = String(duel.scores.red);
       document.getElementById('score-blue').textContent = String(duel.scores.blue);
       const possEl = document.getElementById('hud-possession');
@@ -4196,6 +4667,8 @@
       const wrap = document.getElementById('hud-shot-clock');
       const value = document.getElementById('shot-clock-value');
       if (!wrap || !value) return;
+      wrap.classList.toggle('hidden', Boolean(duel.isSandbox));
+      if (duel.isSandbox) return;
       const remaining = Math.max(0, duel.shotClockRemaining || 0);
       value.textContent = remaining.toFixed(1);
       wrap.classList.toggle('text-red-400', remaining <= 3);
@@ -4204,6 +4677,10 @@
     }
 
     function tickShotClock() {
+      if (duel.isSandbox) {
+        updateShotClockHud();
+        return false;
+      }
       if (duel.shotClockRunning && duel.shotClockDeadline > 0) {
         duel.shotClockRemaining = Math.max(0, (duel.shotClockDeadline - Date.now()) / 1000);
       }
@@ -4652,6 +5129,87 @@
       await startStoryMode(stage, index);
     }
 
+    // ---------- Sandbox (free shootaround) ----------
+    async function startSandbox() {
+      clearHomeError();
+      await teardownLobby(true);
+      duel.isSandbox = true;
+      duel.isBotMatch = false;
+      duel.isHost = true;
+      duel.roomCode = '';
+      duel.opponentName = '';
+      duel.scores = { red: 0, blue: 0 };
+      applyPlayerAttributeProfiles();
+      setupAbilityForMatch();
+      showScreen('arena-screen');
+      setupSandboxPossession();
+      beginGameplayLoop();
+    }
+
+    function setupSandboxPossession() {
+      if (!duel.isSandbox) return;
+      duel.subPhase = 'LIVE';
+      duel.offenseColor = getMyColor();
+      duel.shotClockRunning = false;
+      duel.shotClockDeadline = 0;
+      duel.shotClockExpired = false;
+      duel.shotClockRemaining = SHOT_CLOCK_SECONDS;
+      duel.checkStage = 'TO_DEF';
+      duel.pendingResolution = null;
+      const me = duel.players[getMyColor()];
+      const opp = duel.players[getOppColor()];
+      resetPlayerObject(me, HOOP_X, COURT_Y + 340, -Math.PI / 2);
+      resetPlayerObject(opp, COURT_X + 60, COURT_BOTTOM - 60, Math.PI / 2);
+      const hands = getDribbleBallWorldPosition(me);
+      const b = duel.ball;
+      b.state = 'HELD';
+      b.x = hands.x;
+      b.y = hands.y;
+      b.z = hands.z;
+      b.vx = 0;
+      b.vy = 0;
+      b.vz = 0;
+      b.shotResolved = false;
+      b.underNet = false;
+      b.blockDead = false;
+      b.blockBounceCount = 0;
+      b.restX = null;
+      b.restY = null;
+      b.glassHit = false;
+      duel.looseBallAt = 0;
+      updateScoreHud();
+      updateNameLabels();
+      updateShotClockHud();
+    }
+
+    // A sandbox shot resolves immediately: score it, then hand the ball back.
+    function resolveSandboxShot() {
+      const b = duel.ball;
+      if (b.shotResolved) return;
+      b.shotResolved = true;
+      const scored = b.shotMade === true;
+      if (scored) {
+        duel.scores[getMyColor()] += Number(b.shotPoints) || 2;
+        playSfx(b.arcMode === 'DUNK' ? 'dunk' : 'swish');
+        b.state = 'NET_DROP';
+        b.x = HOOP_X;
+        b.y = HOOP_Y;
+        b.z = RIM_Z;
+        b.vx = 0;
+        b.vy = 26;
+        b.vz = -150;
+      } else {
+        playSfx('brick', 0.85);
+        b.state = 'LOOSE';
+        b.blockDead = false;
+        b.vz = Math.min(b.vz || 0, -20);
+      }
+      updateScoreHud();
+      setTimeout(() => {
+        if (duel.isSandbox && duel.phase === 'PLAYING') setupSandboxPossession();
+      }, 900);
+    }
+
     async function startStoryMode(stage = null, stageIndex = null) {
       clearHomeError();
       if (!requirePlayerName()) return;
@@ -4695,6 +5253,7 @@
       duel.roomCode = '';
       duel.isHost = false;
       duel.isBotMatch = false;
+      duel.isSandbox = false;
       duel.hadOpponent = false;
       duel.gameCounted = false;
       duel.opponentName = 'Player 2';
@@ -5398,10 +5957,12 @@
       numEl.classList.remove('animate-count');
       void numEl.offsetWidth;
       numEl.classList.add('animate-count');
+      playSfx('beep');
 
       duel.countdownTimer = setInterval(() => {
         count -= 1;
         if (count > 0) {
+          playSfx('beep');
           numEl.textContent = String(count);
           numEl.classList.remove('animate-count');
           void numEl.offsetWidth;
@@ -5409,6 +5970,7 @@
         } else {
           clearInterval(duel.countdownTimer);
           duel.countdownTimer = null;
+          playSfx('whistle');
           overlay.classList.add('hidden');
           beginGameplayLoop();
         }
@@ -7132,6 +7694,7 @@
       b.shotPoints = duel.shotMeter.points;
       b.shotMade = made;
       b.shooterColor = p.color;
+      playSfx('shot');
     }
 
     // Players stay below the rim: clamp jump height so the body never pokes above
@@ -7406,6 +7969,7 @@
       duel.fx.glass = 0.22;
       b.hoopLock = 0.2;
       b.glassHit = true;
+      playSfx('board');
       if (b.state === 'SHOT') {
         // Hitting the glass kills the make: the shot rebounds from the backboard,
         // never through it into the net.
@@ -7462,6 +8026,7 @@
         b.vy = ny * outSpeed * 0.7 + 45;
         b.vz = Math.min(b.vz || 0, -120);
         duel.fx.rim = 0.5;
+        playSfx('brick', Math.min(1, outSpeed / 300));
       } else {
         // Grazing the ring: just slide off without an energy-changing snap.
         b.vx = vx + nx * 40;
@@ -7503,6 +8068,7 @@
         b.z = 0;
         const blockCanBounce = !b.blockDead || (b.blockBounceCount || 0) < 2;
         if (Math.abs(b.vz) > 16 && blockCanBounce) {
+          playSfx('dribble', 0.12 + Math.min(0.25, Math.abs(b.vz) / 800));
           b.vz = -b.vz * (b.blockDead ? 0.42 : BOUNCE_RESTITUTION);
           const horizontalDamping = b.blockDead ? 0.62 : 0.86;
           b.vx *= horizontalDamping;
@@ -7556,6 +8122,7 @@
      */
     function triggerTurnover(turnoverColor, kind = 'TURNOVER') {
       if (duel.subPhase === 'POPUP' || duel.phase !== 'PLAYING') return;
+      if (kind === 'SHOT_CLOCK' || kind === 'TURNOVER') playSfx('whistle');
       duel.subPhase = 'POPUP';
       duel.shotMeter.active = false;
       duel.shotClockRunning = false;
@@ -7598,6 +8165,10 @@
     }
 
     function finalizeShotFlight() {
+      if (duel.isSandbox) {
+        resolveSandboxShot();
+        return;
+      }
       const b = duel.ball;
       // Only the offense resolves the shot. The defender waits for this result (it is repeated
       // in ball_sync until acknowledged), so the two clients can never resolve it twice.
@@ -7627,6 +8198,12 @@
         b.underNet = false;
         b.restX = null;
         b.restY = null;
+        if (isDunk) {
+          playSfx('brick');
+          playSfx('swish');
+        } else {
+          playSfx('swish');
+        }
 
         const nextScores = {
           ...duel.scores,
@@ -7718,6 +8295,7 @@
         b.restX = null;
         b.restY = null;
         b.hoopLock = Math.max(b.hoopLock || 0, 0.5);
+        if (!airball) playSfx('brick', 0.85);
 
         const payload = {
           possessionId: duel.possessionId,
@@ -7867,6 +8445,7 @@
         updateShotClockHud();
         duel.subPhase = 'CHECK';
         duel.shotMeter.active = false;
+        playSfx('whistle');
         duel.scores = { ...payload.scores };
         updateScoreHud();
         setupPossession(payload.nextOffense, { clearPendingResolution: false });
@@ -8024,6 +8603,7 @@
     }
 
     function showGameOver(winner) {
+      playSfx(winner === getMyColor() ? 'win' : 'buzzer');
       clearTimeout(duel.calloutTimer);
       document.getElementById('callout-overlay').classList.add('hidden');
 
@@ -8188,6 +8768,7 @@
     }
 
     function checkIdleTimeout() {
+      if (duel.isSandbox) return false;
       if (duel.idleTimeoutHandled || duel.phase !== 'PLAYING') return duel.idleTimeoutHandled;
 
       const now = Date.now();
@@ -9521,7 +10102,13 @@
       // Dribble animation phase (pauses when ball is picked up)
       const speedMag = Math.hypot(me.vx, me.vy);
       if (!me.ballPickedUp) {
+        const phaseBefore = me.dribblePhase;
         me.dribblePhase += dt * (speedMag > 15 ? 14 : 8.5) * getBallHandlingScale(me);
+        // A bounce sound on each half cycle while this player is dribbling.
+        if (Math.floor(phaseBefore / Math.PI) !== Math.floor(me.dribblePhase / Math.PI)
+          && duel.ball.state === 'HELD' && duel.offenseColor === me.color) {
+          playSfx('dribble', 0.18 + Math.min(0.3, speedMag / 900));
+        }
       }
 
       // Defender block contest (double-tap SPACE). Once a block resolves, keep the
@@ -9567,6 +10154,11 @@
         duel.ball.y = duel.ball.startY + (duel.ball.endY - duel.ball.startY) * t;
         duel.ball.z = Math.abs(Math.cos(t * Math.PI)) * 18;
         duel.ball.spin += dt * 14;
+        // The check pass bounces halfway through.
+        if (t >= 0.5 && !duel.ball.checkBounced) {
+          duel.ball.checkBounced = true;
+          playSfx('dribble', 0.25);
+        }
 
         if (t >= 1) {
           if (duel.checkStage === 'TO_DEF') {
@@ -9579,6 +10171,7 @@
             duel.ball.endX = offHands.x;
             duel.ball.endY = offHands.y;
             duel.ball.progress = 0;
+            duel.ball.checkBounced = false;
             duel.ball.duration = 0.34;
           } else {
             duel.subPhase = 'LIVE';
@@ -10448,8 +11041,15 @@
       const redJump = redPlayer.jumpZ || 0;
       const blueJump = bluePlayer.jumpZ || 0;
       const redInFront = redJump > blueJump + 0.01 && redJump > 0.5;
-      const drawRed = () => drawPlayerCharacter(ctx, redPlayer, '#ef4444', '#fecaca');
-      const drawBlue = () => drawPlayerCharacter(ctx, bluePlayer, '#3b82f6', '#bfdbfe');
+      const sandboxHideOpponent = Boolean(duel.isSandbox);
+      const drawRed = () => {
+        if (sandboxHideOpponent && redPlayer.color !== getMyColor()) return;
+        drawPlayerCharacter(ctx, redPlayer, '#ef4444', '#fecaca');
+      };
+      const drawBlue = () => {
+        if (sandboxHideOpponent && bluePlayer.color !== getMyColor()) return;
+        drawPlayerCharacter(ctx, bluePlayer, '#3b82f6', '#bfdbfe');
+      };
       if (redInFront) {
         drawBlue();
         drawRed();
@@ -11190,6 +11790,9 @@
       storyMove(delta > 0 ? 1 : -1);
     }, { passive: false });
 
+    window.addEventListener('pointerdown', unlockAudio, { once: true });
+    window.addEventListener('keydown', unlockAudio, { once: true });
+
     window.addEventListener('beforeunload', () => {
       releaseBrowserSessionLock();
       if (duel.channel) {
@@ -11205,7 +11808,11 @@
       applyFullscreenSetting();
       renderVcBalance();
       loadStoryRoster();
+      showScreen('start-screen');
+      applyAmbientTheme('home');
+      renderHomeModeCards();
       renderAuthControls();
+      renderStartScreen();
       restoreAuthSession();
       initPlayerNameInput();
       updateNameLabels();

@@ -585,5 +585,45 @@
     "abilities": {
       "rocketboost": 3
     }
+  },
+  {
+    "name": "New Man",
+    "country": "USA",
+    "level": 16,
+    "playstyle": "Tiny Guard",
+    "heightInches": 65,
+    "wingspanInches": 65,
+    "weightLb": 140,
+    "attributes": {
+      "finishing": 8,
+      "midRange": 7,
+      "threePointer": 8,
+      "ballHandling": 14,
+      "steal": 1,
+      "block": 0,
+      "strength": 1,
+      "speed": 12,
+      "agility": 10,
+      "vertical": 2,
+      "stamina": 8
+    },
+    "tendencies": {
+      "layupDunk": 0,
+      "midThree": 60,
+      "postHandle": 100,
+      "contactFade": 95,
+      "lefty": false,
+      "allow": 4
+    },
+    "reward": 255,
+    "badges": [
+      {
+        "name": "ankle breaker",
+        "level": 3
+      }
+    ],
+    "abilities": {
+      "hothand": 2
+    }
   }
 ]
