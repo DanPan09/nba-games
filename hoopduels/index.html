@@ -2371,6 +2371,7 @@
     function activateAbilityFor(player) {
       const state = getAbilityStateFor(player);
       if (!state || !state.key) return false;
+      if (duel.subPhase === 'CHECK') return false;
       const def = getAbilityDef(state.key);
       if (!def) return false;
       const now = performance.now();
@@ -2438,6 +2439,7 @@
     function activateAbility() {
       const ability = duel.ability;
       if (!ability || !ability.key || duel.phase !== 'PLAYING') return;
+      if (duel.subPhase === 'CHECK') return;   // not during check
       if (!isAbilityUsable()) return;
       activateAbilityFor(duel.players[getMyColor()]);
     }
@@ -2457,7 +2459,7 @@
       const now = performance.now();
       const remaining = Math.max(0, ((ability.readyAt || 0) - now) / 1000);
       // Unusable (e.g. on defense) is displayed like a cooldown.
-      const ready = remaining <= 0 && isAbilityUsable();
+      const ready = remaining <= 0 && isAbilityUsable() && duel.subPhase !== 'CHECK';
       const icon = document.getElementById('ability-hud-icon');
       if (icon) {
         icon.classList.toggle('opacity-50', !ready);
@@ -7627,11 +7629,8 @@
         b.x = startX;
         b.y = startY;
         if (airball) {
-          // No rim contact: keep its height and just let it drop.
+          // No rim contact: keep its height, momentum and gravity - no snap.
           b.z = Math.max(0, b.z || 0);
-          b.vx = (b.vx || 0) * 0.25;
-          b.vy = (b.vy || 0) * 0.25;
-          b.vz = Math.min(b.vz || 0, -60);
         } else {
           b.z = RIM_Z;
           b.vx = Math.cos(angle) * kick;
@@ -8330,7 +8329,9 @@
         : DEFAULT_PLAYER_TENDENCIES.allow;
       const rimDist = Math.hypot(human.x - HOOP_X, human.y - HOOP_Y);
       const closeness = Math.max(0, Math.min(1, 1 - rimDist / 380));
-      return Math.max(8, allowFt * 16 * (1 - 0.55 * closeness));
+      // Far outside the three-point line, don't crowd the attacker.
+      const lineCushion = Math.min(90, Math.max(0, rimDist - THREE_ARC_RADIUS) * 0.3);
+      return Math.max(8, allowFt * 16 * (1 - 0.55 * closeness) + lineCushion);
     }
 
     function updateBotAI(dt) {
@@ -8426,7 +8427,7 @@
         const tend = getBotTendencies(bot);
         // A rim-first player keeps attacking the basket instead of settling.
         const finishFirstLock = tend.finishFirst && !clockUrgent;
-        const postPreferred = tend.finishFirst || tend.postLean >= 0.7;
+        const postPreferred = tend.postLean >= 0.7;
         // If the defender is behind or beside the drive path, take it to the rim.
         const toHoopX = HOOP_X - bot.x;
         const toHoopY = HOOP_Y - bot.y;
@@ -8710,8 +8711,8 @@
             ai.plan = 'PROBE';
             ai.planTimer = 0.5;
             ai.driveSide = human.x >= bot.x ? -1 : 1;
-          } else if (tend.finishFirst && !rimOpen) {
-            // Rim-first player with a contested path: take it into the post.
+          } else if (tend.finishFirst && tend.postLean >= 0.5 && !rimOpen) {
+            // Rim-first player with a contested path and post preference.
             ai.plan = 'POST';
             ai.planTimer = 1.2;
           } else {
@@ -8783,8 +8784,23 @@
       const interceptTime = rimSpeed > 5
         ? Math.max(0, Math.min(0.4, rimDistNow / rimSpeed))
         : 0;
-      const aimX = human.x + humanVx * interceptTime;
-      const aimY = human.y + humanVy * interceptTime;
+      // Cutting off matters most in the mid-range: near the rim just protect the
+      // lane, far out sag. Paths heading away from the rim or into a corner are
+      // rim protection too.
+      const humanSpeed = Math.hypot(humanVx, humanVy) || 1;
+      const pathEndX = human.x + humanVx * 0.35;
+      const pathEndY = human.y + humanVy * 0.35;
+      const pathToRimX = HOOP_X - pathEndX;
+      const pathToRimY = HOOP_Y - pathEndY;
+      const pathLen = Math.hypot(pathToRimX, pathToRimY) || 1;
+      const pathToRimDot = (humanVx * pathToRimX + humanVy * pathToRimY) / (humanSpeed * pathLen);
+      const cornerPath = Math.abs(pathEndX - HOOP_X) > 240;
+      const midRangeFactor = Math.max(0, Math.min(1,
+        Math.min((rimDistNow - 100) / 180, (460 - rimDistNow) / 180)));
+      const leadFactor = (pathToRimDot > 0.2 && !cornerPath) ? midRangeFactor : 0;
+      const leadTime = interceptTime * leadFactor;
+      const aimX = human.x + humanVx * leadTime;
+      const aimY = human.y + humanVy * leadTime;
       const hx = HOOP_X - aimX;
       const hy = HOOP_Y - aimY;
       const hLenToAim = Math.hypot(hx, hy) || 1;
@@ -8935,11 +8951,16 @@
 
       // Speed = top speed, agility = acceleration and move displacement. Body build
       // and fatigue both cut into top speed.
+      // The defensive bot gets a small speed/agility edge.
+      const botDefBoost = (duel.isBotMatch && me.color === 'blue' && !isOffense) ? 1.1 : 1;
       const speedScale = attributeScale(me, 'speed', 0.72, 1)
         * getBodyGameplayStats(me).speedScale
         * getFatigueScale(me)
-        * (1 + getAbilitySpeedBoost(me));
-      const agilityScale = attributeScale(me, 'agility', 0.65, 1) * (1 + getAbilityAgilityBoost(me));
+        * (1 + getAbilitySpeedBoost(me))
+        * botDefBoost;
+      const agilityScale = attributeScale(me, 'agility', 0.65, 1)
+        * (1 + getAbilityAgilityBoost(me))
+        * botDefBoost;
       // Ankle Breaker makes crossovers and spins displace faster.
       const ankleScale = 1 + 0.05 * getBadgeLevelFor(me, 'anklebreaker');
 
@@ -9065,8 +9086,8 @@
               moveVx += me.moveDirX * 225 * agilityScale;
               moveVy += me.moveDirY * 225 * agilityScale;
             } else if (me.moveType === 'stepback') {
-              moveVx = me.moveDirX * 430 * (1 - progress * 0.45) * agilityScale;
-              moveVy = me.moveDirY * 430 * (1 - progress * 0.45) * agilityScale;
+              moveVx = me.moveDirX * 300 * (1 - progress * 0.45) * agilityScale;
+              moveVy = me.moveDirY * 300 * (1 - progress * 0.45) * agilityScale;
             } else if (me.moveType === 'spin') {
               me.spinAngle = progress * Math.PI * 2 * (me.spinSign || 1);
               // The ball switches hands halfway through the full spin.
@@ -9288,6 +9309,7 @@
           // Bulldozer: hitting someone at full speed bumps them for free (you
           // still get slowed by the contact itself).
           if (getBadgeLevelFor(me, 'bulldozer') > 0 && (me.contactCooldown || 0) <= 0
+            && (me.blockTimer || 0) <= 0 && (me.jumpZ || 0) <= 0.5
             && contactSpeed > BASE_SPEED * 0.85
             && bodyDist < getBodySeparation(me, opp) + 6) {
             applyBump(me, opp, { free: true });
