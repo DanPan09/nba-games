@@ -413,7 +413,8 @@
       <main class="flex-1 w-full max-w-5xl mx-auto px-3 sm:px-5 py-4 sm:py-6 flex flex-col items-center justify-center">
 
         <!-- SCREEN 1: HOME SCREEN (MENU GRID WITH ICONS) -->
-        <section id="home-screen" class="w-full max-w-md bg-[#1d1d21] border border-zinc-800 rounded-3xl p-6 sm:p-8 animate-pop">
+        <section id="home-screen" class="relative w-full max-w-md bg-[#1d1d21] border border-zinc-800 rounded-3xl p-6 sm:p-8 animate-pop">
+          <div id="auth-controls" class="absolute right-4 top-4 flex items-center gap-1.5"></div>
           <div class="text-center mb-8">
             <div class="inline-flex items-center justify-center gap-2 mb-3">
               <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center shadow-lg shadow-orange-500/20">
@@ -432,20 +433,6 @@
               <span class="text-pink-400">VC</span>
             </div>
 
-            <!-- Player Name -->
-            <div class="mt-4 max-w-[230px] mx-auto">
-              <label for="input-player-name" class="block text-[10px] font-black uppercase tracking-widest text-zinc-500 mb-1.5">Your Name</label>
-              <input
-                id="input-player-name"
-                type="text"
-                maxlength="18"
-                placeholder="Enter"
-                autocomplete="off"
-                spellcheck="false"
-                oninput="onPlayerNameInput(this.value)"
-                class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 focus:border-orange-500/60 focus:outline-none text-white font-bold text-base text-center transition"
-              />
-            </div>
           </div>
 
           <!-- Main Actions -->
@@ -927,23 +914,64 @@
           </div>
         </div>
 
+        <!-- ACCOUNT -->
+        <div id="auth-overlay" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/80 px-4">
+          <div class="w-full max-w-xs rounded-3xl border-2 border-white bg-zinc-950 p-5">
+            <div class="flex items-center justify-between">
+              <div id="auth-title" class="font-mono text-lg font-black uppercase tracking-tight text-white">Sign In</div>
+              <button type="button" onclick="closeAuthMenu()" class="rounded-lg border border-zinc-700 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-zinc-300 hover:bg-zinc-900">Close</button>
+            </div>
+            <div class="mt-4 space-y-2">
+              <input id="auth-username" type="text" autocomplete="username" placeholder="Username"
+                class="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm font-bold text-white focus:border-white focus:outline-none" />
+              <input id="auth-display" type="text" autocomplete="nickname" placeholder="Display Name"
+                class="hidden w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm font-bold text-white focus:border-white focus:outline-none" />
+              <input id="auth-password" type="password" autocomplete="current-password" placeholder="Password"
+                class="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm font-bold text-white focus:border-white focus:outline-none" />
+            </div>
+            <div id="auth-error" class="mt-2 hidden text-[10px] font-bold text-red-400"></div>
+            <button id="auth-submit" type="button" onclick="submitAuth()"
+              class="mt-4 w-full rounded-xl bg-white px-3 py-2.5 text-[11px] font-black uppercase tracking-wider text-zinc-950 transition hover:bg-zinc-200">Sign In</button>
+            <button id="auth-switch" type="button" onclick="toggleAuthMode()"
+              class="mt-2 w-full rounded-xl border border-zinc-700 px-3 py-2 text-[10px] font-black uppercase tracking-wider text-zinc-300 transition hover:bg-zinc-900">Create Account</button>
+          </div>
+        </div>
+
         <!-- SETTINGS -->
         <div id="settings-overlay" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/80 px-4">
-          <div class="w-full max-w-xs rounded-3xl border-2 border-white bg-zinc-950 p-5">
+          <div class="w-full max-w-md rounded-3xl border-2 border-white bg-zinc-950 p-5">
             <div class="flex items-center justify-between">
               <div class="font-mono text-lg font-black uppercase tracking-tight text-white">Settings</div>
               <button type="button" onclick="closeSettings()" class="rounded-lg border border-zinc-700 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-zinc-300 hover:bg-zinc-900">Close</button>
             </div>
-            <div class="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-zinc-800 bg-zinc-900/60 px-3 py-3">
-              <div>
-                <div class="text-[11px] font-black uppercase tracking-wider text-white">Fullscreen</div>
-                <div class="text-[9px] font-bold uppercase tracking-wider text-zinc-500">Hide the header and sidebar</div>
+            <div id="settings-main" class="mt-4 space-y-2">
+              <div class="flex items-center justify-between gap-3 rounded-2xl border border-zinc-800 bg-zinc-900/60 px-3 py-3">
+                <div>
+                  <div class="text-[11px] font-black uppercase tracking-wider text-white">Fullscreen</div>
+                  <div class="text-[9px] font-bold uppercase tracking-wider text-zinc-500">Hide the header and sidebar</div>
+                </div>
+                <button id="settings-fullscreen-toggle" type="button" role="switch" aria-checked="false"
+                  onclick="toggleFullscreenSetting()"
+                  class="relative h-6 w-12 shrink-0 rounded-full bg-zinc-700 transition-colors">
+                  <span id="settings-fullscreen-knob" class="absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white transition-transform"></span>
+                </button>
               </div>
-              <button id="settings-fullscreen-toggle" type="button" role="switch" aria-checked="false"
-                onclick="toggleFullscreenSetting()"
-                class="relative h-6 w-12 shrink-0 rounded-full bg-zinc-700 transition-colors">
-                <span id="settings-fullscreen-knob" class="absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white transition-transform"></span>
+              <button type="button" onclick="openControlsSettings()"
+                class="flex w-full items-center justify-between rounded-2xl border border-zinc-800 bg-zinc-900/60 px-3 py-3 text-left transition hover:bg-zinc-900">
+                <div>
+                  <div class="text-[11px] font-black uppercase tracking-wider text-white">Controls</div>
+                  <div class="text-[9px] font-bold uppercase tracking-wider text-zinc-500">Rebind keys</div>
+                </div>
+                <span class="text-zinc-500">›</span>
               </button>
+            </div>
+            <div id="settings-controls" class="hidden mt-4">
+              <div class="flex items-center justify-between gap-2">
+                <button type="button" onclick="closeControlsSettings()" class="rounded-lg border border-zinc-700 px-2 py-1 text-[9px] font-black uppercase tracking-wider text-zinc-300 hover:bg-zinc-900">← Back</button>
+                <div class="text-[10px] font-black uppercase tracking-[0.25em] text-zinc-400">Controls</div>
+                <button type="button" onclick="resetControlsToDefault()" class="rounded-lg border border-zinc-700 px-2 py-1 text-[9px] font-black uppercase tracking-wider text-zinc-300 hover:bg-zinc-900">Set to Default</button>
+              </div>
+              <div id="controls-list" class="mt-3 max-h-[55vh] space-y-3 overflow-y-auto pr-1"></div>
             </div>
           </div>
         </div>
@@ -1194,7 +1222,8 @@
       chests: 'hoopduels_chests_v1',
       packs: 'hoopduels_packs_v1',
       playerAbilities: 'hoopduels_player_abilities_v1',
-      equippedAbilities: 'hoopduels_equipped_abilities_v1'
+      equippedAbilities: 'hoopduels_equipped_abilities_v1',
+      controls: 'hoopduels_controls_v1'
     };
 
     // VC payouts per completed game. Kept in one place so they are easy to rebalance.
@@ -1219,7 +1248,19 @@
       ? crypto.randomUUID()
       : 'tab_' + Math.random().toString(36).slice(2) + Date.now();
 
-    function readStorage(key) {
+    // While signed in, player progress lives on the account instead of
+    // localStorage (auth session and tab-lock keys stay local).
+    const CLOUD_SYNC_KEYS = new Set([
+      STORAGE_KEYS.vcBalance, STORAGE_KEYS.playerName, STORAGE_KEYS.playerAttributes,
+      STORAGE_KEYS.playerUpgrades, STORAGE_KEYS.playerBadges, STORAGE_KEYS.equippedBadges,
+      STORAGE_KEYS.packs, STORAGE_KEYS.playerAbilities, STORAGE_KEYS.equippedAbilities,
+      STORAGE_KEYS.storyProgress, STORAGE_KEYS.storyCleared, STORAGE_KEYS.controls
+    ]);
+    let cloudStore = null;      // key -> raw string while signed in
+    let authUser = null;       // { id, username, displayName }
+    let cloudSaveTimer = null;
+
+    function readLocalRaw(key) {
       try {
         const v = window.localStorage.getItem(key);
         if (v !== null) return v;
@@ -1227,8 +1268,20 @@
       return Object.prototype.hasOwnProperty.call(_memoryStore, key) ? _memoryStore[key] : null;
     }
 
+    function readStorage(key) {
+      if (cloudStore && CLOUD_SYNC_KEYS.has(key)) {
+        return Object.prototype.hasOwnProperty.call(cloudStore, key) ? cloudStore[key] : null;
+      }
+      return readLocalRaw(key);
+    }
+
     function writeStorage(key, val) {
       const str = String(val);
+      if (cloudStore && CLOUD_SYNC_KEYS.has(key)) {
+        cloudStore[key] = str;
+        scheduleCloudSave();
+        return;
+      }
       _memoryStore[key] = str;
       try {
         window.localStorage.setItem(key, str);
@@ -1236,6 +1289,11 @@
     }
 
     function removeStorage(key) {
+      if (cloudStore && CLOUD_SYNC_KEYS.has(key)) {
+        delete cloudStore[key];
+        scheduleCloudSave();
+        return;
+      }
       delete _memoryStore[key];
       try {
         window.localStorage.removeItem(key);
@@ -2522,6 +2580,297 @@
       showScreen('home-screen');
     }
 
+    // ---------- Accounts ----------
+    // Usernames map to a synthetic email for Supabase's email/password auth.
+    const AUTH_EMAIL_DOMAIN = 'hoopduels.local';
+    let authMode = 'signin';
+
+    function escapeHtml(value) {
+      return String(value == null ? '' : value).replace(/[&<>"']/g, (ch) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[ch]));
+    }
+
+    function usernameToEmail(username) {
+      const clean = String(username || '').trim().toLowerCase().replace(/[^a-z0-9._-]/g, '');
+      return clean ? `${clean}@${AUTH_EMAIL_DOMAIN}` : '';
+    }
+
+    function renderAuthControls() {
+      const el = document.getElementById('auth-controls');
+      if (!el) return;
+      if (authUser) {
+        const name = authUser.displayName || authUser.username || 'Player';
+        el.innerHTML = `<button type="button" disabled
+            class="max-w-[110px] truncate rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-zinc-300 cursor-default">${escapeHtml(name)}</button>
+          <button type="button" onclick="signOutAccount()" title="Sign out"
+            class="flex h-8 w-8 items-center justify-center rounded-lg bg-red-600 transition hover:bg-red-500">
+            <svg class="h-4 w-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5" />
+              <path d="M15 8l4 4-4 4" />
+              <path d="M19 12H9" />
+            </svg>
+          </button>`;
+      } else {
+        el.innerHTML = `<button type="button" onclick="openAuthMenu()"
+          class="rounded-lg bg-white px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-zinc-950 transition hover:bg-zinc-200">Sign In</button>`;
+      }
+    }
+
+    function openAuthMenu() {
+      authMode = 'signin';
+      renderAuthMenu();
+      const overlay = document.getElementById('auth-overlay');
+      if (overlay) overlay.classList.remove('hidden');
+    }
+
+    function closeAuthMenu() {
+      const overlay = document.getElementById('auth-overlay');
+      if (overlay) overlay.classList.add('hidden');
+    }
+
+    function toggleAuthMode() {
+      authMode = authMode === 'signin' ? 'signup' : 'signin';
+      renderAuthMenu();
+    }
+
+    function showAuthError(message) {
+      const el = document.getElementById('auth-error');
+      if (!el) return;
+      el.textContent = message || '';
+      el.classList.toggle('hidden', !message);
+    }
+
+    function renderAuthMenu() {
+      const signup = authMode === 'signup';
+      const title = document.getElementById('auth-title');
+      if (title) title.textContent = signup ? 'Create Account' : 'Sign In';
+      const display = document.getElementById('auth-display');
+      if (display) display.classList.toggle('hidden', !signup);
+      const submit = document.getElementById('auth-submit');
+      if (submit) submit.textContent = signup ? 'Create Account' : 'Sign In';
+      const swap = document.getElementById('auth-switch');
+      if (swap) swap.textContent = signup ? 'Back to Sign In' : 'Create Account';
+      const password = document.getElementById('auth-password');
+      if (password) password.setAttribute('autocomplete', signup ? 'new-password' : 'current-password');
+      showAuthError('');
+    }
+
+    async function submitAuth() {
+      const username = (document.getElementById('auth-username')?.value || '').trim();
+      const password = document.getElementById('auth-password')?.value || '';
+      const display = (document.getElementById('auth-display')?.value || '').trim();
+      const email = usernameToEmail(username);
+      if (!email || !password) {
+        showAuthError('Enter a username and password.');
+        return;
+      }
+      if (authMode === 'signup' && !display) {
+        showAuthError('Enter a display name.');
+        return;
+      }
+      if (!sb || !sb.auth) {
+        showAuthError('Accounts are unavailable right now.');
+        return;
+      }
+      const submit = document.getElementById('auth-submit');
+      if (submit) submit.disabled = true;
+      try {
+        if (authMode === 'signup') {
+          const { data, error } = await sb.auth.signUp({
+            email,
+            password,
+            options: { data: { username, display_name: display } }
+          });
+          if (error) throw error;
+          if (!data.session) {
+            showAuthError('This account needs email confirmation, which the game does not use.');
+            return;
+          }
+          await afterAuth(data.session.user, { copyLocal: true });
+        } else {
+          const { data, error } = await sb.auth.signInWithPassword({ email, password });
+          if (error) throw error;
+          await afterAuth(data.user, { copyLocal: false });
+        }
+      } catch (err) {
+        showAuthError(err && err.message ? err.message : 'Something went wrong.');
+      } finally {
+        if (submit) submit.disabled = false;
+      }
+    }
+
+    async function afterAuth(user, { copyLocal = false } = {}) {
+      if (!user) return;
+      const meta = user.user_metadata || {};
+      authUser = {
+        id: user.id,
+        username: meta.username || '',
+        displayName: meta.display_name || ''
+      };
+      renderAuthControls();
+      closeAuthMenu();
+      await loadCloudProfile(user.id, copyLocal);
+    }
+
+    function clearAuth() {
+      authUser = null;
+      cloudStore = null;
+      // The guest save starts fresh after an account signs out.
+      CLOUD_SYNC_KEYS.forEach((key) => {
+        delete _memoryStore[key];
+        try { window.localStorage.removeItem(key); } catch (_) {}
+      });
+      renderAuthControls();
+      refreshProfileUi();
+    }
+
+    async function signOutAccount() {
+      try {
+        if (sb && sb.auth) await sb.auth.signOut();
+      } catch (_) {}
+      clearAuth();
+    }
+
+    // Debounced save of the signed-in profile.
+    function scheduleCloudSave() {
+      if (!authUser || !cloudStore) return;
+      clearTimeout(cloudSaveTimer);
+      cloudSaveTimer = setTimeout(() => {
+        if (!authUser || !cloudStore) return;
+        try {
+          Promise.resolve(sb.from('player_profiles').upsert({
+            user_id: authUser.id,
+            data: cloudStore,
+            updated_at: new Date().toISOString()
+          })).catch(() => {});
+        } catch (_) {}
+      }, 700);
+    }
+
+    async function loadCloudProfile(userId, copyLocal = false) {
+      let data = null;
+      try {
+        const res = await sb.from('player_profiles').select('data').eq('user_id', userId).maybeSingle();
+        if (res.error) throw res.error;
+        data = res.data && res.data.data;
+      } catch (_) {
+        data = null;
+      }
+      if (data && typeof data === 'object') {
+        cloudStore = { ...data };
+      } else {
+        cloudStore = {};
+        // A brand-new account inherits the local progress; signing in to an
+        // existing account does not.
+        if (copyLocal) {
+          CLOUD_SYNC_KEYS.forEach((key) => {
+            const value = readLocalRaw(key);
+            if (value !== null) cloudStore[key] = value;
+          });
+        }
+        scheduleCloudSave();
+      }
+      refreshProfileUi();
+    }
+
+    // Repaint everything that reads saved progress.
+    function refreshProfileUi() {
+      try {
+        renderVcBalance();
+        updateNameLabels();
+        renderUpgradeMenu();
+        renderBadgesPanel();
+        renderAbilitiesPanel();
+        renderAuthControls();
+      } catch (_) {}
+    }
+
+    function restoreAuthSession() {
+      if (!sb || !sb.auth) return;
+      try {
+        Promise.resolve(sb.auth.getSession()).then(({ data }) => {
+          if (data && data.session && data.session.user) afterAuth(data.session.user, { copyLocal: false });
+        }).catch(() => {});
+        sb.auth.onAuthStateChange((_event, session) => {
+          if (session && session.user) {
+            if (!authUser || authUser.id !== session.user.id) afterAuth(session.user, { copyLocal: false });
+          } else if (authUser) {
+            clearAuth();
+          }
+        });
+      } catch (_) {}
+    }
+
+    // ---------- Controls ----------
+    const CONTROL_ACTIONS = Object.freeze(['w', 'a', 's', 'd', 'i', 'j', 'k', 'l', 'space']);
+    // WASD movement is fixed and can't be rebound.
+    const LOCKED_CONTROL_ACTIONS = Object.freeze(['w', 'a', 's', 'd']);
+    const DEFAULT_CONTROL_BINDINGS = Object.freeze({
+      offense: Object.freeze({ w: 'KeyW', a: 'KeyA', s: 'KeyS', d: 'KeyD', i: 'KeyI', j: 'KeyJ', k: 'KeyK', l: 'KeyL', space: 'Space' }),
+      defense: Object.freeze({ w: 'KeyW', a: 'KeyA', s: 'KeyS', d: 'KeyD', i: 'KeyI', j: 'KeyJ', k: 'KeyK', l: 'KeyL', space: 'Space' }),
+      ability: 'KeyU'
+    });
+    const CONTROL_LABELS = Object.freeze({
+      offense: Object.freeze({ w: 'Up', a: 'Left', s: 'Down', d: 'Right', i: 'Sprint', j: 'Left Hand', k: 'Post Up', l: 'Right Hand', space: 'Shoot' }),
+      defense: Object.freeze({ w: 'Up', a: 'Left', s: 'Down', d: 'Right', i: 'Sprint', j: 'Left', k: 'Stance', l: 'Right', space: 'Steal / Block' })
+    });
+    let controlCapture = null;   // { mode: 'offense'|'defense'|'ability', action }
+
+    function normalizeControlBindings(raw) {
+      const source = raw && typeof raw === 'object' ? raw : {};
+      const out = {};
+      ['offense', 'defense'].forEach((mode) => {
+        const modeSource = source[mode] && typeof source[mode] === 'object' ? source[mode] : {};
+        out[mode] = {};
+        CONTROL_ACTIONS.forEach((action) => {
+          const locked = LOCKED_CONTROL_ACTIONS.includes(action);
+          const value = modeSource[action];
+          out[mode][action] = locked || typeof value !== 'string' || !value
+            ? DEFAULT_CONTROL_BINDINGS[mode][action]
+            : value;
+        });
+      });
+      out.ability = typeof source.ability === 'string' && source.ability
+        ? source.ability
+        : DEFAULT_CONTROL_BINDINGS.ability;
+      return out;
+    }
+
+    function readControlBindings() {
+      let parsed = null;
+      try {
+        const raw = readStorage(STORAGE_KEYS.controls);
+        if (raw) parsed = JSON.parse(raw);
+      } catch (_) {}
+      return normalizeControlBindings(parsed);
+    }
+
+    function writeControlBindings(bindings) {
+      const normalized = normalizeControlBindings(bindings);
+      writeStorage(STORAGE_KEYS.controls, JSON.stringify(normalized));
+      return normalized;
+    }
+
+    function getControlActionForCode(code, mode) {
+      const bindings = readControlBindings();
+      const set = bindings[mode] || bindings.offense;
+      return CONTROL_ACTIONS.find((action) => set[action] === code) || null;
+    }
+
+    function formatKeyLabel(code) {
+      if (!code) return '--';
+      if (code.startsWith('Key')) return code.slice(3);
+      if (code.startsWith('Digit')) return code.slice(5);
+      const special = {
+        Space: 'SPACE', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→',
+        ShiftLeft: 'SHIFT', ShiftRight: 'SHIFT', ControlLeft: 'CTRL', ControlRight: 'CTRL',
+        AltLeft: 'ALT', AltRight: 'ALT', Tab: 'TAB', Enter: 'ENTER', Backspace: '⌫',
+        Comma: ',', Period: '.', Slash: '/', Semicolon: ';', Quote: "'", BracketLeft: '[', BracketRight: ']'
+      };
+      return special[code] || code.replace(/(Left|Right)$/, '').toUpperCase();
+    }
+
     // ---------- Settings ----------
     const FULLSCREEN_SETTING_KEY = 'hoopduels_settings_fullscreen_v1';
 
@@ -2568,8 +2917,115 @@
     }
 
     function closeSettings() {
+      controlCapture = null;
       const overlay = document.getElementById('settings-overlay');
       if (overlay) overlay.classList.add('hidden');
+      closeControlsSettings();
+    }
+
+    // ---------- Controls menu ----------
+    function openControlsSettings() {
+      controlCapture = null;
+      const main = document.getElementById('settings-main');
+      const controls = document.getElementById('settings-controls');
+      if (main) main.classList.add('hidden');
+      if (controls) controls.classList.remove('hidden');
+      renderControlsSettings();
+    }
+
+    function closeControlsSettings() {
+      controlCapture = null;
+      const main = document.getElementById('settings-main');
+      const controls = document.getElementById('settings-controls');
+      if (controls) controls.classList.add('hidden');
+      if (main) main.classList.remove('hidden');
+    }
+
+    function resetControlsToDefault() {
+      controlCapture = null;
+      removeStorage(STORAGE_KEYS.controls);
+      renderControlsSettings();
+    }
+
+    function startKeyCapture(mode, action) {
+      if (mode !== 'ability' && LOCKED_CONTROL_ACTIONS.includes(action)) return;
+      controlCapture = { mode, action };
+      renderControlsSettings();
+    }
+
+    function registerControlKey(mode, action, code) {
+      if (!code || code === 'Escape') {
+        controlCapture = null;
+        renderControlsSettings();
+        return;
+      }
+      const bindings = readControlBindings();
+      let used = false;
+      ['offense', 'defense'].forEach((m) => {
+        CONTROL_ACTIONS.forEach((a) => {
+          if (m === mode && a === action) return;
+          if (bindings[m][a] === code) used = true;
+        });
+      });
+      if (bindings.ability === code && mode !== 'ability') used = true;
+      // A key that's already taken is simply ignored.
+      if (!used) {
+        if (mode === 'ability') bindings.ability = code;
+        else bindings[mode][action] = code;
+        writeControlBindings(bindings);
+      }
+      controlCapture = null;
+      renderControlsSettings();
+    }
+
+    function renderControlsSettings() {
+      const list = document.getElementById('controls-list');
+      if (!list) return;
+      const bindings = readControlBindings();
+      const keycap = (mode, action, label, locked) => {
+        const capturing = controlCapture && controlCapture.mode === mode && controlCapture.action === action;
+        const code = mode === 'ability' ? bindings.ability : bindings[mode][action];
+        return `<div class="flex flex-col items-center gap-0.5">
+          <div class="text-[7px] font-bold uppercase tracking-wider text-zinc-500 leading-none">${label}</div>
+          <button type="button" ${locked ? 'disabled' : `onclick="startKeyCapture('${mode}','${action}')"`}
+            class="min-w-[34px] rounded-md border px-1.5 py-1 font-mono text-[10px] font-black uppercase transition
+              ${capturing ? 'border-white bg-white text-zinc-950 animate-pulse' : (locked ? 'border-zinc-800 bg-zinc-900 text-zinc-500' : 'border-zinc-600 bg-zinc-900 text-white hover:border-white')}">
+            ${capturing ? '...' : formatKeyLabel(code)}
+          </button>
+          <div class="text-[8px] leading-none text-zinc-600">▼</div>
+        </div>`;
+      };
+      const pad = (mode, title) => `<div class="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-3">
+        <div class="mb-2 text-center text-[9px] font-black uppercase tracking-[0.25em] text-zinc-400">${title}</div>
+        <div class="flex items-start justify-between gap-2">
+          <div class="flex flex-col items-center gap-1">
+            ${keycap(mode, 'w', 'Up', true)}
+            <div class="flex gap-1">${keycap(mode, 'a', 'Left', true)}${keycap(mode, 's', 'Down', true)}${keycap(mode, 'd', 'Right', true)}</div>
+          </div>
+          <div class="flex flex-col items-center gap-1">
+            ${keycap(mode, 'i', CONTROL_LABELS[mode].i, false)}
+            <div class="flex gap-1">${keycap(mode, 'j', CONTROL_LABELS[mode].j, false)}${keycap(mode, 'k', CONTROL_LABELS[mode].k, false)}${keycap(mode, 'l', CONTROL_LABELS[mode].l, false)}</div>
+          </div>
+        </div>
+        <div class="mt-2 flex justify-center">${keycap(mode, 'space', CONTROL_LABELS[mode].space, false)}</div>
+      </div>`;
+      const abilityCap = () => {
+        const capturing = controlCapture && controlCapture.mode === 'ability';
+        return `<div class="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-3">
+          <div class="mb-2 text-center text-[9px] font-black uppercase tracking-[0.25em] text-zinc-400">Ability</div>
+          <div class="flex justify-center">
+            <div class="flex flex-col items-center gap-0.5">
+              <div class="text-[7px] font-bold uppercase tracking-wider text-zinc-500 leading-none">Use Ability</div>
+              <button type="button" onclick="startKeyCapture('ability','ability')"
+                class="min-w-[34px] rounded-md border px-1.5 py-1 font-mono text-[10px] font-black uppercase transition ${capturing ? 'border-white bg-white text-zinc-950 animate-pulse' : 'border-zinc-600 bg-zinc-900 text-white hover:border-white'}">
+                ${capturing ? '...' : formatKeyLabel(bindings.ability)}
+              </button>
+              <div class="text-[8px] leading-none text-zinc-600">▼</div>
+            </div>
+          </div>
+        </div>`;
+      };
+      list.innerHTML = pad('offense', 'Offense') + pad('defense', 'Defense') + abilityCap();
     }
 
     function renderShop() {
@@ -3088,6 +3544,13 @@
 
     // Returns the name shown for the local player, falling back to "Player 1".
     function getPlayerName() {
+      if (authUser) {
+        return sanitizePlayerName(authUser.displayName || authUser.username || '').trim() || 'Guest';
+      }
+      return sanitizePlayerName(readStorage(STORAGE_KEYS.playerName) || '').trim() || 'Guest';
+    }
+
+    function getPlayerNameLegacy() {
       const stored = sanitizePlayerName(readStorage(STORAGE_KEYS.playerName)).trim();
       return stored || DEFAULT_PLAYER_NAME;
     }
@@ -3118,18 +3581,8 @@
       return sanitizePlayerName(raw).trim();
     }
 
-    // Playing requires a name; point the user back to the name field with an error.
+    // There is always a name now (account display name or "Guest").
     function requirePlayerName() {
-      const name = getEnteredPlayerName();
-      if (!name) {
-        showHomeError('Please enter your name before playing.');
-        const input = document.getElementById('input-player-name');
-        if (input) input.focus();
-        return false;
-      }
-      if (name !== sanitizePlayerName(readStorage(STORAGE_KEYS.playerName)).trim()) {
-        writeStorage(STORAGE_KEYS.playerName, name);
-      }
       return true;
     }
 
@@ -3585,8 +4038,8 @@
     // A successful swipe knocks the ball out of the carrier's hands into open space
     // to the side of the carrier-defender line so both players can race for it.
     function knockBallLoose(ballCarrier, defender) {
-      // The ball is protected while spinning or drop-stepping.
-      if (ballCarrier && (ballCarrier.moveType === 'spin' || ballCarrier.moveType === 'dropstep')) {
+      // The ball is protected during the post drop-step only.
+      if (ballCarrier && ballCarrier.moveType === 'dropstep') {
         return;
       }
       const b = duel.ball;
@@ -4048,7 +4501,9 @@
       if (!requirePlayerName()) return;
       // Always re-read roster.json on open so edits to it show up without a reload.
       await loadStoryRoster();
-      storySelectedIndex = Math.max(0, Math.min(storySelectedIndex, storyRoster.length - 1));
+      // Open on the highest unlocked stage.
+      const highestUnlocked = Math.max(0, Math.min(storyRoster.length - 1, getStoryProgress()));
+      storySelectedIndex = highestUnlocked;
       showScreen('story-screen');
       renderStoryScreen();
     }
@@ -5046,6 +5501,7 @@
           p.moveTimer = p.moveDuration;
           p.moveProgress = 0;
           p.spinAngle = 0;
+          p.spinCrossed = false;
           p.spinBaseFacing = p.facing;
           // Canvas angles grow clockwise: a left spin turns clockwise (+), a right
           // spin turns counterclockwise (-).
@@ -6260,7 +6716,9 @@
           // rim out.
           const dunkOpen = getDunkOpenness(p, def);
           const dunkMake = Math.max(0.4, Math.min(0.98, 0.5 + dunkOpen * 0.48));
-          beginFinishRelease(p, Math.random() < dunkMake);
+          const boardBlockedDunk = isUnderOrBehindBackboard(p.x, p.y);
+          if (boardBlockedDunk) duel.fx.glass = 0.22;
+          beginFinishRelease(p, boardBlockedDunk ? false : Math.random() < dunkMake);
           return;
         }
 
@@ -6333,6 +6791,11 @@
     }
 
     // Aim point on the rim: made shots target the center, misses clip the iron
+    // Directly under or behind the backboard: the glass is in the way.
+    function isUnderOrBehindBackboard(x, y) {
+      return y < HOOP_Y + 35 && Math.abs(x - HOOP_X) < BACKBOARD_HALF_W + BALL_RADIUS;
+    }
+
     function getShotAimPoint(shooterX, shooterY, made, spread = 0.8) {
       if (made) return { x: HOOP_X, y: HOOP_Y };
       const baseAng = Math.atan2(shooterY - HOOP_Y, shooterX - HOOP_X);
@@ -6520,8 +6983,10 @@
       if (!duel.shotMeter.active) return;
 
       const prog = duel.shotMeter.progress;
-      // A green release always makes the shot, for both human and bot shooters.
-      const made = prog >= duel.shotMeter.greenStart && prog <= duel.shotMeter.greenEnd;
+      // A green release always makes the shot, for both human and bot shooters -
+      // unless the backboard is in the way from under/behind it.
+      const boardBlocked = isUnderOrBehindBackboard(p.x, p.y);
+      const made = prog >= duel.shotMeter.greenStart && prog <= duel.shotMeter.greenEnd && !boardBlocked;
 
       // Release timing away from the green window: negative = too early/short,
       // positive = held too long/strong.
@@ -6543,6 +7008,7 @@
       // ---- Layup: play the finishing animation; the ball leaves the hand at the top of the jump ----
       if (duel.shotMeter.isFinish) {
         duel.ball.shotTiming = timing;
+        if (boardBlocked) duel.fx.glass = 0.22;
         beginFinishRelease(p, made);
         return;
       }
@@ -6573,6 +7039,12 @@
       b.z = releasePos.z;
       b.velInit = false;                          // solve the launch velocity on the first step
       const aim = applyShotTimingToAim(getShotAimPoint(p.x, p.y, made), p.x, p.y, timing);
+      if (boardBlocked) {
+        // Straight into the glass.
+        aim.x = HOOP_X;
+        aim.y = HOOP_Y - 24;
+        duel.fx.glass = 0.22;
+      }
       b.endX = aim.x;
       b.endY = aim.y;
       b.progress = 0;
@@ -7155,7 +7627,8 @@
         b.x = startX;
         b.y = startY;
         if (airball) {
-          b.z = Math.max(b.z || 0, RIM_Z);
+          // No rim contact: keep its height and just let it drop.
+          b.z = Math.max(0, b.z || 0);
           b.vx = (b.vx || 0) * 0.25;
           b.vy = (b.vy || 0) * 0.25;
           b.vz = Math.min(b.vz || 0, -60);
@@ -8595,7 +9068,13 @@
               moveVx = me.moveDirX * 430 * (1 - progress * 0.45) * agilityScale;
               moveVy = me.moveDirY * 430 * (1 - progress * 0.45) * agilityScale;
             } else if (me.moveType === 'spin') {
-              me.spinAngle = progress * Math.PI * (me.spinSign || 1);
+              me.spinAngle = progress * Math.PI * 2 * (me.spinSign || 1);
+              // The ball switches hands halfway through the full spin.
+              if (progress >= 0.5 && !me.spinCrossed) {
+                me.spinCrossed = true;
+                me.crossFromHand = me.ballHand;
+                me.ballHand = me.ballHand === 'L' ? 'R' : 'L';
+              }
               if (me.spinMomentum) {
                 // Momentum spin keeps the player's existing momentum through the turn.
                 const decay = 1 - progress * 0.2;
@@ -10484,37 +10963,28 @@
       if (duel.phase !== 'PLAYING' && duel.phase !== 'COUNTDOWN') return;
 
       const code = e.code;
-      if (code === 'KeyU') {
+      const bindings = readControlBindings();
+      if (code === bindings.ability) {
         activateAbility();
         return;
       }
-      if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyI', 'KeyJ', 'KeyK', 'KeyL', 'Space'].includes(code)) {
-        e.preventDefault();
-      }
+      const mode = isMyOffense() ? 'offense' : 'defense';
+      const action = getControlActionForCode(code, mode);
+      if (!action) return;
+      e.preventDefault();
 
       if (e.repeat) return;
-      if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyI', 'KeyJ', 'KeyK', 'KeyL', 'Space'].includes(code)) {
-        duel.lastInputAt = Date.now();
-      }
+      duel.lastInputAt = Date.now();
+      duel.keys[action] = true;
 
-      if (code === 'KeyW') duel.keys.w = true;
-      if (code === 'KeyA') duel.keys.a = true;
-      if (code === 'KeyS') duel.keys.s = true;
-      if (code === 'KeyD') duel.keys.d = true;
-
-      if (code === 'KeyI' || code === 'KeyJ' || code === 'KeyK' || code === 'KeyL') {
-        const k = code.slice(3).toLowerCase();
-        duel.keys[k] = true;
-
+      if (action === 'i' || action === 'j' || action === 'k' || action === 'l') {
         const now = performance.now();
-        const isDoubleTap = (now - duel.lastTapTime[k]) <= DOUBLE_TAP_MS;
-        duel.lastTapTime[k] = isDoubleTap ? 0 : now;
-
-        triggerDribbleMove(k, isDoubleTap);
+        const isDoubleTap = (now - duel.lastTapTime[action]) <= DOUBLE_TAP_MS;
+        duel.lastTapTime[action] = isDoubleTap ? 0 : now;
+        triggerDribbleMove(action, isDoubleTap);
       }
 
-      if (code === 'Space') {
-        duel.keys.space = true;
+      if (action === 'space') {
         duel.spaceDownAt = performance.now();
         if (isMyOffense()) {
           const now = performance.now();
@@ -10530,21 +11000,18 @@
 
     window.addEventListener('keyup', (e) => {
       const code = e.code;
-      if ((duel.phase === 'PLAYING' || duel.phase === 'COUNTDOWN')
-        && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyI', 'KeyJ', 'KeyK', 'KeyL', 'Space'].includes(code)) {
-        duel.lastInputAt = Date.now();
-      }
-      if (code === 'KeyW') duel.keys.w = false;
-      if (code === 'KeyA') duel.keys.a = false;
-      if (code === 'KeyS') duel.keys.s = false;
-      if (code === 'KeyD') duel.keys.d = false;
-      if (code === 'KeyI') duel.keys.i = false;
-      if (code === 'KeyJ') duel.keys.j = false;
-      if (code === 'KeyK') duel.keys.k = false;
-      if (code === 'KeyL') duel.keys.l = false;
+      const bindings = readControlBindings();
+      const boundActions = [];
+      ['offense', 'defense'].forEach((mode) => {
+        CONTROL_ACTIONS.forEach((action) => {
+          if (bindings[mode][action] === code) boundActions.push(action);
+        });
+      });
+      if (!boundActions.length) return;
+      if (duel.phase === 'PLAYING' || duel.phase === 'COUNTDOWN') duel.lastInputAt = Date.now();
+      boundActions.forEach((action) => { duel.keys[action] = false; });
 
-      if (code === 'Space') {
-        duel.keys.space = false;
+      if (boundActions.includes('space')) {
         const heldMs = performance.now() - (duel.spaceDownAt || 0);
         // A quick tap is a pump fake (pick up the dribble, fake the shot), not a shot.
         if (isMyOffense() && heldMs < QUICK_TAP_MS && duel.shotMeter.active) {
@@ -10562,6 +11029,14 @@
         duel.pendingSwipeTimer = null;
       }
     });
+
+    // While rebinding, the next key press is captured (and doesn't reach the game).
+    window.addEventListener('keydown', (e) => {
+      if (!controlCapture) return;
+      e.preventDefault();
+      e.stopPropagation();
+      registerControlKey(controlCapture.mode, controlCapture.action, e.code);
+    }, true);
 
     // Story stage select navigation: WASD / arrows / wheel / Enter / Escape.
     window.addEventListener('keydown', (e) => {
@@ -10613,6 +11088,8 @@
       applyFullscreenSetting();
       renderVcBalance();
       loadStoryRoster();
+      renderAuthControls();
+      restoreAuthSession();
       initPlayerNameInput();
       updateNameLabels();
       renderUpgradeMenu();
