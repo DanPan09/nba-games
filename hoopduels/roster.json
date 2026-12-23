@@ -625,5 +625,129 @@
     "abilities": {
       "hothand": 2
     }
+  },
+  {
+    "name": "Goober",
+    "country": "FRA",
+    "level": 17,
+    "playstyle": "Paint Anchor",
+    "heightInches": 85,
+    "wingspanInches": 90,
+    "weightLb": 258,
+    "attributes": {
+      "finishing": 11,
+      "midRange": 0,
+      "threePointer": 0,
+      "ballHandling": 0,
+      "steal": 4,
+      "block": 15,
+      "strength": 13,
+      "speed": 1,
+      "agility": 1,
+      "vertical": 3,
+      "stamina": 5
+    },
+    "tendencies": {
+      "layupDunk": 90,
+      "midThree": 65,
+      "postHandle": 5,
+      "contactFade": 5,
+      "lefty": false,
+      "allow": 7
+    },
+    "reward": 280,
+    "badges": [
+      {
+        "name": "bruiser",
+        "level": 1
+      }
+    ],
+    "abilities": {
+      "bouncycastle": 2
+    }
+  },
+  {
+    "name": "Sausar",
+    "country": "USA",
+    "level": 17,
+    "playstyle": "Defensive Specialist",
+    "heightInches": 79,
+    "wingspanInches": 82,
+    "weightLb": 205,
+    "attributes": {
+      "finishing": 12,
+      "midRange": 4,
+      "threePointer": 1,
+      "ballHandling": 7,
+      "steal": 16,
+      "block": 10,
+      "strength": 9,
+      "speed": 14,
+      "agility": 15,
+      "vertical": 18,
+      "stamina": 10
+    },
+    "tendencies": {
+      "layupDunk": 85,
+      "midThree": 20,
+      "postHandle": 70,
+      "contactFade": 30,
+      "lefty": false,
+      "allow": 3.5
+    },
+    "reward": 305,
+    "badges": [
+      {
+        "name": "acrobat",
+        "level": 4
+      }
+    ],
+    "abilities": {
+      "bouncycastle": 4
+    }
+  },
+  {
+    "name": "Delby",
+    "country": "CAN",
+    "level": 19,
+    "playstyle": "BOSS",
+    "heightInches": 68,
+    "wingspanInches": 73,
+    "weightLb": 145,
+    "attributes": {
+      "finishing": 10,
+      "midRange": 11,
+      "threePointer": 4,
+      "ballHandling": 7,
+      "steal": 8,
+      "block": 7,
+      "strength": 12,
+      "speed": 10,
+      "agility": 8,
+      "vertical": 7,
+      "stamina": 15
+    },
+    "tendencies": {
+      "layupDunk": 0,
+      "midThree": 5,
+      "postHandle": 90,
+      "contactFade": 100,
+      "lefty": false,
+      "allow": 3.5
+    },
+    "reward": 330,
+    "badges": [
+      {
+        "name": "deadeye",
+        "level": 5
+      },
+      {
+        "name": "acrobat",
+        "level": 3
+      }
+    ],
+    "abilities": {
+      "rocketboost": 4
+    }
   }
 ]
