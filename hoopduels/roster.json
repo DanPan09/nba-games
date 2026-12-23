@@ -26,7 +26,7 @@
       "postHandle": 97,
       "contactFade": 50,
       "lefty": false,
-      "allow": 2.5
+      "allow": 3
     },
     "reward": 30,
     "badges": [
@@ -64,7 +64,7 @@
       "postHandle": 50,
       "contactFade": 10,
       "lefty": false,
-      "allow": 3.5
+      "allow": 4
     },
     "reward": 40,
     "badges": [
@@ -142,9 +142,9 @@
       "postHandle": 0,
       "contactFade": 0,
       "lefty": false,
-      "allow": 6
+      "allow": 7
     },
-    "reward": 80,
+    "reward": 60,
     "badges": [
       {
         "name": "bruiser",
@@ -186,7 +186,7 @@
       "lefty": false,
       "allow": 4.5
     },
-    "reward": 60,
+    "reward": 70,
     "badges": [
       {
         "name": "deadeye",
@@ -226,7 +226,7 @@
       "lefty": false,
       "allow": 4
     },
-    "reward": 75,
+    "reward": 80,
     "badges": [
       {
         "name": "acrobat",
@@ -302,7 +302,7 @@
       "postHandle": 10,
       "contactFade": 5,
       "lefty": false,
-      "allow": 5.5
+      "allow": 6.5
     },
     "reward": 105,
     "reverseDunks": true,
@@ -327,13 +327,13 @@
     "attributes": {
       "finishing": 6,
       "midRange": 7,
-      "threePointer": 5,
-      "ballHandling": 9,
-      "steal": 6,
+      "threePointer": 6,
+      "ballHandling": 14,
+      "steal": 7,
       "block": 0,
       "strength": 0,
       "speed": 15,
-      "agility": 13,
+      "agility": 14,
       "vertical": 5,
       "stamina": 8
     },
@@ -372,12 +372,12 @@
       "finishing": 7,
       "midRange": 6,
       "threePointer": 5,
-      "ballHandling": 4,
-      "steal": 1,
+      "ballHandling": 6,
+      "steal": 2,
       "block": 4,
-      "strength": 3,
-      "speed": 5,
-      "agility": 3,
+      "strength": 4,
+      "speed": 6,
+      "agility": 4,
       "vertical": 5,
       "stamina": 4
     },
@@ -387,9 +387,9 @@
       "postHandle": 35,
       "contactFade": 50,
       "lefty": false,
-      "allow": 4.5
+      "allow": 5
     },
-    "reward": 120,
+    "reward": 145,
     "badges": [],
     "abilities": {
       "bouncycastle": 1
@@ -405,16 +405,16 @@
     "weightLb": 220,
     "attributes": {
       "finishing": 6,
-      "midRange": 4,
-      "threePointer": 7,
+      "midRange": 5,
+      "threePointer": 8,
       "ballHandling": 5,
       "steal": 9,
       "block": 3,
-      "strength": 11,
+      "strength": 12,
       "speed": 4,
       "agility": 4,
       "vertical": 4,
-      "stamina": 7
+      "stamina": 8
     },
     "tendencies": {
       "layupDunk": 10,
@@ -424,7 +424,7 @@
       "lefty": false,
       "allow": 3
     },
-    "reward": 120,
+    "reward": 160,
     "badges": [],
     "abilities": {}
   }
