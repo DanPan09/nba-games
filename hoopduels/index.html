@@ -1446,13 +1446,13 @@
       Object.freeze({ key: 'stamina', label: 'Stamina', baseCost: 20 })
     ]);
 
-    // Each level's upgrade costs 40% more than the previous one, rounded up.
+    // Each level's upgrade costs 30% more than the previous one, rounded up.
     function buildAttributeUpgradeCosts(baseCost) {
       const costs = [];
       let cost = baseCost;
       for (let level = 0; level < ATTRIBUTE_UPGRADE_MAX_LEVEL; level++) {
         costs.push(cost);
-        cost = Math.ceil(cost * 1.4);
+        cost = Math.ceil(cost * 1.3);
       }
       return costs;
     }
@@ -4601,13 +4601,18 @@
 
     // Slide the card track so the selected stage is always centered.
     function centerStorySelection() {
-      const trackEl = document.getElementById('story-track');
-      const cardsEl = document.getElementById('story-cards');
-      if (!trackEl || !cardsEl) return;
-      const selectedEl = cardsEl.querySelector(`[data-story-index="${storySelectedIndex}"]`);
-      if (!selectedEl) return;
-      const target = selectedEl.offsetLeft + selectedEl.offsetWidth / 2 - trackEl.clientWidth / 2;
-      cardsEl.style.transform = `translateX(${-target}px)`;
+      const apply = () => {
+        const trackEl = document.getElementById('story-track');
+        const cardsEl = document.getElementById('story-cards');
+        if (!trackEl || !cardsEl) return;
+        const selectedEl = cardsEl.querySelector(`[data-story-index="${storySelectedIndex}"]`);
+        if (!selectedEl) return;
+        const target = selectedEl.offsetLeft + selectedEl.offsetWidth / 2 - trackEl.clientWidth / 2;
+        cardsEl.style.transform = `translateX(${-target}px)`;
+      };
+      apply();
+      // The screen may still be settling into layout on the first call.
+      requestAnimationFrame(apply);
     }
 
     async function startSelectedStoryStage() {
