@@ -5742,14 +5742,9 @@
         const descending = isShotDescending(b);
         if (shotInFlight && !descending && b.progress >= DEF_BLOCKABLE_PROGRESS) return;
 
-        const dist = Math.hypot(b.x - (payload.defenderX || 0), b.y - (payload.defenderY || 0));
-        if (dist > getBlockRange(duel.players[payload.blockerColor])) return;
-        // Same vertical reach rule as the local check, using the defender's synced jump.
-        // A block from behind is much harder to land.
         const shooter = duel.players[duel.offenseColor];
         const blocker = duel.players[payload.blockerColor];
-        const behind = shooter && blocker ? isDefenderBlownBy(shooter, blocker) : false;
-        if ((b.z || 0) * BALL_LIFT > getShotReach(b, payload.jumpZ, blocker) * (behind ? 0.55 : 1)) return;
+        if (!canBlockReachBall(b, blocker, shooter, payload.defenderX || 0, payload.defenderY || 0, payload.jumpZ)) return;
 
         duel.shotMeter.active = false;
         if (descending) {
@@ -6485,22 +6480,66 @@
       return Math.max(0, Math.min(1, 1 - Math.abs(z - peak) / span));
     }
 
+    function getJumperDistanceFactor(ball, shooter) {
+      const b = ball || duel.ball;
+      const isFinish = b.arcMode === 'LAYUP' || b.arcMode === 'DUNK'
+        || (duel.shotMeter && duel.shotMeter.isFinish);
+      if (isFinish) return 0;
+      const sx = b.state === 'SHOT' && Number.isFinite(b.startX) ? b.startX : (shooter ? shooter.x : HOOP_X);
+      const sy = b.state === 'SHOT' && Number.isFinite(b.startY) ? b.startY : (shooter ? shooter.y : HOOP_Y);
+      const shotDist = Math.hypot(sx - HOOP_X, sy - HOOP_Y);
+      return Math.max(0, Math.min(1, (shotDist - 150) / 270));
+    }
+
+    function getHeightMismatchBlockPenalty(defender, shooter) {
+      if (!defender || !shooter) return { heightDiff: 0, vertMitigation: 1 };
+      const defBody = getBodyGameplayStats(defender);
+      const shooterBody = getBodyGameplayStats(shooter);
+      const heightDiff = Math.max(0, shooterBody.heightF - defBody.heightF);
+      const vertT = getAttributeLevel(defender, 'vertical') / ATTR_LEVEL_MAX;
+      const vertMitigation = Math.pow(vertT, 1.5);
+      return { heightDiff, vertMitigation };
+    }
+
     // Horizontal reach of a block attempt: taller, longer defenders get there
-    // from farther away. Block rating only governs the jump speed/effectiveness.
-    function getBlockRange(defender) {
+    // from farther away. Long jump shots require getting much closer, and shorter
+    // defenders lose reach against taller shooters unless their vertical is elite.
+    function getBlockRange(defender, ball = duel.ball, shooter = duel.players[duel.offenseColor]) {
       const body = getBodyGameplayStats(defender);
-      return Math.max(18, DEF_BLOCK_RANGE + 14 * body.heightF + 10 * body.wingF);
+      let range = Math.max(18, DEF_BLOCK_RANGE + 14 * body.heightF + 10 * body.wingF);
+      const longFactor = getJumperDistanceFactor(ball, shooter);
+      range *= (1 - 0.45 * longFactor);
+      const { heightDiff, vertMitigation } = getHeightMismatchBlockPenalty(defender, shooter);
+      if (heightDiff > 0) {
+        range *= Math.max(0.55, 1 - heightDiff * (0.28 - 0.14 * vertMitigation));
+      }
+      return Math.max(10, range);
     }
 
     // Effective vertical reach of a defender's hand toward the shot. The ball is
-    // hardest to touch at the apex of its arc.
-    function getShotReach(ball, jumpZ, defender) {
+    // hardest to touch at the apex of its arc, and shorter defenders have a much
+    // harder time reaching taller shooters' shots without an elite vertical.
+    function getShotReach(ball, jumpZ, defender, shooter = duel.players[duel.offenseColor]) {
       const body = defender ? getBodyGameplayStats(defender) : null;
-      // Reaching out AND up means a shorter effective vertical reach: you have to
-      // be closer, or taller/longer, to actually block a shot.
-      const base = 26 + (jumpZ || 0) * 0.72
-        + (body ? 9 * body.heightF + 7 * body.wingF : 0);
+      const { heightDiff, vertMitigation } = getHeightMismatchBlockPenalty(defender, shooter);
+      const mismatchPenalty = heightDiff * (16 - 8 * vertMitigation);
+      const base = Math.max(8, 26 + (jumpZ || 0) * 0.72
+        + (body ? 9 * body.heightF + 7 * body.wingF : 0)
+        - mismatchPenalty);
       return base * (1 - 0.55 * getBallPeakProximity(ball));
+    }
+
+    function canBlockReachBall(ball, defender, shooter, defX, defY, jumpZ) {
+      const range = getBlockRange(defender, ball, shooter);
+      const dist = Math.hypot(ball.x - defX, ball.y - defY);
+      if (dist > range) return false;
+      const longFactor = getJumperDistanceFactor(ball, shooter);
+      if (shooter && longFactor > 0.25) {
+        const shooterDist = Math.hypot(shooter.x - defX, shooter.y - defY);
+        if (shooterDist > range * 1.15) return false;
+      }
+      const behind = shooter && defender ? isDefenderBlownBy(shooter, defender) : false;
+      return (ball.z || 0) * BALL_LIFT <= getShotReach(ball, jumpZ, defender, shooter) * (behind ? 0.55 : 1);
     }
 
     function resolveDefenderBlock(blockerColor, blockHand) {
@@ -6590,15 +6629,8 @@
       // The story bot never intentionally goaltends.
       if (duel.isBotMatch && me.color === 'blue' && descending) return;
 
-      const dist = Math.hypot(b.x - me.x, b.y - me.y);
-      if (dist > getBlockRange(me)) return;
-
-      // Vertical reach: the jump height plus outstretched arms. Tall shots must be
-      // met at the peak, and near the arc's apex nothing can touch the ball.
-      // Blocking from behind the shooter is much harder.
       const shooter = duel.players[duel.offenseColor];
-      const behind = shooter ? isDefenderBlownBy(shooter, me) : false;
-      if ((b.z || 0) * BALL_LIFT > getShotReach(b, me.jumpZ, me) * (behind ? 0.55 : 1)) return;
+      if (!canBlockReachBall(b, me, shooter, me.x, me.y, me.jumpZ)) return;
 
       const ang = Math.atan2(b.y - me.y, b.x - me.x);
       let diff = ang - me.facing;
