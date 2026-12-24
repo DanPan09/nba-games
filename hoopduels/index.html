@@ -1119,47 +1119,47 @@
         <section id="arena-screen" class="hidden w-full h-full max-h-full flex flex-col items-center justify-center gap-2 animate-pop overflow-hidden">
 
           <!-- Top Scoreboard & Match HUD -->
-          <div class="w-full max-w-[780px] bg-zinc-900 border border-zinc-800 rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div class="w-full max-w-[840px] bg-zinc-900 border border-zinc-800 rounded-2xl px-3.5 py-2 flex flex-nowrap items-center justify-between gap-2">
             <!-- Left: Room & Player Role -->
-            <div class="flex items-center gap-2">
-              <span id="hud-room-chip" class="px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-800 font-mono text-xs font-black text-zinc-400">
+            <div class="flex shrink-0 items-center gap-2">
+              <span id="hud-room-chip" class="whitespace-nowrap px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-800 font-mono text-xs font-black text-zinc-400">
                 <span id="hud-room-label">ROOM</span> <span id="hud-room-code" class="text-white">----</span>
               </span>
-              <span id="hud-player-badge" class="inline-block max-w-[150px] truncate align-middle px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-700 font-mono text-xs font-black text-white">
+              <span id="hud-player-badge" class="inline-block max-w-[130px] truncate align-middle px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-700 font-mono text-xs font-black text-white">
                 YOU: RED
               </span>
             </div>
 
             <!-- Center: First to 11 Score Counter -->
-            <div class="flex items-center gap-3 bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-1.5">
-              <div id="score-red-side" class="flex items-center gap-2">
-                <span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>
-                <span id="score-red-label" class="inline-block font-mono text-xs font-bold text-zinc-400 max-w-[110px] truncate">RED</span>
-                <span id="score-red" class="font-mono text-xl sm:text-2xl font-black text-white leading-none">0</span>
+            <div class="flex min-w-0 items-center gap-2.5 bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-1.5">
+              <div id="score-red-side" class="flex min-w-0 items-center gap-2">
+                <span class="w-2.5 h-2.5 shrink-0 rounded-full bg-red-500"></span>
+                <span id="score-red-label" class="inline-block font-mono text-xs font-bold text-zinc-400 max-w-[96px] truncate">RED</span>
+                <span id="score-red" class="font-mono text-xl sm:text-2xl font-black text-white leading-none tabular-nums">0</span>
               </div>
-              <span id="score-vs" class="font-mono text-xs font-black text-zinc-600">VS</span>
-              <div id="score-blue-side" class="flex items-center gap-2">
-                <span id="score-blue" class="font-mono text-xl sm:text-2xl font-black text-white leading-none">0</span>
-                <span id="score-blue-label" class="inline-block font-mono text-xs font-bold text-zinc-400 max-w-[110px] truncate">BLUE</span>
-                <span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span>
+              <span id="score-vs" class="font-mono text-xs font-black text-zinc-600 shrink-0">VS</span>
+              <div id="score-blue-side" class="flex min-w-0 items-center gap-2">
+                <span id="score-blue" class="font-mono text-xl sm:text-2xl font-black text-white leading-none tabular-nums">0</span>
+                <span id="score-blue-label" class="inline-block font-mono text-xs font-bold text-zinc-400 max-w-[96px] truncate">BLUE</span>
+                <span class="w-2.5 h-2.5 shrink-0 rounded-full bg-blue-500"></span>
               </div>
-              <span id="score-target-label" class="hidden sm:inline-block pl-2 border-l border-zinc-800 font-mono text-[10px] font-black uppercase tracking-wider text-zinc-400">
+              <span id="score-target-label" class="hidden sm:inline-block shrink-0 whitespace-nowrap pl-2 border-l border-zinc-800 font-mono text-[10px] font-black uppercase tracking-wider text-zinc-400">
                 1ST TO 11
               </span>
             </div>
 
             <!-- Right: Shot Clock, Possession & Leave -->
-            <div class="flex items-center gap-2">
-              <span id="hud-shot-clock" class="px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-800 font-mono text-[11px] font-black text-zinc-200" aria-label="Shot clock">
+            <div class="flex shrink-0 items-center gap-2">
+              <span id="hud-shot-clock" class="whitespace-nowrap tabular-nums px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-800 font-mono text-[11px] font-black text-zinc-200" aria-label="Shot clock">
                 <span class="text-zinc-500">SHOT CLOCK</span> <span id="shot-clock-value">10</span>
               </span>
-              <span id="hud-possession" class="px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-800 font-mono text-[11px] font-black text-zinc-200">
+              <span id="hud-possession" class="whitespace-nowrap px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-800 font-mono text-[11px] font-black text-zinc-200">
                 RED BALL
               </span>
               <button
                 type="button"
                 onclick="leaveLobbyVoluntarily()"
-                class="px-3 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 hover:border-zinc-600 text-xs font-bold text-zinc-300 hover:text-white transition"
+                class="whitespace-nowrap px-3 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 hover:border-zinc-600 text-xs font-bold text-zinc-300 hover:text-white transition"
               >
                 Leave
               </button>
@@ -6185,7 +6185,7 @@
           // Double tap either direction is a spin: J spins left, L spins right.
           p.postUp = false;
           p.moveType = 'spin';
-          p.moveDuration = 0.38 / handleScale;
+          p.moveDuration = 0.42 / handleScale;
           p.moveTimer = p.moveDuration;
           p.moveProgress = 0;
           p.spinAngle = 0;
@@ -9870,8 +9870,8 @@
                 moveVx = me.spinMomentumX * decay;
                 moveVy = me.spinMomentumY * decay;
               } else {
-                moveVx = me.moveDirX * 310 * agilityScale * ankleScale;
-                moveVy = me.moveDirY * 310 * agilityScale * ankleScale;
+                moveVx = me.moveDirX * 280 * agilityScale * ankleScale;
+                moveVy = me.moveDirY * 280 * agilityScale * ankleScale;
               }
             } else if (me.moveType === 'dropstep') {
               // Tight post pivot around the defender.
