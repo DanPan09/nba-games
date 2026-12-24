@@ -354,6 +354,10 @@
       {
         "name": "deadeye",
         "level": 1
+      },
+      {
+        "name": "reflexes",
+        "level": 1
       }
     ],
     "abilities": {
@@ -500,6 +504,10 @@
       {
         "name": "acrobat",
         "level": 3
+      },
+      {
+        "name": "reflexes",
+        "level": 3
       }
     ],
     "abilities": {
@@ -578,12 +586,12 @@
     "reward": 235,
     "badges": [
       {
-        "name": "bulldozer",
-        "level": 2
+        "name": "reflexes",
+        "level": 5
       }
     ],
     "abilities": {
-      "rocketboost": 3
+      "glove": 3
     }
   },
   {
@@ -699,7 +707,11 @@
     "badges": [
       {
         "name": "acrobat",
-        "level": 4
+        "level": 3
+      },
+      {
+        "name": "reflexes",
+        "level": 3
       }
     ],
     "abilities": {
@@ -866,7 +878,7 @@
     "reward": 420,
     "badges": [
       {
-        "name": "deadeye",
+        "name": "reflexes",
         "level": 1
       },
       {
@@ -875,7 +887,7 @@
       }
     ],
     "abilities": {
-      "hothand": 1
+      "glove": 1
     }
   },
   {

@@ -650,7 +650,7 @@
           </div>
 
           <!-- SHOP -->
-          <div id="menu-panel-shop" class="menu-panel hidden mt-6">
+          <div id="menu-panel-shop" class="menu-panel hidden mx-auto mt-6 w-full max-w-4xl">
             <div class="max-h-[calc(100vh-8.5rem)] overflow-y-auto rounded-2xl border border-zinc-800 bg-zinc-950/70 p-3">
               <div class="text-[9px] font-black uppercase tracking-[0.2em] text-zinc-500">Shop</div>
               <div id="shop-grid" class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3"></div>
@@ -1804,6 +1804,13 @@
         key: 'anklebreaker', label: 'Ankle Breaker',
         desc: 'Cross defenders out of your path with greater ease.',
         legendaryDesc: 'An absolute wizard with the basketball.'
+      }),
+      Object.freeze({
+        key: 'reflexes', label: 'Lightning Reflexes',
+        desc: 'Increased agility when on defense.',
+        legendaryDesc: 'Knew it was coming before they did.',
+        agility: Object.freeze([0.20, 0.25, 0.30, 0.35, 0.40, 0.45]),
+        defenseSpeedLevels: Object.freeze([0, 0, 0, 0, 0, 1])
       })
     ]);
     const BADGE_MAX_LEVEL = 6;
@@ -1891,7 +1898,8 @@
     // Badges drawn from an image file instead of the inline SVG set.
     const BADGE_IMAGE_ICONS = Object.freeze({
       acrobat: 'assets/stickordan.png',
-      anklebreaker: 'assets/ankle.png'
+      anklebreaker: 'assets/ankle.png',
+      reflexes: 'assets/lightning.png'
     });
 
     // Per-icon size tweaks for the image-based badges (fraction of the default).
@@ -2441,8 +2449,12 @@
       if (!def) return false;
       const now = performance.now();
       if (now < (state.readyAt || 0)) return false;
+      if (def.untilSteal && isAbilityActive(player)) return false;
       if (def.untilJump) {
         state.activeUntil = Number.MAX_SAFE_INTEGER;
+      } else if (def.untilSteal) {
+        state.activeUntil = Number.MAX_SAFE_INTEGER;
+        state.speedUntil = now + def.duration[state.level - 1] * 1000;
       } else {
         state.activeUntil = now + def.duration[state.level - 1] * 1000;
         state.readyAt = now + def.cooldown * 1000;
@@ -2464,7 +2476,34 @@
     }
 
     function getAbilitySpeedBoost(player) {
+      const state = getAbilityStateFor(player);
+      if (state && state.key === 'glove') {
+        if (!isGloveArmed(player) || performance.now() >= (state.speedUntil || 0)) return 0;
+        const def = getAbilityDef(state.key);
+        return def.speed[state.level - 1] || 0;
+      }
       return getAbilityBoost(player, 'speed');
+    }
+
+    function isGloveArmed(player) {
+      const state = getAbilityStateFor(player);
+      return Boolean(state && state.key === 'glove' && isAbilityActive(player));
+    }
+
+    function getGloveStealBoost(player) {
+      if (!isGloveArmed(player)) return 0;
+      const state = getAbilityStateFor(player);
+      const def = getAbilityDef('glove');
+      return def.steal[state.level - 1] || 0;
+    }
+
+    function consumeGlove(player) {
+      if (!isGloveArmed(player)) return;
+      const state = getAbilityStateFor(player);
+      state.activeUntil = 0;
+      state.speedUntil = 0;
+      state.readyAt = performance.now() + getAbilityDef('glove').cooldown * 1000;
+      if (player && player.color === getMyColor()) updateAbilityHud();
     }
 
     // Bouncy Castle: arms a boosted next jump (height, not raw velocity).
@@ -3548,7 +3587,7 @@
       grid.innerHTML = PACK_DEFS.map((pack) => {
         const affordable = balance >= pack.cost;
         return `<div class="flex flex-col items-center gap-1.5 rounded-2xl border border-zinc-800 bg-zinc-950/70 p-2">
-          <img src="${pack.image}" alt="" draggable="false" class="w-full h-auto object-contain" />
+          <img src="${pack.image}" alt="" draggable="false" class="h-36 w-36 object-contain" />
           <div class="text-[10px] font-black uppercase tracking-wider text-white text-center leading-tight">${pack.label}</div>
           <div class="text-[8px] font-bold uppercase tracking-wider text-zinc-500">${packs[pack.key] || 0} In Inventory</div>
           <div class="text-[10px] font-black text-pink-400">${pack.cost} VC</div>
@@ -3595,6 +3634,14 @@
         // Arms until the next jump is used, then the cooldown starts.
         untilJump: true,
         duration: Object.freeze([0, 0, 0, 0, 0, 0])
+      }),
+      Object.freeze({
+        key: 'glove', label: 'Glove', icon: 'assets/glove.png',
+        usage: 'Defense', cooldown: 25,
+        speed: Object.freeze([0.02, 0.02, 0.02, 0.02, 0.02, 0.03]),
+        steal: Object.freeze([3, 4, 5, 6, 7, 8]),
+        untilSteal: true,
+        duration: Object.freeze([0.5, 0.5, 0.5, 0.5, 0.5, 0.5])
       })
     ]);
     const ABILITY_SLOT_COUNT = 1;
@@ -3676,6 +3723,12 @@
         const secs = def.duration[level - 1];
         const timeText = secs === 1 ? '1 second' : `${secs} seconds`;
         return `Increase speed by ${pinkValue(pct)}% for ${timeText}.`;
+      }
+      if (def.key === 'glove') {
+        const pct = Math.round(def.speed[level - 1] * 100);
+        const steal = def.steal[level - 1];
+        const qualifier = level === ABILITY_MAX_LEVEL ? '' : 'small ';
+        return `Gain a ${qualifier}${pinkValue(pct)}% speed boost for ${pinkValue(0.5)} seconds. The next steal attempt will be faster and more effective (+${pinkValue(steal)} steal).`;
       }
       const duration = def.duration[level - 1];
       return `Become more agile for ${pinkValue(duration)} seconds. Shots released during the ability are more accurate.`;
@@ -4284,6 +4337,8 @@
     const CROSSOVER_ACCEL = 1500;               // crossovers glide rather than explode
     const FLOAT_ACCEL = 1150;                   // floaters are the softest burst
     const FACING_TURN_RATE = 15;                // rad/s body turn speed
+    const POST_HAND_TURN_RATE = 5.5;             // slower half-turn when switching post hands
+    const POST_HAND_SWITCH_SECONDS = Math.PI / POST_HAND_TURN_RATE;
 
     // Defense (hold K = stance, I = sprint, SPACE = steal / double-tap = block)
     const DEF_STANCE_SPEED = 196;               // Slightly slower than BASE_SPEED while in stance
@@ -4506,6 +4561,12 @@
         planTimer: 0,
         driveSide: 1,
         moveCooldown: 0,
+        stepbackShotPending: false,
+        pumpFakeUsed: false,
+        pumpFakeShotPending: false,
+        pumpFakeTimer: 0,
+        pumpFakeLeanX: 0,
+        pumpFakeLeanY: 0,
         reactionTimer: 0,
         contestDelay: 0,
         contestShotSeen: false,
@@ -5707,12 +5768,13 @@
         // validates it against its authoritative ball and applies a clean touch exactly once.
         const carrier = duel.players[getMyColor()];
         const defender = duel.players[getOppColor()];
-        defender.swipeTimer = getStealSwipeDuration(defender);
+        const gloveStealBoost = Math.max(0, Number(payload.gloveStealBoost) || 0);
+        defender.swipeTimer = getStealSwipeDuration(defender, gloveStealBoost);
         const swipeX = Number.isFinite(payload.defenderX) ? payload.defenderX : defender.x;
         const swipeY = Number.isFinite(payload.defenderY) ? payload.defenderY : defender.y;
         const dist = Math.hypot(duel.ball.x - swipeX, duel.ball.y - swipeY);
         if (duel.subPhase !== 'LIVE' || duel.ball.state !== 'HELD'
-          || dist > getStealSwipeRange(defender) || !isStealWindowOpen(defender, carrier)) return;
+          || dist > getStealSwipeRange(defender, gloveStealBoost) || !isStealWindowOpen(defender, carrier, gloveStealBoost)) return;
 
         // Use the attempted defender position for the deflection direction, while the
         // carrier and ball remain owned by this offense client.
@@ -5873,6 +5935,9 @@
       player.reverseLayup = false;
       player.reverseDunk = false;
       player.postPivotDir = 0;
+      player.postHandPrev = null;
+      player.postHandPrevFacing = null;
+      player.postSwitchBallPos = null;
       player.bumpSlowFrames = 0;
       player.bumpSlowFactor = 0.6;
       player.bumpVX = 0;
@@ -6070,6 +6135,23 @@
       return { fx, fy, rx: -fy, ry: fx };
     }
 
+    // Turn the ball side away from the rim: right hand clockwise, left hand counterclockwise.
+    function getPostUpFacingAngle(player) {
+      const towardRim = Math.atan2(HOOP_Y - player.y, HOOP_X - player.x);
+      return towardRim + (player.ballHand === 'R' ? Math.PI / 2 : -Math.PI / 2);
+    }
+
+    function getLayupGlassApproachTarget(player) {
+      const sideOffset = LAYUP_FINISH_DISTANCE * 0.58;
+      const frontOffset = LAYUP_FINISH_DISTANCE * 0.82;
+      const left = { x: HOOP_X - sideOffset, y: HOOP_Y + frontOffset };
+      const right = { x: HOOP_X + sideOffset, y: HOOP_Y + frontOffset };
+      const leftDist = Math.hypot(player.x - left.x, player.y - left.y);
+      const rightDist = Math.hypot(player.x - right.x, player.y - right.y);
+      if (Math.abs(leftDist - rightDist) < 1) return player.ballHand === 'L' ? left : right;
+      return leftDist < rightDist ? left : right;
+    }
+
     function triggerDribbleMoveFor(p, keys, key, isDoubleTap) {
       if (duel.phase !== 'PLAYING' || duel.subPhase !== 'LIVE' || duel.offenseColor !== p.color) return;
       if (duel.ball.state !== 'HELD') return;
@@ -6088,15 +6170,19 @@
       // Ball handling speeds up the dribble: moves execute faster as it improves.
       const handleScale = getBallHandlingScale(p);
 
-      // Double-tap K => Step Back (backward relative to facing, picks up ball at end)
+      // Double-tap K => Step Back: retreat relative to facing, shading toward the ball hand.
       if (key === 'k' && isDoubleTap && !keys.i) {
         p.postUp = false;
         p.moveType = 'stepback';
-        p.moveDuration = 0.28;
+        p.moveDuration = 0.38;
         p.moveTimer = p.moveDuration;
         p.moveProgress = 0;
-        p.moveDirX = -basis.fx;
-        p.moveDirY = -basis.fy;
+        const ballSide = p.ballHand === 'R' ? 1 : -1;
+        const sideWeight = 0.28;
+        const dirLen = Math.hypot(-basis.fx + basis.rx * ballSide * sideWeight,
+          -basis.fy + basis.ry * ballSide * sideWeight);
+        p.moveDirX = (-basis.fx + basis.rx * ballSide * sideWeight) / dirLen;
+        p.moveDirY = (-basis.fy + basis.ry * ballSide * sideWeight) / dirLen;
         return;
       }
 
@@ -6121,25 +6207,17 @@
 
         if (p.postUp && !isDoubleTap) {
           // In the post, J/L switch the ball hand instead of crossing over. The
-          // body makes one half turn around the back, away from the defender.
+          // ball stays opposite the rim as the player changes sides.
           const prevHand = p.ballHand;
+          p.postSwitchBallPos = getDribbleBallWorldPosition(p);
           p.postHandPrev = prevHand;
+          p.postHandPrevFacing = p.facing;
           p.postHandTapAt = performance.now();
           p.ballHand = key === 'j' ? 'L' : 'R';
           if (prevHand !== p.ballHand) {
-            const opp = duel.players[p.color === 'red' ? 'blue' : 'red'];
-            const away = Math.atan2(p.y - opp.y, p.x - opp.x);
-            const target = away - (p.ballHand === 'R' ? Math.PI / 2 : -Math.PI / 2);
-            let diff = target - p.facing;
-            while (diff > Math.PI) diff -= Math.PI * 2;
-            while (diff < -Math.PI) diff += Math.PI * 2;
-            // Pick the way that goes around the back (midpoint farthest from the defender).
-            const towardDef = Math.atan2(opp.y - p.y, opp.x - p.x);
-            const gap = (a) => Math.abs(Math.atan2(Math.sin(a - towardDef), Math.cos(a - towardDef)));
-            const midShort = p.facing + diff / 2;
-            const midLong = p.facing + (diff > 0 ? diff - Math.PI * 2 : diff + Math.PI * 2) / 2;
-            const shortSign = Math.sign(diff) || 1;
-            p.postPivotDir = gap(midShort) >= gap(midLong) ? shortSign : -shortSign;
+            // Switching away from the right hand turns clockwise; switching
+            // away from the left hand turns counterclockwise.
+            p.postPivotDir = prevHand === 'R' ? 1 : -1;
             p.postEntryTurn = 0;   // the half turn replaces any entry turn
           }
           return;
@@ -6153,10 +6231,46 @@
           p.crossFromHand = null;
           if (p.postHandPrev && (performance.now() - (p.postHandTapAt || 0)) <= DOUBLE_TAP_MS) {
             p.ballHand = p.postHandPrev;
+            if (Number.isFinite(p.postHandPrevFacing)) p.facing = p.postHandPrevFacing;
           }
           p.postHandPrev = null;
+          p.postHandPrevFacing = null;
+          p.postSwitchBallPos = null;
+          p.postPivotDir = 0;
+          p.postEntryTurn = 0;
           if (p.postUp) {
-            // Post drop-step: a tight pivot around the defender that gathers the ball.
+            const dropStepKey = p.ballHand === 'R' ? 'j' : 'l';
+            if (key !== dropStepKey) {
+              // Spin off the defender and retreat into open space with the ball live.
+              p.postUp = false;
+              p.moveType = 'spin';
+              p.moveDuration = 0.42 / handleScale;
+              p.moveTimer = p.moveDuration;
+              p.moveProgress = 0;
+              p.spinAngle = 0;
+              p.spinCrossed = false;
+              p.spinBaseFacing = p.facing;
+              p.spinSign = p.ballHand === 'R' ? 1 : -1;
+              p.spinHalfTurn = true;
+              p.spinMomentum = false;
+              p.spinMomentumX = 0;
+              p.spinMomentumY = 0;
+              const defender = duel.players[p.color === 'red' ? 'blue' : 'red'];
+              const awayX = p.x - defender.x;
+              const awayY = p.y - defender.y;
+              const awayLen = Math.hypot(awayX, awayY) || 1;
+              const rimX = HOOP_X - p.x;
+              const rimY = HOOP_Y - p.y;
+              const rimLen = Math.hypot(rimX, rimY) || 1;
+              const moveX = -0.8 * rimX / rimLen + 0.2 * awayX / awayLen;
+              const moveY = -0.8 * rimY / rimLen + 0.2 * awayY / awayLen;
+              const moveLen = Math.hypot(moveX, moveY) || 1;
+              p.moveDirX = moveX / moveLen;
+              p.moveDirY = moveY / moveLen;
+              spendStamina(p, STAMINA_SPIN_COST * (getBadgeLevelFor(p, 'anklebreaker') >= 6 ? 0.8 : 1));
+              return;
+            }
+            // Ball-side post tap stays a tight drop-step; the ball stays live.
             p.moveType = 'dropstep';
             p.moveDuration = 0.34 / handleScale;
             p.moveTimer = p.moveDuration;
@@ -6166,6 +6280,7 @@
             p.spinBaseFacing = p.facing;
             // Only opposite-side spins: right hand turns clockwise, left counter.
             p.spinSign = p.ballHand === 'R' ? 1 : -1;
+            p.spinHalfTurn = true;
             // Diagonal forward drive: always toward the rim plus a lateral swerve,
             // so it never depends on which way the post shield happens to face.
             const toRimX = HOOP_X - p.x;
@@ -6191,6 +6306,7 @@
           p.spinAngle = 0;
           p.spinCrossed = false;
           p.spinBaseFacing = p.facing;
+          p.spinHalfTurn = false;
           // Only opposite-side spins: right hand turns clockwise (+), left hand
           // turns counter-clockwise (-). The button on the spin side goes at the
           // rim; the other button is a spin back, away from it diagonally.
@@ -6321,9 +6437,11 @@
       if (me.swipeCooldown > 0) return;
 
       // Steal rating: quicker hands, a longer reach, and a more generous window.
-      me.swipeTimer = getStealSwipeDuration(me);
+      const gloveStealBoost = getGloveStealBoost(me);
+      me.swipeTimer = getStealSwipeDuration(me, gloveStealBoost);
       me.swipeCooldown = getStealSwipeCooldown(me);
       spendStamina(me, STAMINA_SWIPE_COST);
+      if (gloveStealBoost) consumeGlove(me);
       if (duel.isBotMatch) {
         const carrier = duel.players[duel.offenseColor];
         // The bot defender leans in very slightly toward the ball as it swipes.
@@ -6334,7 +6452,7 @@
         me.y = Math.max(COURT_Y + 4, Math.min(COURT_BOTTOM - 4, me.y + (dy / len) * 0.75));
         const dist = Math.hypot(duel.ball.x - me.x, duel.ball.y - me.y);
         if (duel.subPhase === 'LIVE' && duel.ball.state === 'HELD'
-          && dist <= getStealSwipeRange(me) && isStealWindowOpen(me, carrier)) {
+          && dist <= getStealSwipeRange(me, gloveStealBoost) && isStealWindowOpen(me, carrier, gloveStealBoost)) {
           knockBallLoose(carrier, me);
         }
         return;
@@ -6347,7 +6465,8 @@
           offense: duel.offenseColor,
           actionId: `${duel.possessionId}:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`,
           defenderX: Math.round(me.x * 10) / 10,
-          defenderY: Math.round(me.y * 10) / 10
+          defenderY: Math.round(me.y * 10) / 10,
+          gloveStealBoost
         }
       });
     }
@@ -6695,7 +6814,11 @@
 
     // Linear map from a rating to a value: atZero at level 0, atMax at level 20.
     function attributeScale(player, key, atZero, atMax) {
-      const t = getAttributeLevel(player, key) / ATTR_LEVEL_MAX;
+      return attributeScaleAtLevel(getAttributeLevel(player, key), atZero, atMax);
+    }
+
+    function attributeScaleAtLevel(level, atZero, atMax) {
+      const t = Math.max(0, Math.min(ATTR_LEVEL_MAX, level)) / ATTR_LEVEL_MAX;
       return atZero + (atMax - atZero) * t;
     }
 
@@ -6769,13 +6892,13 @@
       return Math.max(0.25, Math.min(1.35, 1 - diff / 16));
     }
 
-    function getStealSwipeRange(player) {
+    function getStealSwipeRange(player, gloveBoost = 0) {
       // Wingspan extends the steal reach a bit beyond the rating's range.
-      return attributeScale(player, 'steal', 44, DEF_SWIPE_RANGE) + getBodyGameplayStats(player).stealReach;
+      return attributeScaleAtLevel(getAttributeLevel(player, 'steal') + gloveBoost, 44, DEF_SWIPE_RANGE) + getBodyGameplayStats(player).stealReach;
     }
 
-    function getStealSwipeDuration(player) {
-      return attributeScale(player, 'steal', 0.34, DEF_SWIPE_DURATION);
+    function getStealSwipeDuration(player, gloveBoost = 0) {
+      return attributeScaleAtLevel(getAttributeLevel(player, 'steal') + gloveBoost, 0.34, DEF_SWIPE_DURATION);
     }
 
     function getStealSwipeCooldown(player) {
@@ -6784,10 +6907,10 @@
 
     // The ball must be away from the carrier's hand (mid-bounce) to be stripped.
     // Weak steal ratings need a near-perfect window; strong ones are far more generous.
-    function isStealWindowOpen(defender, carrier) {
+    function isStealWindowOpen(defender, carrier, gloveBoost = 0) {
       if (!carrier || carrier.ballPickedUp) return false;
       const z = duel.ball.z || 0;
-      return z >= attributeScale(defender, 'steal', 14, 2) && z <= 16.5;
+      return z >= attributeScaleAtLevel(getAttributeLevel(defender, 'steal') + gloveBoost, 14, 2) && z <= 16.5;
     }
 
     // Badge levels apply to the local player's own build (or an explicit
@@ -6803,6 +6926,14 @@
         return readPlayerBadges()[key] || 0;
       }
       return 0;
+    }
+
+    function getBadgeStatBonus(player, key, stat) {
+      const level = getBadgeLevelFor(player, key);
+      if (level <= 0) return 0;
+      const def = BADGE_DEFS.find((item) => item.key === key);
+      const values = def && def[stat];
+      return Array.isArray(values) ? (Number(values[level - 1]) || 0) : 0;
     }
 
     function getBallHandlingScale(player) {
@@ -7582,7 +7713,7 @@
 
     // A quick SPACE tap is a pump fake: pick up the dribble and raise the ball
     // without leaving the floor or releasing it.
-    function doPumpFake(p) {
+    function doPumpFake(p, keys = duel.keys) {
       if (!p) return;
       duel.shotMeter.active = false;
       duel.shotMeter.visible = false;
@@ -7599,8 +7730,8 @@
       p.jumpVz = 0;
       // Keep the gathered lean direction: a later shot (even after another pump
       // fake) still fades or leans the way the player was steering.
-      const leanX = (duel.keys.d ? 1 : 0) - (duel.keys.a ? 1 : 0);
-      const leanY = (duel.keys.s ? 1 : 0) - (duel.keys.w ? 1 : 0);
+      const leanX = (keys.d ? 1 : 0) - (keys.a ? 1 : 0);
+      const leanY = (keys.s ? 1 : 0) - (keys.w ? 1 : 0);
       const leanLen = Math.hypot(leanX, leanY);
       if (leanLen > 0) {
         p.gatherLeanX = leanX / leanLen;
@@ -7657,6 +7788,17 @@
       const uy = (HOOP_Y - p.y) / (distToHoop || 1);
       let finishTx = p.x + ux * travel;
       let finishTy = p.y + uy * travel;
+      let redirectedLayup = false;
+
+      // From under or behind the board, jump to the nearest front-side bank angle
+      // before releasing. This gives the shot a real path to the glass.
+      if (kind === 'LAYUP'
+        && (isUnderOrBehindBackboard(p.x, p.y) || distToHoop < LAYUP_FINISH_DISTANCE + 24)) {
+        const approach = getLayupGlassApproachTarget(p);
+        finishTx = approach.x;
+        finishTy = approach.y;
+        redirectedLayup = true;
+      }
 
       // Layups stagger off dead-center so the finish goes off the glass instead
       // of straight through the front of the rim. Rotating around the rim keeps
@@ -7674,13 +7816,16 @@
       }
       p.finishTx = finishTx;
       p.finishTy = finishTy;
+      const finishTravel = redirectedLayup
+        ? Math.hypot(finishTx - p.x, finishTy - p.y)
+        : travel;
       // Time the jump so the release (42% in) lands after covering the needed
       // distance: longer finishes take longer, short ones stay quick.
       const releaseAt = 0.42;
       const finishSpeed = 300;
       p.finishDur = kind === 'DUNK'
         ? 1.15
-        : Math.max(0.36, Math.min(1.0, (travel / finishSpeed) / releaseAt))
+        : Math.max(0.36, Math.min(1.0, (finishTravel / finishSpeed) / releaseAt))
           / finishAgility / (1 + 0.09 * acrobatLevel);
       // Finish with the hand on the side of the rim we are actually attacking
       // (the stagger can move the finish across the basket).
@@ -7718,7 +7863,7 @@
 
       // Momentum just lands the shooter a bit further forward - it never distorts
       // the layup animation itself.
-      if (kind !== 'DUNK') {
+      if (kind !== 'DUNK' && !redirectedLayup) {
         p.finishTx += p.finishMomentumX * 0.25;
         p.finishTy += p.finishMomentumY * 0.25;
       }
@@ -7732,7 +7877,9 @@
       // A green release always makes the shot, for both human and bot shooters -
       // unless the backboard is in the way from under/behind it.
       const boardBlocked = isUnderOrBehindBackboard(p.x, p.y);
-      const made = prog >= duel.shotMeter.greenStart && prog <= duel.shotMeter.greenEnd && !boardBlocked;
+      const redirectedLayup = duel.shotMeter.isFinish && duel.shotMeter.finishKind === 'LAYUP';
+      const made = prog >= duel.shotMeter.greenStart && prog <= duel.shotMeter.greenEnd
+        && (!boardBlocked || redirectedLayup);
 
       // Release timing away from the green window: negative = too early/short,
       // positive = held too long/strong.
@@ -7754,7 +7901,7 @@
       // ---- Layup: play the finishing animation; the ball leaves the hand at the top of the jump ----
       if (duel.shotMeter.isFinish) {
         duel.ball.shotTiming = timing;
-        if (boardBlocked) duel.fx.glass = 0.22;
+        if (boardBlocked && !redirectedLayup) duel.fx.glass = 0.22;
         beginFinishRelease(p, made);
         return;
       }
@@ -8958,6 +9105,12 @@
       b.planAge = 0;
       b.driveSide = Math.random() < 0.5 ? -1 : 1;
       b.moveCooldown = 0.7;
+      b.stepbackShotPending = false;
+      b.pumpFakeUsed = false;
+      b.pumpFakeShotPending = false;
+      b.pumpFakeTimer = 0;
+      b.pumpFakeLeanX = 0;
+      b.pumpFakeLeanY = 0;
       b.reactionTimer = 0.38;
       b.contestDelay = 0;
       b.contestShotSeen = false;
@@ -8975,6 +9128,12 @@
       keys.d = false;
       keys.i = false;
       keys.k = false;
+    }
+
+    function setBotLeanKeys(keys, x, y) {
+      clearBotDirectionalKeys(keys);
+      if (Math.abs(x) >= Math.abs(y)) keys[x < 0 ? 'a' : 'd'] = true;
+      else keys[y < 0 ? 'w' : 's'] = true;
     }
 
     function steerBotKeys(bot, keys, tx, ty, sprint = false, keepInBounds = false, deadzone = 10) {
@@ -9127,10 +9286,15 @@
 
       // Use the equipped ability at a sensible moment (rarity powers it).
       if (bot.ability && bot.ability.key) {
+        const abilityDef = getAbilityDef(bot.ability.key);
+        const botIsOffenseNow = duel.offenseColor === bot.color;
+        const usageAllows = abilityDef && (abilityDef.usage === 'Anytime'
+          || (abilityDef.usage === 'Offense' && botIsOffenseNow)
+          || (abilityDef.usage === 'Defense' && !botIsOffenseNow));
         const inPosition = duel.offenseColor === 'blue'
           ? Math.hypot(bot.x - HOOP_X, bot.y - HOOP_Y) < 280
           : Math.hypot(human.x - HOOP_X, human.y - HOOP_Y) < 180;
-        if (inPosition) activateAbilityFor(bot);
+        if (inPosition && usageAllows) activateAbilityFor(bot);
       }
 
       const botIsOffense = (duel.offenseColor === 'blue');
@@ -9174,8 +9338,19 @@
         keys.space = false;
         if (ai.reactionTimer > 0) return;
 
-        // Gathered after stepback -> immediately shoot
-        if (bot.ballPickedUp && !bot.moveType) {
+        if (ai.pumpFakeShotPending) {
+          setBotLeanKeys(keys, ai.pumpFakeLeanX, ai.pumpFakeLeanY);
+          ai.pumpFakeTimer = Math.max(0, ai.pumpFakeTimer - dt);
+          if (ai.pumpFakeTimer <= 0) {
+            ai.pumpFakeShotPending = false;
+            triggerBotShot(bot, human);
+          }
+          return;
+        }
+
+        // The bot's stepback pull-up follows the move without gathering the ball.
+        if (ai.stepbackShotPending && !bot.moveType) {
+          ai.stepbackShotPending = false;
           clearBotDirectionalKeys(keys);
           triggerBotShot(bot, human);
           return;
@@ -9286,10 +9461,28 @@
           // lane is open and a layup is there for the taking.
           const mustShootJumper = !rimFinishNow
             && ((openThree && tend.midThree >= 60) || (!rimOpen && openMiddy && tend.midLean >= 0.8));
-          // Never shoot in the middle of a post spin - the hook comes after it.
-          const postMoveBusy = bot.moveType === 'dropstep';
-          if (!postWorking && !postMoveBusy && (rimFinishNow || mustShootJumper
-            || (!rimOpen && (canFinish || openThree || openMiddy)))) {
+          // Never interrupt a post pivot. A close, active contest can draw one
+          // pump fake, then the bot leans away from the defender for its shot.
+          const postMoveBusy = bot.moveType === 'dropstep' || bot.moveType === 'spin';
+          const shotNow = rimFinishNow || mustShootJumper || (!rimOpen && (canFinish || openThree || openMiddy));
+          if (!postWorking && !postMoveBusy && shotNow) {
+            const estimatedContest = computeShotContest(bot, human);
+            const likelyBlock = estimatedContest >= 0.26
+              && (human.blockCooldown <= 0 || human.defStance || human.blockTimer > 0);
+            if (!bot.ballPickedUp && !ai.pumpFakeUsed && likelyBlock
+              && Math.random() < 0.18 + estimatedContest * 0.28) {
+              const awayX = bot.x - human.x;
+              const awayY = bot.y - human.y;
+              const awayLen = Math.hypot(awayX, awayY) || 1;
+              ai.pumpFakeLeanX = awayX / awayLen;
+              ai.pumpFakeLeanY = awayY / awayLen;
+              setBotLeanKeys(keys, ai.pumpFakeLeanX, ai.pumpFakeLeanY);
+              doPumpFake(bot, keys);
+              ai.pumpFakeUsed = true;
+              ai.pumpFakeShotPending = true;
+              ai.pumpFakeTimer = 0.24;
+              return;
+            }
             triggerBotShot(bot, human);
             return;
           }
@@ -9324,6 +9517,7 @@
             keys.i = false;
             keys.k = false;
             triggerDribbleMoveFor(bot, keys, 'k', true);
+            ai.stepbackShotPending = true;
             ai.moveCooldown = 0.95;
             return;
           }
@@ -9397,7 +9591,11 @@
             if (!bot.moveType && ai.moveCooldown <= 0 && bot.postUp
               && distToHoop < 175 && distToHoop > 130 && Math.random() < 0.02) {
               ai.moveCooldown = 0.9;
-              triggerDribbleMoveFor(bot, keys, Math.random() < 0.5 ? 'j' : 'l', true);
+              const dropStepKey = bot.ballHand === 'R' ? 'j' : 'l';
+              const spinOffKey = dropStepKey === 'j' ? 'l' : 'j';
+              const spinOffChance = 0.15 + 0.7 * tend.fadeLean;
+              const moveKey = Math.random() < spinOffChance ? spinOffKey : dropStepKey;
+              triggerDribbleMoveFor(bot, keys, moveKey, true);
               return;
             }
             // In hook range, put it up over the shoulder - but only once deep or
@@ -9674,6 +9872,12 @@
     }
 
     function stepPlayerSimulation(me, opp, keys, isOffense, dt, now) {
+      if (me.postHandPrev && me.postHandTapAt
+        && now - me.postHandTapAt >= POST_HAND_SWITCH_SECONDS * 1000) {
+        me.postHandPrev = null;
+        me.postHandPrevFacing = null;
+        me.postSwitchBallPos = null;
+      }
       // Player Jump & Follow-Through Timers
       if (me.releaseTimer > 0) {
         me.releaseTimer = Math.max(0, me.releaseTimer - dt);
@@ -9721,13 +9925,16 @@
       // and fatigue both cut into top speed.
       // The defensive bot gets a small speed/agility edge.
       const botDefBoost = (duel.isBotMatch && me.color === 'blue' && !isOffense) ? 1.1 : 1;
-      const speedScale = attributeScale(me, 'speed', 0.72, 1)
+      const defenseSpeedLevel = isOffense ? 0 : getBadgeStatBonus(me, 'reflexes', 'defenseSpeedLevels');
+      const defenseAgilityBonus = isOffense ? 0 : getBadgeStatBonus(me, 'reflexes', 'agility');
+      const speedScale = attributeScaleAtLevel(getAttributeLevel(me, 'speed') + defenseSpeedLevel, 0.72, 1)
         * getBodyGameplayStats(me).speedScale
         * getFatigueScale(me)
         * (1 + getAbilitySpeedBoost(me))
         * botDefBoost;
       const agilityScale = attributeScale(me, 'agility', 0.65, 1)
         * (1 + getAbilityAgilityBoost(me))
+        * (1 + defenseAgilityBonus)
         * botDefBoost;
       // Ankle Breaker makes crossovers and spins displace faster.
       const ankleScale = 1 + 0.05 * getBadgeLevelFor(me, 'anklebreaker');
@@ -9854,10 +10061,10 @@
               moveVx += me.moveDirX * 225 * agilityScale;
               moveVy += me.moveDirY * 225 * agilityScale;
             } else if (me.moveType === 'stepback') {
-              moveVx = me.moveDirX * 300 * (1 - progress * 0.45) * agilityScale;
-              moveVy = me.moveDirY * 300 * (1 - progress * 0.45) * agilityScale;
+              moveVx = me.moveDirX * 380 * (1 - progress * 0.35) * agilityScale;
+              moveVy = me.moveDirY * 380 * (1 - progress * 0.35) * agilityScale;
             } else if (me.moveType === 'spin') {
-              me.spinAngle = progress * Math.PI * 2 * (me.spinSign || 1);
+              me.spinAngle = progress * (me.spinHalfTurn ? Math.PI : Math.PI * 2) * (me.spinSign || 1);
               // The ball switches hands halfway through the full spin.
               if (progress >= 0.5 && !me.spinCrossed) {
                 me.spinCrossed = true;
@@ -9906,10 +10113,10 @@
               me.moveProgress = 0;
               me.spinAngle = 0;
               if (finishedMove === 'stepback') {
-                me.ballPickedUp = true;
                 moveVx = 0;
                 moveVy = 0;
               }
+              if (finishedMove === 'spin') me.spinHalfTurn = false;
               if (finishedMove === 'crossover') me.crossFromHand = null;
             }
           }
@@ -10151,25 +10358,14 @@
           // Always square up on the opponent - the anticipation lives in where
           // the defender moves, not where they look.
           desired = Math.atan2(opp.y - me.y, opp.x - me.x);
-        } else if (me.postUp) {
-          // Shield the ball away from the defender - never pivot into them.
-          const awayAngle = Math.atan2(me.y - opp.y, me.x - opp.x);
-          desired = awayAngle - (me.ballHand === 'R' ? Math.PI / 2 : -Math.PI / 2);
+        } else if (me.postUp || me.moveType === 'stepback') {
+          // Keep the ball side opposite the rim throughout the post move.
+          desired = getPostUpFacingAngle(me);
           postPivot = true;
         } else if (isOffense && me.hookShot) {
           // The skyhook keeps the post-up turn instead of squaring to the rim.
-          const awayAngle = Math.atan2(me.y - opp.y, me.x - opp.x);
-          desired = awayAngle - (me.ballHand === 'R' ? Math.PI / 2 : -Math.PI / 2);
+          desired = getPostUpFacingAngle(me);
           postPivot = true;
-        } else if (isOffense && me.ballPickedUp && (me.leanHold || 0) > 0
-          && (me.gatherLeanX || me.gatherLeanY)) {
-          // Lean off the rim line toward the direction being pressed.
-          const rimAngle = Math.atan2(HOOP_Y - me.y, HOOP_X - me.x);
-          const leanAngle = Math.atan2(me.gatherLeanY, me.gatherLeanX);
-          let leanDelta = leanAngle - rimAngle;
-          while (leanDelta > Math.PI) leanDelta -= Math.PI * 2;
-          while (leanDelta < -Math.PI) leanDelta += Math.PI * 2;
-          desired = rimAngle + leanDelta * 0.35;
         } else if (isOffense) {
           desired = Math.atan2(HOOP_Y - me.y, HOOP_X - me.x);
         } else {
@@ -10182,28 +10378,21 @@
           const move = Math.min(Math.abs(me.postEntryTurn), step) * Math.sign(me.postEntryTurn);
           me.facing += move;
           me.postEntryTurn -= move;
-        } else if (postPivot) {
-          // Pivot around the back: never rotate through the defender when
-          // switching the post hand.
+        } else if (postPivot && me.postPivotDir) {
+          // A hand switch is a half turn: right hand clockwise, left hand counterclockwise.
           let diff = desired - me.facing;
           while (diff > Math.PI) diff -= Math.PI * 2;
           while (diff < -Math.PI) diff += Math.PI * 2;
-          const towardDef = Math.atan2(opp.y - me.y, opp.x - me.x);
-          const angleGap = (a) => Math.abs(Math.atan2(Math.sin(a - towardDef), Math.cos(a - towardDef)));
-          const longDiff = diff > 0 ? diff - Math.PI * 2 : diff + Math.PI * 2;
-          const midShort = me.facing + diff / 2;
-          const midLong = me.facing + longDiff / 2;
-          const step = FACING_TURN_RATE * dt;
+          const step = POST_HAND_TURN_RATE * dt;
           if (Math.abs(diff) <= step) {
             me.facing += diff;
             me.postPivotDir = 0;
-          } else if (me.postPivotDir) {
-            // One locked half turn in the chosen direction.
-            me.facing += me.postPivotDir * step;
           } else {
-            const chosen = angleGap(midShort) >= angleGap(midLong) ? diff : longDiff;
-            me.facing += Math.sign(chosen) * step;
+            me.facing += me.postPivotDir * step;
           }
+        } else if (postPivot) {
+          // Normal post entry and step-backs take the shortest turn to the rim-relative pose.
+          me.facing = turnToward(me.facing, desired, FACING_TURN_RATE * dt);
         } else {
           me.facing = turnToward(me.facing, desired, FACING_TURN_RATE * dt);
         }
@@ -10721,7 +10910,7 @@
         reachOut = 6;
         forwardReach = 18;
         elbowOut = 11;
-      } else if (player.postUp) {
+      } else if (player.postUp || player.moveType === 'stepback') {
         // Post-up shield stance: ball arm shields on the away side, while the front
         // (off-ball) arm bends inward across the torso instead of reaching out.
         if (isBallHand) {
@@ -10928,6 +11117,19 @@
           12,
           (leftHand.raise + rightHand.raise) * 0.5
         );
+      }
+
+      if (player.postUp && player.postHandPrev && player.postHandTapAt && player.postSwitchBallPos) {
+        const progress = Math.max(0, Math.min(1,
+          (performance.now() - player.postHandTapAt) / (POST_HAND_SWITCH_SECONDS * 1000)));
+        const transfer = smoothstep((progress - 0.52) / 0.48);
+        const start = player.postSwitchBallPos;
+        const target = at(activeHand.handX, activeHand.handY, 7, activeHand.raise);
+        return {
+          x: start.x + (target.x - start.x) * transfer,
+          y: start.y + (target.y - start.y) * transfer,
+          z: start.z + (target.z - start.z) * transfer
+        };
       }
 
       // Spin: the ball crosses over midway through the turn.
@@ -11167,6 +11369,7 @@
         drawRed();
         drawBlue();
       }
+      drawGloveAuras(ctx);
 
       // 6. Net, rim & backboard — drawn at rim height AFTER the players so a player
       // standing at the rim renders beneath the hoop, while the ball still passes
@@ -11625,6 +11828,53 @@
         ctx.fill();
       }
       ctx.restore();
+    }
+
+    // Glove stays visually armed until the player spends its next steal.
+    function drawGloveAuras(ctx) {
+      ['red', 'blue'].forEach((color) => {
+        const player = duel.players[color];
+        if (!player || !isGloveArmed(player)) return;
+        const side = (duel.ball.x - player.x) < 0 ? 'L' : 'R';
+        const hand = getVisualArmJoints(player, side);
+        const t = performance.now() / 1000;
+        ctx.save();
+        ctx.translate(hand.handX, hand.handY);
+        const pulse = 0.88 + Math.sin(t * 8) * 0.12;
+        ctx.globalAlpha = pulse;
+        ctx.shadowColor = '#ec4899';
+        ctx.shadowBlur = 18;
+        const halo = ctx.createRadialGradient(0, 0, 1, 0, 0, 17);
+        halo.addColorStop(0, 'rgba(255, 160, 220, 0.62)');
+        halo.addColorStop(0.48, 'rgba(236, 72, 153, 0.3)');
+        halo.addColorStop(1, 'rgba(236, 72, 153, 0)');
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(0, 0, 17, 0, Math.PI * 2);
+        ctx.fill();
+        for (let i = 0; i < 4; i++) {
+          const a = t * 2.4 + i * (Math.PI / 2);
+          const bx = Math.cos(a) * 5;
+          const by = Math.sin(a) * 5;
+          const tx = Math.cos(a) * (13 + Math.sin(t * 7 + i) * 2);
+          const ty = Math.sin(a) * (13 + Math.sin(t * 7 + i) * 2);
+          const sideX = -Math.sin(a) * 4;
+          const sideY = Math.cos(a) * 4;
+          ctx.fillStyle = i % 2 ? 'rgba(236, 72, 153, 0.82)' : 'rgba(251, 113, 183, 0.9)';
+          ctx.beginPath();
+          ctx.moveTo(bx - sideX * 0.55, by - sideY * 0.55);
+          ctx.quadraticCurveTo(bx - sideX, by - sideY, tx, ty);
+          ctx.quadraticCurveTo(bx + sideX, by + sideY, bx + sideX * 0.55, by + sideY * 0.55);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.shadowBlur = 10;
+        ctx.fillStyle = 'rgba(255, 190, 230, 0.9)';
+        ctx.beginPath();
+        ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
     }
 
     function drawBallFireTrail(ctx, ball) {
