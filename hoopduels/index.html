@@ -250,7 +250,27 @@
     }
     #upgrade-screen .upgrade-slider::-moz-range-progress { background: #3b82f6; }
     #upgrade-screen .upgrade-slider:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px #3b82f6; }
-    #upgrade-screen .upgrade-plus:hover:not(:disabled) { background: rgba(59, 130, 246, 0.18); }
+    #upgrade-screen .upgrade-plus {
+      border-color: #3b82f6;
+      background: #3b82f6;
+      color: #fff;
+    }
+    #upgrade-screen .upgrade-plus:hover:not(:disabled) {
+      border-color: #60a5fa;
+      background: #2563eb;
+    }
+    #upgrade-screen .upgrade-plus:focus-visible { outline-color: #3b82f6; }
+    #upgrade-screen .upgrade-plus:disabled {
+      border-color: #3b82f6;
+      background: #3b82f6;
+      color: #fff;
+      opacity: 0.4;
+    }
+    #upgrade-screen .upgrade-plus.is-unaffordable:not(:disabled) {
+      border-color: #3b82f6;
+      background: #3b82f6;
+      color: #fff;
+    }
     #upgrade-screen .upgrade-buy { background: #3b82f6; color: #fff; }
     .upgrade-cost.is-unaffordable { color: #fb7185; }
 
@@ -285,10 +305,10 @@
     .menu-tab {
       position: relative;
       z-index: 1;
-      width: 86px;
-      padding: 0.55rem 0;
+      width: 102px;
+      padding: 0.72rem 0;
       text-align: center;
-      font-size: 0.72rem;
+      font-size: 0.82rem;
       font-weight: 900;
       letter-spacing: 0.05em;
       text-transform: uppercase;
@@ -296,8 +316,21 @@
       white-space: nowrap;
       transition: color 0.2s ease;
     }
-    .mode-card { flex: 1 1 0%; transition: flex-grow 0.25s ease; }
-    .mode-card:hover { flex-grow: 1.7; }
+    .mode-card {
+      flex: 1 1 0%;
+      height: 19rem;
+      transition: flex-grow 0.25s ease, height 0.25s ease;
+    }
+    @media (min-width: 640px) {
+      .mode-card { height: 21rem; }
+    }
+    .mode-card:hover {
+      flex-grow: 2.3;
+      height: 24.5rem;
+    }
+    @media (min-width: 640px) {
+      .mode-card:hover { height: 27.5rem; }
+    }
     .menu-tab:hover { color: #fff; }
     .menu-tab.is-active { color: #09090b; }
 
@@ -362,7 +395,7 @@
     body.app-fullscreen .app-sidebar { display: none; }
   </style>
 </head>
-<body class="app-shell flex flex-col min-h-screen selection:bg-white selection:text-zinc-950">
+<body class="app-shell flex flex-col h-screen overflow-hidden selection:bg-white selection:text-zinc-950">
 
   <!-- Animated ambient background -->
   <div id="app-ambient" aria-hidden="true">
@@ -382,7 +415,7 @@
   </header>
 
   <!-- Below-Header Row: Left Sidebar + Main Workspace -->
-  <div class="app-body-row relative z-10 flex-1 flex flex-col md:flex-row min-w-0">
+  <div class="app-body-row relative z-10 flex-1 flex flex-col md:flex-row min-w-0 min-h-0 overflow-hidden">
 
     <!-- Left Game Switcher Sidebar -->
     <aside class="app-sidebar w-full md:w-60 bg-zinc-950 border-b md:border-b-0 md:border-r border-zinc-800 flex flex-row md:flex-col justify-between px-4 py-3 md:p-4 shrink-0 z-30">
@@ -506,9 +539,9 @@
       <!-- Main Content Container -->
       <!-- Top menu bar: fixed to the top of the screen, with the account + VC on it -->
       <div id="menu-tabbar" class="hidden fixed inset-x-0 top-0 z-40 flex justify-center px-3 pt-3 pointer-events-none">
-        <div class="pointer-events-auto flex w-full max-w-5xl items-center justify-between gap-3 rounded-2xl border border-zinc-800 bg-zinc-950/95 px-3 py-2.5 shadow-xl">
+        <div class="pointer-events-auto flex w-full max-w-5xl items-center justify-between gap-3">
           <div class="relative flex items-center overflow-hidden rounded-full border border-zinc-800 bg-zinc-900/60 p-1" role="tablist" aria-label="Main menu">
-            <div id="menu-tab-highlight" class="pointer-events-none absolute bottom-1 left-1 top-1 w-[80px] rounded-full bg-white transition-transform duration-200 ease-out"></div>
+            <div id="menu-tab-highlight" class="pointer-events-none absolute bottom-1 left-1 top-1 w-[102px] rounded-full bg-white transition-transform duration-200 ease-out"></div>
             <button type="button" data-menu-tab="home" onclick="setMenuTab('home')" class="menu-tab is-active">Home</button>
             <button type="button" data-menu-tab="player" onclick="setMenuTab('player')" class="menu-tab">Player</button>
             <button type="button" data-menu-tab="locker" onclick="setMenuTab('locker')" class="menu-tab">Locker</button>
@@ -516,11 +549,11 @@
             <button type="button" data-menu-tab="shop" onclick="setMenuTab('shop')" class="menu-tab">Shop</button>
             <button type="button" data-menu-tab="options" onclick="setMenuTab('options')" class="menu-tab">Options</button>
           </div>
-          <div id="auth-controls" class="flex items-center gap-1.5"></div>
+          <div id="auth-controls" class="flex items-center gap-2 rounded-2xl border border-zinc-800 bg-zinc-950/95 px-3.5 py-2 shadow-xl"></div>
         </div>
       </div>
 
-      <main class="flex-1 w-full max-w-5xl mx-auto px-3 sm:px-5 pt-24 pb-6 flex flex-col items-center justify-center">
+      <main id="main-content" class="flex-1 min-h-0 w-full max-w-5xl mx-auto px-3 sm:px-5 pt-24 pb-4 flex flex-col items-center justify-center overflow-hidden">
 
         <button id="home-exit-btn" type="button" onclick="exitToStartScreen()" title="Exit to start menu"
           class="hidden fixed bottom-4 left-4 z-20 flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-2 text-[10px] font-black uppercase tracking-wider text-white transition hover:bg-red-500">
@@ -552,16 +585,16 @@
           <div id="start-actions" class="mt-8 flex flex-col gap-3"></div>
         </section>
 
-        <section id="home-screen" class="hidden relative w-full max-w-4xl animate-pop">
+        <section id="home-screen" class="hidden relative w-full max-w-5xl mb-auto animate-pop">
 
           <!-- HOME -->
-          <div id="menu-panel-home" class="menu-panel mt-6">
-            <div class="rounded-3xl border border-zinc-800 bg-[#1d1d21] px-5 py-4 text-center">
+          <div id="menu-panel-home" class="menu-panel mt-1">
+            <div class="mx-auto w-full max-w-xs rounded-3xl border border-zinc-800 bg-[#1d1d21] px-5 py-3.5 text-center">
               <h2 class="text-3xl sm:text-4xl font-black tracking-tight text-white">Hoop<span class="text-orange-400">duels</span></h2>
               <p class="mt-1 text-xs text-zinc-500 uppercase tracking-widest">1v1 Halfcourt Hoops</p>
             </div>
 
-            <div id="home-mode-cards" class="mt-3 flex items-stretch gap-2"></div>
+            <div id="home-mode-cards" class="mt-4 flex min-h-[24.5rem] items-start gap-3 sm:min-h-[27.5rem]"></div>
 
             <div id="online-panel" class="hidden mt-3">
               <div class="flex gap-1 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950/80">
@@ -618,7 +651,7 @@
 
           <!-- SHOP -->
           <div id="menu-panel-shop" class="menu-panel hidden mt-6">
-            <div class="rounded-2xl border border-zinc-800 bg-zinc-950/70 p-3">
+            <div class="max-h-[calc(100vh-8.5rem)] overflow-y-auto rounded-2xl border border-zinc-800 bg-zinc-950/70 p-3">
               <div class="text-[9px] font-black uppercase tracking-[0.2em] text-zinc-500">Shop</div>
               <div id="shop-grid" class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3"></div>
             </div>
@@ -1083,7 +1116,7 @@
         </section>
 
         <!-- SCREEN 4: HALFCOURT 1V1 ARENA -->
-        <section id="arena-screen" class="hidden w-full flex flex-col items-center gap-3 animate-pop">
+        <section id="arena-screen" class="hidden w-full h-full max-h-full flex flex-col items-center justify-center gap-2 animate-pop overflow-hidden">
 
           <!-- Top Scoreboard & Match HUD -->
           <div class="w-full max-w-[780px] bg-zinc-900 border border-zinc-800 rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
@@ -1099,18 +1132,18 @@
 
             <!-- Center: First to 11 Score Counter -->
             <div class="flex items-center gap-3 bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-1.5">
-              <div class="flex items-center gap-2">
+              <div id="score-red-side" class="flex items-center gap-2">
                 <span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>
                 <span id="score-red-label" class="inline-block font-mono text-xs font-bold text-zinc-400 max-w-[110px] truncate">RED</span>
                 <span id="score-red" class="font-mono text-xl sm:text-2xl font-black text-white leading-none">0</span>
               </div>
-              <span class="font-mono text-xs font-black text-zinc-600">VS</span>
-              <div class="flex items-center gap-2">
+              <span id="score-vs" class="font-mono text-xs font-black text-zinc-600">VS</span>
+              <div id="score-blue-side" class="flex items-center gap-2">
                 <span id="score-blue" class="font-mono text-xl sm:text-2xl font-black text-white leading-none">0</span>
                 <span id="score-blue-label" class="inline-block font-mono text-xs font-bold text-zinc-400 max-w-[110px] truncate">BLUE</span>
                 <span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span>
               </div>
-              <span class="hidden sm:inline-block pl-2 border-l border-zinc-800 font-mono text-[10px] font-black uppercase tracking-wider text-zinc-400">
+              <span id="score-target-label" class="hidden sm:inline-block pl-2 border-l border-zinc-800 font-mono text-[10px] font-black uppercase tracking-wider text-zinc-400">
                 1ST TO 11
               </span>
             </div>
@@ -1134,13 +1167,13 @@
           </div>
 
           <!-- Large NBA Halfcourt Canvas Container (Strict 880:832 Ratio so Circles Never Stretch) -->
-          <div class="relative w-full max-w-[780px] bg-zinc-950 border-2 border-zinc-800 rounded-3xl overflow-hidden flex items-center justify-center">
+          <div class="relative w-full max-w-[780px] flex-1 min-h-0 bg-zinc-950 border-2 border-zinc-800 rounded-3xl overflow-hidden flex items-center justify-center">
             <canvas
               id="duel-canvas"
               width="880"
               height="832"
               style="aspect-ratio: 880 / 832;"
-              class="w-auto h-auto max-w-full max-h-[75vh] block mx-auto"
+              class="w-auto h-full max-w-full max-h-full block mx-auto"
             ></canvas>
 
             <!-- Equipped ability (press U) -->
@@ -2142,9 +2175,17 @@
     }
 
     // Rarity tables as cumulative upper bounds out of 100, rarest first.
+    // Ultra packs: Silver 35%, Gold 30%, All-Star 20%, HOF 10%, Legendary 5%.
     // + packs: Bronze 45%, Silver 25%, Gold 15%, All-Star 9%, HOF 5%, Legendary 1%.
     // Normal packs: Bronze 60%, Silver 28%, Gold 10%, All-Star 2%.
     const PACK_RARITY_TABLES = Object.freeze({
+      ultra: Object.freeze([
+        Object.freeze({ level: 6, upTo: 5 }),
+        Object.freeze({ level: 5, upTo: 15 }),
+        Object.freeze({ level: 4, upTo: 35 }),
+        Object.freeze({ level: 3, upTo: 65 }),
+        Object.freeze({ level: 2, upTo: 100 })
+      ]),
       plus: Object.freeze([
         Object.freeze({ level: 6, upTo: 1 }),
         Object.freeze({ level: 5, upTo: 6 }),
@@ -2548,13 +2589,14 @@
     }
 
     // ---------- Booster packs ----------
-    // Shop order: abilities, abilities+, badges, badges+. The + packs keep the
-    // original rarity odds; normal packs are flatter.
+    // Shop order: abilities, abilities+, ultra abilities, badges, badges+, ultra badges.
     const PACK_DEFS = Object.freeze([
       Object.freeze({ key: 'abilities', item: 'abilities', tier: 'normal', label: 'Abilities Pack', image: 'assets/abpack.png', cost: 250 }),
       Object.freeze({ key: 'abilitiesPlus', item: 'abilities', tier: 'plus', label: 'Abilities Pack+', image: 'assets/abpack2.png', cost: 600 }),
+      Object.freeze({ key: 'abilitiesUltra', item: 'abilities', tier: 'ultra', label: 'Ultra Abilities Pack', image: 'assets/abpack3.png', cost: 2000 }),
       Object.freeze({ key: 'badges', item: 'badges', tier: 'normal', label: 'Badges Pack', image: 'assets/bapack.png', cost: 250 }),
-      Object.freeze({ key: 'badgesPlus', item: 'badges', tier: 'plus', label: 'Badges Pack+', image: 'assets/bapack2.png', cost: 600 })
+      Object.freeze({ key: 'badgesPlus', item: 'badges', tier: 'plus', label: 'Badges Pack+', image: 'assets/bapack2.png', cost: 600 }),
+      Object.freeze({ key: 'badgesUltra', item: 'badges', tier: 'ultra', label: 'Ultra Badges Pack', image: 'assets/bapack3.png', cost: 2000 })
     ]);
 
     function readPacks() {
@@ -2601,6 +2643,8 @@
     // ---------- Shop ----------
     function openShop() {
       showScreen('home-screen');
+      const homeScreen = document.getElementById('home-screen');
+      if (homeScreen) homeScreen.classList.toggle('mb-auto', activeMenuTab === 'home');
       setMenuTab('shop');
     }
 
@@ -2612,7 +2656,7 @@
     // Synthesized effects, with real files in /sounds taking over when present.
     const SFX_VOLUME_KEY = 'hoopduels_settings_sfx_volume_v1';
     const MUSIC_VOLUME_KEY = 'hoopduels_settings_music_volume_v1';
-    const MUSIC_BASE_VOLUME = 0.35;   // the slider is the mix, this is the ceiling
+    const MUSIC_BASE_VOLUME = 0.18;   // the slider is the mix, this is the ceiling
     const MENU_MUSIC_TRACKS = Object.freeze([
       'sounds/menu1.mp3', 'sounds/menu2.mp3', 'sounds/menu3.mp3', 'sounds/menu4.mp3'
     ]);
@@ -2891,13 +2935,13 @@
     function renderAuthControls() {
       const el = document.getElementById('auth-controls');
       if (!el) return;
-      const vcPill = `<div class="inline-flex items-center gap-1 rounded-full border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 font-mono text-[10px] font-bold text-zinc-300"><span id="auth-vc" class="text-white">${getVcBalance()}</span><span class="text-pink-400">VC</span></div>`;
+      const vcPill = `<div class="inline-flex items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-900/90 px-3.5 py-2 font-mono text-xs font-bold text-zinc-300"><span id="auth-vc" class="text-white">${getVcBalance()}</span><span class="text-pink-400">VC</span></div>`;
       if (authUser) {
         const name = authUser.displayName || authUser.username || 'Player';
         el.innerHTML = vcPill + `<button type="button" disabled
-            class="max-w-[110px] truncate rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-zinc-300 cursor-default">${escapeHtml(name)}</button>
+            class="max-w-[130px] truncate rounded-xl border border-zinc-700 bg-zinc-900 px-3.5 py-2 text-xs font-black uppercase tracking-wider text-zinc-300 cursor-default">${escapeHtml(name)}</button>
           <button type="button" onclick="signOutAccount()" title="Sign out"
-            class="flex h-8 w-8 items-center justify-center rounded-lg bg-red-600 transition hover:bg-red-500">
+            class="flex h-9 w-9 items-center justify-center rounded-xl bg-red-600 transition hover:bg-red-500">
             <svg class="h-4 w-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5" />
               <path d="M15 8l4 4-4 4" />
@@ -2906,7 +2950,7 @@
           </button>`;
       } else {
         el.innerHTML = vcPill + `<button type="button" onclick="openAuthMenu()"
-          class="rounded-lg bg-white px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-zinc-950 transition hover:bg-zinc-200">Sign In</button>`;
+          class="rounded-xl bg-white px-4 py-2 text-xs font-black uppercase tracking-wider text-zinc-950 transition hover:bg-zinc-200">Sign In</button>`;
       }
     }
 
@@ -2924,6 +2968,8 @@
 
     function leaveStartScreen() {
       showScreen('home-screen');
+      const homeScreen = document.getElementById('home-screen');
+      if (homeScreen) homeScreen.classList.toggle('mb-auto', activeMenuTab === 'home');
       setMenuTab('home');
     }
 
@@ -2989,6 +3035,8 @@
         return;
       }
       showScreen('home-screen');
+      const homeScreen = document.getElementById('home-screen');
+      if (homeScreen) homeScreen.classList.toggle('mb-auto', activeMenuTab === 'home');
       ['home', 'locker', 'inventory', 'shop', 'options'].forEach((id) => {
         const panel = document.getElementById(`menu-panel-${id}`);
         if (panel) panel.classList.toggle('hidden', id !== activeMenuTab);
@@ -3001,23 +3049,23 @@
     }
 
     const HOME_MODES = Object.freeze([
-      Object.freeze({ key: 'story', label: 'Story Mode', desc: 'Play through the story roster, stage by stage.', action: 'openStoryMode()', image: 'assets/giannis.jpeg' }),
-      Object.freeze({ key: 'online', label: 'Online Play', desc: 'Create or join a 1v1 lobby against another player.', action: 'toggleOnlinePanel()', image: 'assets/luka.jpg' }),
-      Object.freeze({ key: 'sandbox', label: 'Sandbox', desc: 'Free shootaround - just you, the ball and the rim.', action: 'startSandbox()', image: 'assets/wemby.jpeg' }),
-      Object.freeze({ key: 'tutorial', label: 'Tutorial', desc: 'Learn the controls and the basics.', action: "showNotification('Tutorial coming soon', true)", image: 'assets/flagg.jpeg' })
+      Object.freeze({ key: 'story', label: 'Story Mode', desc: 'Play through the story roster, stage by stage.', action: 'openStoryMode()', image: 'assets/giannis.jpeg', imgClass: 'object-[50%_22%]' }),
+      Object.freeze({ key: 'online', label: 'Online Play', desc: 'Create or join a 1v1 lobby against another player.', action: 'toggleOnlinePanel()', image: 'assets/luka.jpg', imgClass: 'scale-[1.25] origin-[50%_55%]' }),
+      Object.freeze({ key: 'sandbox', label: 'Sandbox', desc: 'Free shootaround - just you, the ball and the rim.', action: 'startSandbox()', image: 'assets/wemby.jpeg', imgClass: '' }),
+      Object.freeze({ key: 'tutorial', label: 'Tutorial', desc: 'Learn the controls and the basics.', action: "showNotification('Tutorial coming soon', true)", image: 'assets/flagg.jpeg', imgClass: 'scale-[1.35] origin-[50%_65%]' })
     ]);
 
     function renderHomeModeCards() {
       const wrap = document.getElementById('home-mode-cards');
       if (!wrap) return;
       wrap.innerHTML = HOME_MODES.map((mode) => `<button type="button" onclick="${mode.action}"
-        class="mode-card group relative h-56 min-w-0 overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 text-left sm:h-64">
+        class="mode-card group relative min-w-0 overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 text-left">
         <img src="${mode.image}" alt="" draggable="false"
-          class="absolute inset-0 h-full w-full object-cover brightness-[0.45] blur-[2px] transition-all duration-300 group-hover:brightness-100 group-hover:blur-0" />
+          class="absolute inset-0 h-full w-full object-cover ${mode.imgClass} brightness-[0.45] blur-[2px] transition-all duration-300 group-hover:brightness-100 group-hover:blur-0" />
         <span class="absolute inset-0 bg-gradient-to-t from-zinc-950/95 via-zinc-950/40 to-transparent"></span>
-        <span class="absolute inset-x-0 bottom-0 p-3">
-          <span class="block text-[11px] font-black uppercase tracking-wider text-white sm:text-xs">${mode.label}</span>
-          <span class="mt-1 block max-h-0 overflow-hidden text-[9px] font-bold uppercase leading-tight tracking-wider text-zinc-300 opacity-0 transition-all duration-300 group-hover:max-h-14 group-hover:opacity-100">${mode.desc}</span>
+        <span class="absolute inset-x-0 bottom-0 p-4">
+          <span class="block text-sm font-black uppercase tracking-wider text-white sm:text-base">${mode.label}</span>
+          <span class="mt-1.5 block max-h-0 overflow-hidden text-[11px] font-bold uppercase leading-snug tracking-wider text-zinc-300 opacity-0 transition-all duration-300 group-hover:max-h-20 group-hover:opacity-100 sm:text-xs">${mode.desc}</span>
         </span>
       </button>`).join('');
     }
@@ -3357,6 +3405,8 @@
 
     function openSettings() {
       showScreen('home-screen');
+      const homeScreen = document.getElementById('home-screen');
+      if (homeScreen) homeScreen.classList.toggle('mb-auto', activeMenuTab === 'home');
       setMenuTab('options');
       renderSettings();
       renderSoundSetting();
@@ -4590,6 +4640,12 @@
       document.body.classList.toggle('app-fullscreen', showTabbar);
       const tabbar = document.getElementById('menu-tabbar');
       if (tabbar) tabbar.classList.toggle('hidden', !showTabbar);
+      const mainEl = document.getElementById('main-content');
+      if (mainEl) {
+        mainEl.classList.toggle('pt-24', showTabbar);
+        mainEl.classList.toggle('pb-4', showTabbar);
+        mainEl.classList.toggle('py-3', !showTabbar);
+      }
       if (screenId === 'upgrade-screen') activeMenuTab = 'player';
       else if (screenId === 'home-screen' && activeMenuTab === 'player') activeMenuTab = 'home';
       renderMenuTabs();
@@ -4649,14 +4705,26 @@
     }
 
     function updateScoreHud() {
+      const redSide = document.getElementById('score-red-side');
+      const blueSide = document.getElementById('score-blue-side');
+      const vsEl = document.getElementById('score-vs');
+      const targetEl = document.getElementById('score-target-label');
       if (duel.isSandbox) {
         const mine = getMyColor();
+        if (redSide) redSide.classList.toggle('hidden', mine !== 'red');
+        if (blueSide) blueSide.classList.toggle('hidden', mine !== 'blue');
+        if (vsEl) vsEl.classList.add('hidden');
+        if (targetEl) targetEl.classList.add('hidden');
         document.getElementById('score-red').textContent = mine === 'red' ? String(duel.scores.red) : '';
         document.getElementById('score-blue').textContent = mine === 'blue' ? String(duel.scores.blue) : '';
         const possEl = document.getElementById('hud-possession');
         if (possEl) possEl.textContent = 'SHOOTAROUND';
         return;
       }
+      if (redSide) redSide.classList.remove('hidden');
+      if (blueSide) blueSide.classList.remove('hidden');
+      if (vsEl) vsEl.classList.remove('hidden');
+      if (targetEl) targetEl.classList.remove('hidden');
       document.getElementById('score-red').textContent = String(duel.scores.red);
       document.getElementById('score-blue').textContent = String(duel.scores.blue);
       const possEl = document.getElementById('hud-possession');
@@ -5004,6 +5072,8 @@
 
     function closeStoryMode() {
       showScreen('home-screen');
+      const homeScreen = document.getElementById('home-screen');
+      if (homeScreen) homeScreen.classList.toggle('mb-auto', activeMenuTab === 'home');
     }
 
     function selectStoryStage(index) {
@@ -5148,6 +5218,7 @@
 
     function setupSandboxPossession() {
       if (!duel.isSandbox) return;
+      duel.possessionId += 1;
       duel.subPhase = 'LIVE';
       duel.offenseColor = getMyColor();
       duel.shotClockRunning = false;
@@ -5156,10 +5227,15 @@
       duel.shotClockRemaining = SHOT_CLOCK_SECONDS;
       duel.checkStage = 'TO_DEF';
       duel.pendingResolution = null;
+      clearTimeout(duel.blockResetTimer);
+      duel.blockResetTimer = null;
+      duel.blockResetAt = 0;
+      duel.looseBallAt = 0;
       const me = duel.players[getMyColor()];
       const opp = duel.players[getOppColor()];
-      resetPlayerObject(me, HOOP_X, COURT_Y + 340, -Math.PI / 2);
+      resetPlayerObject(me, HOOP_X, 585, -Math.PI / 2);
       resetPlayerObject(opp, COURT_X + 60, COURT_BOTTOM - 60, Math.PI / 2);
+      resetShotMeterState();
       const hands = getDribbleBallWorldPosition(me);
       const b = duel.ball;
       b.state = 'HELD';
@@ -5169,6 +5245,7 @@
       b.vx = 0;
       b.vy = 0;
       b.vz = 0;
+      b.spin = 0;
       b.shotResolved = false;
       b.underNet = false;
       b.blockDead = false;
@@ -5176,38 +5253,19 @@
       b.restX = null;
       b.restY = null;
       b.glassHit = false;
-      duel.looseBallAt = 0;
+      b.bankShot = false;
+      b.glassAt = 0;
+      b.glassX = HOOP_X;
+      b.glassY = HOOP_Y;
+      b.glassZ = RIM_Z;
+      b.shotTiming = 0;
+      b.hoopLock = 0;
+      b.fireTrail = false;
+      b.trail = null;
+      b.lastTrailState = null;
       updateScoreHud();
       updateNameLabels();
       updateShotClockHud();
-    }
-
-    // A sandbox shot resolves immediately: score it, then hand the ball back.
-    function resolveSandboxShot() {
-      const b = duel.ball;
-      if (b.shotResolved) return;
-      b.shotResolved = true;
-      const scored = b.shotMade === true;
-      if (scored) {
-        duel.scores[getMyColor()] += Number(b.shotPoints) || 2;
-        playSfx(b.arcMode === 'DUNK' ? 'dunk' : 'swish');
-        b.state = 'NET_DROP';
-        b.x = HOOP_X;
-        b.y = HOOP_Y;
-        b.z = RIM_Z;
-        b.vx = 0;
-        b.vy = 26;
-        b.vz = -150;
-      } else {
-        playSfx('brick', 0.85);
-        b.state = 'LOOSE';
-        b.blockDead = false;
-        b.vz = Math.min(b.vz || 0, -20);
-      }
-      updateScoreHud();
-      setTimeout(() => {
-        if (duel.isSandbox && duel.phase === 'PLAYING') setupSandboxPossession();
-      }, 900);
     }
 
     async function startStoryMode(stage = null, stageIndex = null) {
@@ -5271,6 +5329,8 @@
     async function leaveLobbyVoluntarily() {
       await teardownLobby(true);
       showScreen('home-screen');
+      const homeScreen = document.getElementById('home-screen');
+      if (homeScreen) homeScreen.classList.toggle('mb-auto', activeMenuTab === 'home');
       showNotification('You left the lobby.');
     }
 
@@ -5278,6 +5338,8 @@
       if (duel.phase === 'HOME' || duel.idleTimeoutHandled) return;
       await teardownLobby(true);
       showScreen('home-screen');
+      const homeScreen = document.getElementById('home-screen');
+      if (homeScreen) homeScreen.classList.toggle('mb-auto', activeMenuTab === 'home');
       showNotification('Opponent left the game. Returned to home screen.', true);
     }
 
@@ -5296,6 +5358,8 @@
       }
       await teardownLobby(true);
       showScreen('home-screen');
+      const homeScreen = document.getElementById('home-screen');
+      if (homeScreen) homeScreen.classList.toggle('mb-auto', activeMenuTab === 'home');
       const label = color ? `${color.toUpperCase()} player` : 'A player';
       showNotification(`${label} was idle for ${IDLE_TIMEOUT_MS / 1000} seconds. Both players returned home.`, true);
     }
@@ -5307,6 +5371,8 @@
       clearHomeError();
       if (!requirePlayerName()) {
         showScreen('home-screen');
+      const homeScreen = document.getElementById('home-screen');
+      if (homeScreen) homeScreen.classList.toggle('mb-auto', activeMenuTab === 'home');
         return;
       }
       await teardownLobby(false);
@@ -5314,6 +5380,8 @@
       if (!claimBrowserSessionLock(code)) {
         syncUrlRoomParam('');
         showScreen('home-screen');
+      const homeScreen = document.getElementById('home-screen');
+      if (homeScreen) homeScreen.classList.toggle('mb-auto', activeMenuTab === 'home');
         showHomeError('You can only join Hoopduels once per browser. Close your other active tab first.');
         return;
       }
@@ -5354,6 +5422,8 @@
           if (earliestTab.tabId !== tabId) {
             teardownLobby(true).then(() => {
               showScreen('home-screen');
+      const homeScreen = document.getElementById('home-screen');
+      if (homeScreen) homeScreen.classList.toggle('mb-auto', activeMenuTab === 'home');
               showHomeError('This browser has already joined this lobby.');
             });
             return;
@@ -5369,6 +5439,8 @@
           if (!allowed.includes(myBrowserId)) {
             teardownLobby(true).then(() => {
               showScreen('home-screen');
+      const homeScreen = document.getElementById('home-screen');
+      if (homeScreen) homeScreen.classList.toggle('mb-auto', activeMenuTab === 'home');
               showNotification('That lobby is already full (2/2 players).', true);
             });
             return;
@@ -5720,6 +5792,8 @@
           hideGameOver();
           teardownLobby(true).then(() => {
             showScreen('home-screen');
+      const homeScreen = document.getElementById('home-screen');
+      if (homeScreen) homeScreen.classList.toggle('mb-auto', activeMenuTab === 'home');
             showNotification('Opponent chose menu. Returned to home screen.', true);
           });
           return;
@@ -5742,6 +5816,8 @@
         } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
           await teardownLobby(true);
           showScreen('home-screen');
+      const homeScreen = document.getElementById('home-screen');
+      if (homeScreen) homeScreen.classList.toggle('mb-auto', activeMenuTab === 'home');
           showNotification('Could not connect to lobby. Check Supabase Realtime settings.', true);
         }
       });
@@ -5829,6 +5905,10 @@
     }
 
     function setupPossession(offenseColor, { clearPendingResolution = true } = {}) {
+      if (duel.isSandbox) {
+        setupSandboxPossession();
+        return;
+      }
       duel.possessionId += 1;
       if (clearPendingResolution) {
         duel.pendingResolution = null;
@@ -8068,7 +8148,7 @@
         b.z = 0;
         const blockCanBounce = !b.blockDead || (b.blockBounceCount || 0) < 2;
         if (Math.abs(b.vz) > 16 && blockCanBounce) {
-          playSfx('dribble', 0.12 + Math.min(0.25, Math.abs(b.vz) / 800));
+          playSfx('dribble', 0.27 + Math.min(0.05, Math.abs(b.vz) / 4000));
           b.vz = -b.vz * (b.blockDead ? 0.42 : BOUNCE_RESTITUTION);
           const horizontalDamping = b.blockDead ? 0.62 : 0.86;
           b.vx *= horizontalDamping;
@@ -8137,7 +8217,7 @@
       duel.ball.shotResolved = true;
       duel.ball.underNet = false;
 
-      const nextOffense = turnoverColor === 'red' ? 'blue' : 'red';
+      const nextOffense = duel.isSandbox ? getMyColor() : (turnoverColor === 'red' ? 'blue' : 'red');
       const shotClockExpired = kind === 'SHOT_CLOCK';
       const travel = kind === 'TRAVEL';
       const payload = {
@@ -8157,7 +8237,7 @@
       // The shooter is the single authority for possession results. Store the payload and
       // repeat it in every ball_sync until the defender acknowledges (or the next possession
       // starts), so a dropped broadcast can never desync the two clients.
-      if (!duel.isBotMatch) {
+      if (!duel.isBotMatch && !duel.isSandbox) {
         duel.pendingResolution = payload;
         duel.channel?.send({ type: 'broadcast', event: 'possession_event', payload });
       }
@@ -8165,19 +8245,15 @@
     }
 
     function finalizeShotFlight() {
-      if (duel.isSandbox) {
-        resolveSandboxShot();
-        return;
-      }
       const b = duel.ball;
       // Only the offense resolves the shot. The defender waits for this result (it is repeated
       // in ball_sync until acknowledged), so the two clients can never resolve it twice.
-      if ((!duel.isBotMatch && !isMyOffense()) || b.shotResolved) return;
+      if ((!duel.isBotMatch && !duel.isSandbox && !isMyOffense()) || b.shotResolved) return;
       b.shotResolved = true;
 
       const shooter = b.shooterColor;
       // Make-it, take-it: on a made basket the scorer keeps the ball; on a miss it changes hands
-      const nextOffense = b.shotMade ? shooter : (shooter === 'red' ? 'blue' : 'red');
+      const nextOffense = duel.isSandbox ? shooter : (b.shotMade ? shooter : (shooter === 'red' ? 'blue' : 'red'));
       const isDunk = b.arcMode === 'DUNK';
 
       if (b.shotMade) {
@@ -8209,7 +8285,7 @@
           ...duel.scores,
           [shooter]: duel.scores[shooter] + b.shotPoints
         };
-        const hasWon = nextScores[shooter] >= WIN_SCORE;
+        const hasWon = !duel.isSandbox && nextScores[shooter] >= WIN_SCORE;
         const label = `${b.shotType}!`;
         const subText = hasWon
           ? `${shooter.toUpperCase()} WINS ${nextScores.red} - ${nextScores.blue}!`
@@ -8226,7 +8302,7 @@
           winner: hasWon ? shooter : null
         };
 
-        if (!duel.isBotMatch) {
+        if (!duel.isBotMatch && !duel.isSandbox) {
           duel.pendingResolution = payload;
           duel.channel?.send({ type: 'broadcast', event: 'possession_event', payload });
         }
@@ -8327,7 +8403,7 @@
           blockResetAt: Date.now() + BLOCK_DEAD_BALL_MS
         };
 
-        if (!duel.isBotMatch) {
+        if (!duel.isBotMatch && !duel.isSandbox) {
           duel.pendingResolution = payload;
           duel.channel?.send({ type: 'broadcast', event: 'possession_event', payload });
         }
@@ -8709,6 +8785,8 @@
       hideGameOver();
       teardownLobby(true).then(() => {
         showScreen('home-screen');
+      const homeScreen = document.getElementById('home-screen');
+      if (homeScreen) homeScreen.classList.toggle('mb-auto', activeMenuTab === 'home');
         showNotification('Returned to menu.');
       });
     }
@@ -10107,7 +10185,7 @@
         // A bounce sound on each half cycle while this player is dribbling.
         if (Math.floor(phaseBefore / Math.PI) !== Math.floor(me.dribblePhase / Math.PI)
           && duel.ball.state === 'HELD' && duel.offenseColor === me.color) {
-          playSfx('dribble', 0.18 + Math.min(0.3, speedMag / 900));
+          playSfx('dribble', 0.30 + Math.min(0.03, speedMag / 9000));
         }
       }
 
@@ -10157,7 +10235,7 @@
         // The check pass bounces halfway through.
         if (t >= 0.5 && !duel.ball.checkBounced) {
           duel.ball.checkBounced = true;
-          playSfx('dribble', 0.25);
+          playSfx('dribble', 0.30);
         }
 
         if (t >= 1) {

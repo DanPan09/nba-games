@@ -602,7 +602,7 @@
       "steal": 1,
       "block": 0,
       "strength": 1,
-      "speed": 12,
+      "speed": 10,
       "agility": 10,
       "vertical": 2,
       "stamina": 8
@@ -635,7 +635,7 @@
     "wingspanInches": 90,
     "weightLb": 258,
     "attributes": {
-      "finishing": 11,
+      "finishing": 10,
       "midRange": 0,
       "threePointer": 0,
       "ballHandling": 0,
@@ -675,7 +675,7 @@
     "wingspanInches": 82,
     "weightLb": 205,
     "attributes": {
-      "finishing": 12,
+      "finishing": 10,
       "midRange": 4,
       "threePointer": 1,
       "ballHandling": 7,
@@ -683,7 +683,7 @@
       "block": 10,
       "strength": 9,
       "speed": 14,
-      "agility": 15,
+      "agility": 14,
       "vertical": 18,
       "stamina": 10
     },
@@ -711,17 +711,17 @@
     "country": "CAN",
     "level": 19,
     "playstyle": "BOSS",
-    "heightInches": 68,
-    "wingspanInches": 73,
-    "weightLb": 145,
+    "heightInches": 75,
+    "wingspanInches": 78,
+    "weightLb": 195,
     "attributes": {
-      "finishing": 10,
+      "finishing": 9,
       "midRange": 11,
-      "threePointer": 4,
+      "threePointer": 3,
       "ballHandling": 7,
       "steal": 8,
       "block": 7,
-      "strength": 12,
+      "strength": 9,
       "speed": 10,
       "agility": 8,
       "vertical": 7,
@@ -748,6 +748,256 @@
     ],
     "abilities": {
       "rocketboost": 4
+    }
+  },
+  {
+    "name": "Bear-It",
+    "country": "CAN",
+    "level": 20,
+    "playstyle": "Physical Guard",
+    "heightInches": 78,
+    "wingspanInches": 80,
+    "weightLb": 214,
+    "attributes": {
+      "finishing": 12,
+      "midRange": 9,
+      "threePointer": 4,
+      "ballHandling": 5,
+      "steal": 4,
+      "block": 4,
+      "strength": 14,
+      "speed": 9,
+      "agility": 7,
+      "vertical": 6,
+      "stamina": 8
+    },
+    "tendencies": {
+      "layupDunk": 0,
+      "midThree": 25,
+      "postHandle": 10,
+      "contactFade": 75,
+      "lefty": true,
+      "allow": 5
+    },
+    "reward": 360,
+    "badges": [
+      {
+        "name": "bruiser",
+        "level": 3
+      },
+      {
+        "name": "bulldozer",
+        "level": 3
+      }
+    ],
+    "abilities": {
+      "rocketboost": 2
+    }
+  },
+  {
+    "name": "Normal",
+    "country": "JAM",
+    "level": 21,
+    "playstyle": "3-Level Scorer",
+    "heightInches": 75,
+    "wingspanInches": 76,
+    "weightLb": 215,
+    "attributes": {
+      "finishing": 9,
+      "midRange": 11,
+      "threePointer": 12,
+      "ballHandling": 9,
+      "steal": 4,
+      "block": 1,
+      "strength": 6,
+      "speed": 9,
+      "agility": 7,
+      "vertical": 4,
+      "stamina": 8
+    },
+    "tendencies": {
+      "layupDunk": 2,
+      "midThree": 70,
+      "postHandle": 100,
+      "contactFade": 80,
+      "lefty": false,
+      "allow": 4.5
+    },
+    "reward": 390,
+    "badges": [
+      {
+        "name": "deadeye",
+        "level": 4
+      }
+    ],
+    "abilities": {
+      "hothand": 3
+    }
+  },
+  {
+    "name": "Too-Many Camera",
+    "country": "BEL",
+    "level": 22,
+    "playstyle": "3&D Wing",
+    "heightInches": 79,
+    "wingspanInches": 84,
+    "weightLb": 230,
+    "attributes": {
+      "finishing": 10,
+      "midRange": 5,
+      "threePointer": 12,
+      "ballHandling": 5,
+      "steal": 14,
+      "block": 8,
+      "strength": 9,
+      "speed": 10,
+      "agility": 7,
+      "vertical": 6,
+      "stamina": 12
+    },
+    "tendencies": {
+      "layupDunk": 70,
+      "midThree": 95,
+      "postHandle": 60,
+      "contactFade": 35,
+      "lefty": true,
+      "allow": 3.5
+    },
+    "reward": 420,
+    "badges": [
+      {
+        "name": "deadeye",
+        "level": 1
+      },
+      {
+        "name": "acrobat",
+        "level": 2
+      }
+    ],
+    "abilities": {
+      "hothand": 1
+    }
+  },
+  {
+    "name": "Deriy Queen",
+    "country": "USA",
+    "level": 23,
+    "playstyle": "Crafty Big",
+    "heightInches": 81,
+    "wingspanInches": 80,
+    "weightLb": 250,
+    "attributes": {
+      "finishing": 10,
+      "midRange": 10,
+      "threePointer": 4,
+      "ballHandling": 9,
+      "steal": 4,
+      "block": 5,
+      "strength": 12,
+      "speed": 8,
+      "agility": 8,
+      "vertical": 1,
+      "stamina": 4
+    },
+    "tendencies": {
+      "layupDunk": 5,
+      "midThree": 5,
+      "postHandle": 55,
+      "contactFade": 60,
+      "lefty": false,
+      "allow": 5.5
+    },
+    "reward": 460,
+    "badges": [
+      {
+        "name": "bruiser",
+        "level": 4
+      }
+    ],
+    "abilities": {}
+  },
+  {
+    "name": "Clay",
+    "country": "USA",
+    "level": 24,
+    "playstyle": "BOSS",
+    "heightInches": 77,
+    "wingspanInches": 78,
+    "weightLb": 200,
+    "attributes": {
+      "finishing": 8,
+      "midRange": 7,
+      "threePointer": 17,
+      "ballHandling": 7,
+      "steal": 8,
+      "block": 8,
+      "strength": 11,
+      "speed": 9,
+      "agility": 7,
+      "vertical": 6,
+      "stamina": 10
+    },
+    "tendencies": {
+      "layupDunk": 20,
+      "midThree": 98,
+      "postHandle": 98,
+      "contactFade": 95,
+      "lefty": false,
+      "allow": 4
+    },
+    "reward": 500,
+    "badges": [
+      {
+        "name": "deadeye",
+        "level": 6
+      }
+    ],
+    "abilities": {
+      "hothand": 5
+    }
+  },
+  {
+    "name": "Cedric Coward",
+    "country": "USA",
+    "level": 25,
+    "playstyle": "Long Guard",
+    "heightInches": 77,
+    "wingspanInches": 85,
+    "weightLb": 206,
+    "attributes": {
+      "finishing": 8,
+      "midRange": 10,
+      "threePointer": 10,
+      "ballHandling": 7,
+      "steal": 9,
+      "block": 7,
+      "strength": 9,
+      "speed": 8,
+      "agility": 7,
+      "vertical": 6,
+      "stamina": 13
+    },
+    "tendencies": {
+      "layupDunk": 30,
+      "midThree": 50,
+      "postHandle": 55,
+      "contactFade": 50,
+      "lefty": false,
+      "allow": 3.5
+    },
+    "reward": 540,
+    "badges": [
+      {
+        "name": "deadeye",
+        "level": 3
+      },
+      {
+        "name": "acrobat",
+        "level": 1
+      }
+    ],
+    "abilities": {
+      "bouncycastle": 3
     }
   }
 ]
