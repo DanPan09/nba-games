@@ -1904,7 +1904,8 @@
 
     // Per-icon size tweaks for the image-based badges (fraction of the default).
     const BADGE_IMAGE_ICON_SCALES = Object.freeze({
-      anklebreaker: 0.62
+      anklebreaker: 0.62,
+      reflexes: 0.72
     });
 
     function getBadgeIconSvg(key) {
@@ -2334,7 +2335,7 @@
         <div class="flex h-11 w-11 items-center justify-center rounded-full border border-white/70 bg-white/15">
           <img src="${def.icon}" alt="" draggable="false" class="h-7 w-7 object-contain" />
         </div>
-        <div class="w-full truncate text-[9px] font-black uppercase tracking-wider text-white leading-none">${def.label}</div>
+        <div class="w-full whitespace-normal break-words px-1 text-[9px] font-black uppercase tracking-wider text-white leading-tight">${def.label}</div>
         <div class="text-[8px] font-black uppercase tracking-wider text-white/85 leading-none">${info.label}</div>
         ${equipped
           ? `<button type="button" onclick="event.stopPropagation(); openAbilityDetail('${def.key}')" title="Ability info"
@@ -2450,6 +2451,18 @@
       const now = performance.now();
       if (now < (state.readyAt || 0)) return false;
       if (def.untilSteal && isAbilityActive(player)) return false;
+      if (def.key === 'doublestepback') {
+        const speedBoost = def.speed[state.level - 1] || 0;
+        if (!startStepbackMove(player, {
+          speedBoost,
+          distanceScale: def.distance,
+          legendaryBump: state.level === ABILITY_MAX_LEVEL
+        })) return false;
+        state.activeUntil = 0;
+        state.readyAt = now + def.cooldown * 1000;
+        if (player && player.color === getMyColor()) updateAbilityHud();
+        return true;
+      }
       if (def.untilJump) {
         state.activeUntil = Number.MAX_SAFE_INTEGER;
       } else if (def.untilSteal) {
@@ -3642,6 +3655,13 @@
         steal: Object.freeze([3, 4, 5, 6, 7, 8]),
         untilSteal: true,
         duration: Object.freeze([0.5, 0.5, 0.5, 0.5, 0.5, 0.5])
+      }),
+      Object.freeze({
+        key: 'doublestepback', label: 'Double Step-Back', icon: 'assets/doublestepback.svg',
+        usage: 'Offense', cooldown: 18,
+        speed: Object.freeze([0.40, 0.50, 0.58, 0.65, 0.70, 0.72]),
+        distance: 1.75,
+        duration: Object.freeze([0, 0, 0, 0, 0, 0])
       })
     ]);
     const ABILITY_SLOT_COUNT = 1;
@@ -3729,6 +3749,10 @@
         const steal = def.steal[level - 1];
         const qualifier = level === ABILITY_MAX_LEVEL ? '' : 'small ';
         return `Gain a ${qualifier}${pinkValue(pct)}% speed boost for ${pinkValue(0.5)} seconds. The next steal attempt will be faster and more effective (+${pinkValue(steal)} steal).`;
+      }
+      if (def.key === 'doublestepback') {
+        const pct = Math.round(def.speed[level - 1] * 100);
+        return `Unleash a ${pinkValue(pct)}% faster and 75% longer stepback.`;
       }
       const duration = def.duration[level - 1];
       return `Become more agile for ${pinkValue(duration)} seconds. Shots released during the ability are more accurate.`;
@@ -6170,19 +6194,9 @@
       // Ball handling speeds up the dribble: moves execute faster as it improves.
       const handleScale = getBallHandlingScale(p);
 
-      // Double-tap K => Step Back: retreat relative to facing, shading toward the ball hand.
+      // Double-tap K => normal step back: retreat relative to facing, shading toward the ball hand.
       if (key === 'k' && isDoubleTap && !keys.i) {
-        p.postUp = false;
-        p.moveType = 'stepback';
-        p.moveDuration = 0.38;
-        p.moveTimer = p.moveDuration;
-        p.moveProgress = 0;
-        const ballSide = p.ballHand === 'R' ? 1 : -1;
-        const sideWeight = 0.28;
-        const dirLen = Math.hypot(-basis.fx + basis.rx * ballSide * sideWeight,
-          -basis.fy + basis.ry * ballSide * sideWeight);
-        p.moveDirX = (-basis.fx + basis.rx * ballSide * sideWeight) / dirLen;
-        p.moveDirY = (-basis.fy + basis.ry * ballSide * sideWeight) / dirLen;
+        startStepbackMove(p);
         return;
       }
 
@@ -6390,6 +6404,31 @@
           }
         }
       }
+    }
+
+    function startStepbackMove(player, { speedBoost = 0, distanceScale = 1, legendaryBump = false } = {}) {
+      if (!player || duel.phase !== 'PLAYING' || duel.subPhase !== 'LIVE'
+        || duel.offenseColor !== player.color || duel.ball.state !== 'HELD'
+        || player.ballPickedUp || player.moveType === 'finish' || player.moveType === 'stepback') return false;
+      const basis = getFacingBasis(player);
+      player.postUp = false;
+      player.moveType = 'stepback';
+      player.moveDuration = 0.38 * distanceScale;
+      player.moveTimer = player.moveDuration;
+      player.moveProgress = 0;
+      player.stepbackSpeedBoost = speedBoost;
+      player.stepbackLegendaryBump = legendaryBump;
+      player.stepbackBumped = false;
+      player.doubleStepbackTrail = speedBoost > 0;
+      const ballSide = player.ballHand === 'R' ? 1 : -1;
+      const sideWeight = 0.28;
+      const dirX = -basis.fx + basis.rx * ballSide * sideWeight;
+      const dirY = -basis.fy + basis.ry * ballSide * sideWeight;
+      const dirLen = Math.hypot(dirX, dirY) || 1;
+      player.moveDirX = dirX / dirLen;
+      player.moveDirY = dirY / dirLen;
+      spendStamina(player, STAMINA_CROSSOVER_COST * (getBadgeLevelFor(player, 'anklebreaker') >= 6 ? 0.8 : 1));
+      return true;
     }
 
     function handleDefenderSpaceTap() {
@@ -7421,15 +7460,15 @@
 
     // A bump shoves the opponent directly away from the bumper. Bulldozer makes
     // it stronger, and can make it free.
-    function applyBump(me, opp, { free = false } = {}) {
+    function applyBump(me, opp, { free = false, forceScale = 1 } = {}) {
       const bulldozer = getBadgeLevelFor(me, 'bulldozer');
       const stanceMult = opp.defStance ? 0.25 : (opp.sprinting ? 1.55 : 1);
       const edge = getStrengthEdge(me, opp);
       const bumpEdge = edge <= 1 ? Math.max(0.25, edge * 0.55) : edge;
       const agility = attributeScale(me, 'agility', 0.65, 1);
-      const pushMult = stanceMult * bumpEdge * agility * (1 + 0.15 * bulldozer);
+      const pushMult = stanceMult * bumpEdge * agility * (1 + 0.15 * bulldozer) * forceScale;
       opp.stunTimer = Math.max(opp.stunTimer || 0,
-        (opp.defStance ? 0.18 : (opp.sprinting ? 0.42 : 0.3)) * bumpEdge);
+        (opp.defStance ? 0.18 : (opp.sprinting ? 0.42 : 0.3)) * bumpEdge * forceScale);
 
       const dx = opp.x - me.x;
       const dy = opp.y - me.y;
@@ -10061,8 +10100,14 @@
               moveVx += me.moveDirX * 225 * agilityScale;
               moveVy += me.moveDirY * 225 * agilityScale;
             } else if (me.moveType === 'stepback') {
-              moveVx = me.moveDirX * 380 * (1 - progress * 0.35) * agilityScale;
-              moveVy = me.moveDirY * 380 * (1 - progress * 0.35) * agilityScale;
+              if (me.stepbackLegendaryBump && !me.stepbackBumped
+                && Math.hypot(me.x - opp.x, me.y - opp.y) <= getBodySeparation(me, opp) + 2) {
+                me.stepbackBumped = true;
+                applyBump(me, opp, { free: true, forceScale: 0.4 });
+              }
+              const stepbackBoost = 1 + (me.stepbackSpeedBoost || 0);
+              moveVx = me.moveDirX * 380 * (1 - progress * 0.35) * agilityScale * stepbackBoost;
+              moveVy = me.moveDirY * 380 * (1 - progress * 0.35) * agilityScale * stepbackBoost;
             } else if (me.moveType === 'spin') {
               me.spinAngle = progress * (me.spinHalfTurn ? Math.PI : Math.PI * 2) * (me.spinSign || 1);
               // The ball switches hands halfway through the full spin.
@@ -10115,6 +10160,9 @@
               if (finishedMove === 'stepback') {
                 moveVx = 0;
                 moveVy = 0;
+                me.stepbackSpeedBoost = 0;
+                me.stepbackLegendaryBump = false;
+                me.doubleStepbackTrail = false;
               }
               if (finishedMove === 'spin') me.spinHalfTurn = false;
               if (finishedMove === 'crossover') me.crossFromHand = null;
@@ -11333,6 +11381,7 @@
       // 4. Render Ball UNDER Players (except when it is airborne or inside the hoop)
       updateBallFireTrail();
       updateRocketTrails();
+      updateDoubleStepbackTrail();
       // Only the local player's stamina ring is shown.
       drawStaminaRing(ctx, duel.players[getMyColor()]);
       const ball = duel.ball;
@@ -11343,6 +11392,7 @@
       }
 
       drawRocketTrails(ctx);
+      drawDoubleStepbackTrail(ctx);
       drawBouncyAura(ctx);
 
       // 5. Draw Both Characters (Perfect circles with body-stat-scaled two-part arms).
@@ -11748,6 +11798,47 @@
     // Rocket Boost: two small exhaust trails at the feet (shoulder width apart),
     // tracked for both players.
     const rocketTrail = { red: { L: [], R: [] }, blue: { L: [], R: [] } };
+    const doubleStepbackTrail = { red: [], blue: [] };
+
+    function updateDoubleStepbackTrail() {
+      const now = performance.now();
+      ['red', 'blue'].forEach((color) => {
+        const player = duel.players[color];
+        const trail = doubleStepbackTrail[color];
+        if (player && player.moveType === 'stepback' && player.doubleStepbackTrail) {
+          trail.push({ x: player.x, y: player.y, at: now });
+          if (trail.length > 36) trail.shift();
+        }
+        while (trail.length && now - trail[0].at > 260) trail.shift();
+      });
+    }
+
+    function drawDoubleStepbackTrail(ctx) {
+      const now = performance.now();
+      ctx.save();
+      ['red', 'blue'].forEach((color) => {
+        const trail = doubleStepbackTrail[color];
+        for (let i = 1; i < trail.length; i++) {
+          const point = trail[i];
+          const age = (now - point.at) / 260;
+          ctx.globalAlpha = Math.max(0, (1 - age) * 0.34);
+          ctx.strokeStyle = '#4ade80';
+          ctx.lineWidth = 2 + (1 - age) * 2.5;
+          ctx.lineCap = 'round';
+          ctx.shadowColor = '#22c55e';
+          ctx.shadowBlur = 7;
+          ctx.beginPath();
+          ctx.moveTo(trail[i - 1].x, trail[i - 1].y);
+          ctx.lineTo(point.x, point.y);
+          ctx.stroke();
+          ctx.fillStyle = '#86efac';
+          ctx.beginPath();
+          ctx.arc(point.x, point.y, 1.5 + (1 - age) * 2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      });
+      ctx.restore();
+    }
 
     function updateRocketTrails() {
       ['red', 'blue'].forEach((color) => {
