@@ -270,6 +270,7 @@
       border-color: #3b82f6;
       background: #3b82f6;
       color: #fff;
+      opacity: 0.5;
     }
     #upgrade-screen .upgrade-buy { background: #3b82f6; color: #fff; }
     .upgrade-cost.is-unaffordable { color: #fb7185; }
@@ -4972,7 +4973,7 @@
 
     let storyRoster = [];
     let storySelectedIndex = 0;
-    let storyWheelAt = 0;
+    let storyWheelDelta = 0;
 
     function getStoryFlag(country) {
       const c = String(country || 'USA').toUpperCase().trim();
@@ -5110,6 +5111,15 @@
       return STORY_UNLOCK_ALL || index <= getStoryProgress();
     }
 
+    function getHighestUnlockedStoryIndex() {
+      let highestUnlocked = 0;
+      for (let i = 0; i < storyRoster.length; i++) {
+        if (!isStoryStageUnlocked(i)) break;
+        highestUnlocked = i;
+      }
+      return highestUnlocked;
+    }
+
     // Stages already beaten (seeded from the progress count).
     function readStoryCleared() {
       let list = [];
@@ -5146,11 +5156,11 @@
     async function openStoryMode() {
       clearHomeError();
       if (!requirePlayerName()) return;
+      storyWheelDelta = 0;
       // Always re-read roster.json on open so edits to it show up without a reload.
       await loadStoryRoster();
       // Open on the highest unlocked stage.
-      const highestUnlocked = Math.max(0, Math.min(storyRoster.length - 1, getStoryProgress()));
-      storySelectedIndex = highestUnlocked;
+      storySelectedIndex = getHighestUnlockedStoryIndex();
       showScreen('story-screen');
       renderStoryScreen();
     }
@@ -12235,10 +12245,16 @@
       const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
       if (Math.abs(delta) < 4) return;
       e.preventDefault();
-      const now = performance.now();
-      if (now - storyWheelAt < 130) return;
-      storyWheelAt = now;
-      storyMove(delta > 0 ? 1 : -1);
+      const normalizedDelta = e.deltaMode === 1 ? delta * 40
+        : (e.deltaMode === 2 ? delta * (document.getElementById('story-track')?.clientHeight || 400) : delta);
+      if (storyWheelDelta && Math.sign(storyWheelDelta) !== Math.sign(normalizedDelta)) storyWheelDelta = 0;
+      storyWheelDelta += normalizedDelta;
+      const steps = Math.trunc(storyWheelDelta / 70);
+      if (!steps) return;
+      storyWheelDelta -= steps * 70;
+      const previousIndex = storySelectedIndex;
+      selectStoryStage(storySelectedIndex + steps);
+      if (storySelectedIndex === previousIndex) storyWheelDelta = 0;
     }, { passive: false });
 
     window.addEventListener('pointerdown', unlockAudio, { once: true });
