@@ -969,7 +969,7 @@
     }
   },
   {
-    "name": "Cedric Coward",
+    "name": "Coward",
     "country": "USA",
     "level": 25,
     "playstyle": "Long Guard",
@@ -1010,6 +1010,186 @@
     ],
     "abilities": {
       "bouncycastle": 3
+    }
+  },
+  {
+    "name": "NAH",
+    "country": "CAN",
+    "level": 26,
+    "playstyle": "2-Way Guard",
+    "heightInches": 77,
+    "wingspanInches": 79,
+    "weightLb": 205,
+    "attributes": {
+      "finishing": 7,
+      "midRange": 11,
+      "threePointer": 11,
+      "ballHandling": 12,
+      "steal": 12,
+      "block": 4,
+      "strength": 3,
+      "speed": 8,
+      "agility": 13,
+      "vertical": 5,
+      "stamina": 9
+    },
+    "tendencies": {
+      "layupDunk": 5,
+      "midThree": 65,
+      "postHandle": 95,
+      "contactFade": 75,
+      "lefty": false,
+      "allow": 3.5
+    },
+    "reward": 580,
+    "badges": [
+      {
+        "name": "deadeye",
+        "level": 2
+      },
+      {
+        "name": "reflexes",
+        "level": 2
+      }
+    ],
+    "abilities": {
+      "hothand": 3
+    }
+  },
+  {
+    "name": "Sarry",
+    "country": "FRA",
+    "level": 27,
+    "playstyle": "Stretch Big",
+    "heightInches": 83,
+    "wingspanInches": 87,
+    "weightLb": 205,
+    "attributes": {
+      "finishing": 13,
+      "midRange": 6,
+      "threePointer": 11,
+      "ballHandling": 7,
+      "steal": 4,
+      "block": 15,
+      "strength": 5,
+      "speed": 6,
+      "agility": 9,
+      "vertical": 9,
+      "stamina": 11
+    },
+    "tendencies": {
+      "layupDunk": 75,
+      "midThree": 80,
+      "postHandle": 70,
+      "contactFade": 50,
+      "lefty": false,
+      "allow": 5
+    },
+    "reward": 630,
+    "badges": [
+      {
+        "name": "deadeye",
+        "level": 1
+      }
+    ],
+    "abilities": {
+      "bouncycastle": 2
+    }
+  },
+  {
+    "name": "Gordon",
+    "country": "USA",
+    "level": 28,
+    "playstyle": "Rim Finisher",
+    "heightInches": 80,
+    "wingspanInches": 82,
+    "weightLb": 235,
+    "attributes": {
+      "finishing": 15,
+      "midRange": 5,
+      "threePointer": 8,
+      "ballHandling": 5,
+      "steal": 5,
+      "block": 6,
+      "strength": 11,
+      "speed": 9,
+      "agility": 6,
+      "vertical": 16,
+      "stamina": 10
+    },
+    "tendencies": {
+      "layupDunk": 95,
+      "midThree": 60,
+      "postHandle": 40,
+      "contactFade": 20,
+      "lefty": false,
+      "allow": 4.5
+    },
+    "reward": 690,
+    "badges": [
+      {
+        "name": "bulldozer",
+        "level": 1
+      },
+      {
+        "name": "acrobat",
+        "level": 3
+      },
+      {
+        "name": "bruiser",
+        "level": 1
+      }
+    ],
+    "abilities": {
+      "bouncycastle": 4
+    }
+  },
+  {
+    "name": "Omen",
+    "country": "USA",
+    "level": 29,
+    "playstyle": "BOSS",
+    "heightInches": 79,
+    "wingspanInches": 82,
+    "weightLb": 200,
+    "attributes": {
+      "finishing": 14,
+      "midRange": 7,
+      "threePointer": 2,
+      "ballHandling": 15,
+      "steal": 13,
+      "block": 9,
+      "strength": 8,
+      "speed": 17,
+      "agility": 16,
+      "vertical": 17,
+      "stamina": 15
+    },
+    "tendencies": {
+      "layupDunk": 85,
+      "midThree": 20,
+      "postHandle": 85,
+      "contactFade": 30,
+      "lefty": false,
+      "allow": 3.5
+    },
+    "reward": 750,
+    "badges": [
+      {
+        "name": "bulldozer",
+        "level": 1
+      },
+      {
+        "name": "reflexes",
+        "level": 2
+      },
+      {
+        "name": "acrobat",
+        "level": 5
+      }
+    ],
+    "abilities": {
+      "bouncycastle": 5
     }
   }
 ]

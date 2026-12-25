@@ -763,6 +763,11 @@
             </button>
           </div>
 
+          <div class="mt-3 flex items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-950/80 p-2" aria-label="Player builds">
+            <div class="px-2 text-[9px] font-black uppercase tracking-[0.2em] text-zinc-500">Build</div>
+            <div id="player-build-selector" class="grid flex-1 grid-cols-3 gap-1"></div>
+          </div>
+
           <div class="mt-4 grid grid-cols-4 gap-1 rounded-xl border border-zinc-800 bg-zinc-950/80 p-1" role="tablist" aria-label="Player upgrades">
             <button
               id="upgrade-tab-body"
@@ -917,6 +922,17 @@
                   Set
                 </button>
               </div>
+            </div>
+
+            <div class="flex items-center justify-between rounded-2xl border border-zinc-800 bg-zinc-950/70 px-3.5 py-3">
+              <div>
+                <div class="text-[10px] font-black uppercase tracking-widest text-zinc-500">Lefty</div>
+                <div class="mt-1 text-[9px] font-bold text-zinc-600">Shoots and contests left-handed</div>
+              </div>
+              <button id="player-lefty-toggle" type="button" onclick="toggleLeftyBuild()" role="switch" aria-checked="false"
+                class="relative h-7 w-12 rounded-full border border-zinc-700 bg-zinc-800 transition" aria-label="Lefty">
+                <span class="absolute left-1 top-1 h-5 w-5 rounded-full bg-zinc-400 transition"></span>
+              </button>
             </div>
           </div>
 
@@ -1272,6 +1288,7 @@
       browserId: 'hoopduels_browser_id_v1',
       vcBalance: 'hoopduels_vc_balance_v1',
       playerName: 'hoopduels_player_name_v1',
+      playerBuilds: 'hoopduels_player_builds_v1',
       playerAttributes: 'hoopduels_player_attributes_v1',
       playerUpgrades: 'hoopduels_player_upgrades_v1',
       activeSession: 'hoopduels_active_session_v1',
@@ -1311,7 +1328,7 @@
     // While signed in, player progress lives on the account instead of
     // localStorage (auth session and tab-lock keys stay local).
     const CLOUD_SYNC_KEYS = new Set([
-      STORAGE_KEYS.vcBalance, STORAGE_KEYS.playerName, STORAGE_KEYS.playerAttributes,
+      STORAGE_KEYS.vcBalance, STORAGE_KEYS.playerName, STORAGE_KEYS.playerBuilds, STORAGE_KEYS.playerAttributes,
       STORAGE_KEYS.playerUpgrades, STORAGE_KEYS.playerBadges, STORAGE_KEYS.equippedBadges,
       STORAGE_KEYS.packs, STORAGE_KEYS.playerAbilities, STORAGE_KEYS.equippedAbilities,
       STORAGE_KEYS.storyProgress, STORAGE_KEYS.storyCleared, STORAGE_KEYS.controls
@@ -1319,6 +1336,70 @@
     let cloudStore = null;      // key -> raw string while signed in
     let authUser = null;       // { id, username, displayName }
     let cloudSaveTimer = null;
+
+    const PLAYER_BUILD_COUNT = 3;
+
+    function parseStoredObject(key, fallback) {
+      try {
+        const raw = readStorage(key);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') return parsed;
+        }
+      } catch (_) {}
+      return fallback;
+    }
+
+    function makeDefaultPlayerBuild() {
+      return { attributes: null, upgrades: null, equippedBadges: [], equippedAbilities: [], lefty: false };
+    }
+
+    function readPlayerBuildState() {
+      const raw = readStorage(STORAGE_KEYS.playerBuilds);
+      let parsed = null;
+      try { if (raw) parsed = JSON.parse(raw); } catch (_) {}
+      const hasSavedBuilds = parsed && typeof parsed === 'object' && Array.isArray(parsed.builds);
+      const legacyBuild = makeDefaultPlayerBuild();
+      if (!hasSavedBuilds) {
+        legacyBuild.attributes = parseStoredObject(STORAGE_KEYS.playerAttributes, null);
+        legacyBuild.upgrades = parseStoredObject(STORAGE_KEYS.playerUpgrades, null);
+        legacyBuild.equippedBadges = parseStoredObject(STORAGE_KEYS.equippedBadges, []);
+        legacyBuild.equippedAbilities = parseStoredObject(STORAGE_KEYS.equippedAbilities, []);
+      }
+      const builds = Array.from({ length: PLAYER_BUILD_COUNT }, (_, i) => {
+        const source = hasSavedBuilds && parsed.builds[i] && typeof parsed.builds[i] === 'object'
+          ? parsed.builds[i]
+          : (i === 0 ? legacyBuild : makeDefaultPlayerBuild());
+        return {
+          attributes: source.attributes && typeof source.attributes === 'object' ? source.attributes : null,
+          upgrades: source.upgrades && typeof source.upgrades === 'object' ? source.upgrades : null,
+          equippedBadges: Array.isArray(source.equippedBadges) ? source.equippedBadges : [],
+          equippedAbilities: Array.isArray(source.equippedAbilities) ? source.equippedAbilities : [],
+          lefty: source.lefty === true
+        };
+      });
+      const activeBuild = Math.max(0, Math.min(PLAYER_BUILD_COUNT - 1, Math.floor(Number(parsed && parsed.activeBuild) || 0)));
+      const state = { activeBuild, builds };
+      if (!hasSavedBuilds || !raw) writeStorage(STORAGE_KEYS.playerBuilds, JSON.stringify(state));
+      return state;
+    }
+
+    function writePlayerBuildState(state) {
+      writeStorage(STORAGE_KEYS.playerBuilds, JSON.stringify(state));
+      broadcastTabMessage({ type: 'player_builds_updated' });
+    }
+
+    function getActivePlayerBuild() {
+      const state = readPlayerBuildState();
+      return state.builds[state.activeBuild];
+    }
+
+    function writeActivePlayerBuildField(field, value) {
+      const state = readPlayerBuildState();
+      state.builds[state.activeBuild][field] = value;
+      writePlayerBuildState(state);
+      return value;
+    }
 
     function readLocalRaw(key) {
       try {
@@ -1578,17 +1659,12 @@
     }
 
     function readPlayerAttributes() {
-      let parsed = null;
-      try {
-        const raw = readStorage(STORAGE_KEYS.playerAttributes);
-        if (raw) parsed = JSON.parse(raw);
-      } catch (_) {}
-      return normalizePlayerAttributes(parsed);
+      return normalizePlayerAttributes(getActivePlayerBuild().attributes);
     }
 
     function writePlayerAttributes(attributes) {
       const normalized = normalizePlayerAttributes(attributes);
-      writeStorage(STORAGE_KEYS.playerAttributes, JSON.stringify(normalized));
+      writeActivePlayerBuildField('attributes', normalized);
       broadcastTabMessage({ type: 'attributes_updated', attributes: normalized });
       return normalized;
     }
@@ -1976,12 +2052,7 @@
     }
 
     function readEquippedBadges() {
-      let parsed = null;
-      try {
-        const raw = readStorage(STORAGE_KEYS.equippedBadges);
-        if (raw) parsed = JSON.parse(raw);
-      } catch (_) {}
-      const list = Array.isArray(parsed) ? parsed : [];
+      const list = getActivePlayerBuild().equippedBadges;
       return Array.from({ length: EQUIP_SLOT_COUNT }, (_, i) => (
         BADGE_DEFS.some((def) => def.key === list[i]) ? list[i] : null
       ));
@@ -1991,7 +2062,7 @@
       const normalized = Array.from({ length: EQUIP_SLOT_COUNT }, (_, i) => (
         list && BADGE_DEFS.some((def) => def.key === list[i]) ? list[i] : null
       ));
-      writeStorage(STORAGE_KEYS.equippedBadges, JSON.stringify(normalized));
+      writeActivePlayerBuildField('equippedBadges', normalized);
       return normalized;
     }
 
@@ -3693,12 +3764,7 @@
     }
 
     function readEquippedAbilities() {
-      let parsed = null;
-      try {
-        const raw = readStorage(STORAGE_KEYS.equippedAbilities);
-        if (raw) parsed = JSON.parse(raw);
-      } catch (_) {}
-      const list = Array.isArray(parsed) ? parsed : [];
+      const list = getActivePlayerBuild().equippedAbilities;
       return Array.from({ length: ABILITY_SLOT_COUNT }, (_, i) => (
         ABILITY_DEFS.some((def) => def.key === list[i]) ? list[i] : null
       ));
@@ -3708,7 +3774,7 @@
       const normalized = Array.from({ length: ABILITY_SLOT_COUNT }, (_, i) => (
         list && ABILITY_DEFS.some((def) => def.key === list[i]) ? list[i] : null
       ));
-      writeStorage(STORAGE_KEYS.equippedAbilities, JSON.stringify(normalized));
+      writeActivePlayerBuildField('equippedAbilities', normalized);
       return normalized;
     }
 
@@ -3893,6 +3959,7 @@
     function renderUpgradeMenu() {
       const attributes = readPlayerAttributes();
       const balance = getVcBalance();
+      renderPlayerBuildControls();
 
       const heightValue = document.getElementById('attr-height-value');
       if (heightValue) heightValue.textContent = formatFeetInches(attributes.height);
@@ -3914,6 +3981,51 @@
       renderAttributeUpgrades();
       renderBadgesPanel();
       renderAbilitiesPanel();
+    }
+
+    function renderPlayerBuildControls() {
+      const state = readPlayerBuildState();
+      const selector = document.getElementById('player-build-selector');
+      if (selector) {
+        selector.innerHTML = state.builds.map((_, index) => {
+          const active = index === state.activeBuild;
+          return `<button type="button" onclick="setActivePlayerBuild(${index})" aria-pressed="${active}"
+            class="h-[29px] w-[29px] justify-self-center rounded-lg border p-0 text-[10px] font-black transition ${active ? 'border-white bg-white text-zinc-950' : 'border-zinc-800 bg-zinc-900 text-zinc-500 hover:border-zinc-600 hover:text-white'}">${index + 1}</button>`;
+        }).join('');
+      }
+      const toggle = document.getElementById('player-lefty-toggle');
+      if (toggle) {
+        const lefty = Boolean(state.builds[state.activeBuild].lefty);
+        toggle.setAttribute('aria-checked', String(lefty));
+        toggle.classList.toggle('bg-blue-600', lefty);
+        toggle.classList.toggle('border-blue-400', lefty);
+        toggle.classList.toggle('bg-zinc-800', !lefty);
+        toggle.classList.toggle('border-zinc-700', !lefty);
+        const thumb = toggle.querySelector('span');
+        if (thumb) {
+          thumb.classList.toggle('translate-x-5', lefty);
+          thumb.classList.add('left-1', 'bg-white');
+          thumb.classList.remove('bg-zinc-400');
+        }
+      }
+    }
+
+    function setActivePlayerBuild(index) {
+      if (!Number.isInteger(index) || index < 0 || index >= PLAYER_BUILD_COUNT) return;
+      const state = readPlayerBuildState();
+      if (state.activeBuild === index) return;
+      state.activeBuild = index;
+      writePlayerBuildState(state);
+      Object.keys(upgradeDrafts).forEach((key) => { upgradeDrafts[key] = null; });
+      renderUpgradeMenu();
+    }
+
+    function toggleLeftyBuild() {
+      const state = readPlayerBuildState();
+      const build = state.builds[state.activeBuild];
+      build.lefty = !build.lefty;
+      writePlayerBuildState(state);
+      renderPlayerBuildControls();
     }
 
     function purchasePlayerAttribute(kind, rawValue) {
@@ -3980,17 +4092,12 @@
     }
 
     function readAttributeUpgrades() {
-      let parsed = null;
-      try {
-        const raw = readStorage(STORAGE_KEYS.playerUpgrades);
-        if (raw) parsed = JSON.parse(raw);
-      } catch (_) {}
-      return normalizeAttributeUpgradeLevels(parsed);
+      return normalizeAttributeUpgradeLevels(getActivePlayerBuild().upgrades);
     }
 
     function writeAttributeUpgrades(levels) {
       const normalized = normalizeAttributeUpgradeLevels(levels);
-      writeStorage(STORAGE_KEYS.playerUpgrades, JSON.stringify(normalized));
+      writeActivePlayerBuildField('upgrades', normalized);
       broadcastTabMessage({ type: 'player_upgrades_updated', upgrades: normalized });
       return normalized;
     }
@@ -4269,12 +4376,16 @@
           renderUpgradeMenu();
         } else if (data.type === 'player_upgrades_updated') {
           renderUpgradeMenu();
+        } else if (data.type === 'player_builds_updated') {
+          renderUpgradeMenu();
         }
       };
     }
 
     window.addEventListener('storage', (e) => {
-      if (e.key === STORAGE_KEYS.vcBalance) {
+      if (e.key === STORAGE_KEYS.playerBuilds) {
+        renderUpgradeMenu();
+      } else if (e.key === STORAGE_KEYS.vcBalance) {
         renderVcBalance();
       } else if (e.key === STORAGE_KEYS.playerName) {
         initPlayerNameInput();
@@ -5628,6 +5739,9 @@
         }
         if (Number.isFinite(payload.stamina)) p.stamina = payload.stamina;
         if (payload.body && typeof payload.body === 'object') p.bodyProfile = payload.body;
+        if (typeof payload.lefty === 'boolean') {
+          p.tendencies = { ...normalizePlayerTendencies(p.tendencies), lefty: payload.lefty };
+        }
         p.targetFacing = payload.facing;
         p.targetJumpZ = payload.jumpZ || 0;
         p.ballHand = payload.ballHand;
@@ -7111,8 +7225,10 @@
     // opponent's arrive through player_sync).
     function applyPlayerAttributeProfiles() {
       const mine = getLocalAttributeLevels();
-      duel.players[getMyColor()].attributeLevels = mine;
-      duel.players[getMyColor()].bodyProfile = readPlayerAttributes();
+      const localPlayer = duel.players[getMyColor()];
+      localPlayer.attributeLevels = mine;
+      localPlayer.bodyProfile = readPlayerAttributes();
+      localPlayer.tendencies = { ...normalizePlayerTendencies(localPlayer.tendencies), lefty: Boolean(getActivePlayerBuild().lefty) };
       const opp = duel.players[getOppColor()];
       if (duel.isBotMatch) {
         const stage = duel.storyOpponent;
@@ -10729,6 +10845,7 @@
             attributes: me.attributeLevels || null,
             stamina: Number.isFinite(me.stamina) ? Math.round(me.stamina) : null,
             body: me.bodyProfile || null,
+            lefty: isLefty(me),
             x: Math.round(me.x * 10) / 10,
             y: Math.round(me.y * 10) / 10,
             facing: Math.round(me.facing * 100) / 100,
@@ -11520,13 +11637,9 @@
 
     // Cached read of the local player's body build (used by both visuals and gameplay).
     function getLocalBodyAttributes() {
-      const raw = readStorage(STORAGE_KEYS.playerAttributes) || '';
+      const attributes = readPlayerAttributes();
+      const raw = JSON.stringify(attributes);
       if (raw === bodyAttributesCache.raw) return bodyAttributesCache.attributes;
-      let parsed = null;
-      try {
-        if (raw) parsed = JSON.parse(raw);
-      } catch (_) {}
-      const attributes = normalizePlayerAttributes(parsed);
       bodyAttributesCache.raw = raw;
       bodyAttributesCache.attributes = attributes;
       return attributes;
@@ -11549,7 +11662,7 @@
     }
 
     function getLocalBodyVisualProfile() {
-      const raw = readStorage(STORAGE_KEYS.playerAttributes) || '';
+      const raw = JSON.stringify(readPlayerAttributes());
       if (raw === bodyVisualProfileCache.raw) return bodyVisualProfileCache.profile;
       const profile = computeBodyVisualProfile(getLocalBodyAttributes());
       bodyVisualProfileCache.raw = raw;
