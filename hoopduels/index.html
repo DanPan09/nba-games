@@ -4618,7 +4618,6 @@
       tutorialSprintSeconds: 0,
       tutorialStageChanging: false,
       tutorialBotShotDelay: 0,
-      tutorialBlockQueued: false,
       sandboxMenuVisible: false,
       sandboxSettings: { botEnabled: false, mirrorBot: false, defense: false, infiniteStamina: false, autoReset: false },
       sandboxBotBuild: null,
@@ -5588,7 +5587,7 @@
         `Double-tap ${post} to step back. The move retreats relative to the way your player is facing.`,
         `The bot is posting up. Hold ${defPost} and move into its body to take a defensive stance and resist the backdown.`,
         `Move close to the stationary ball handler, then tap ${defSpace} once to swipe for a steal.`,
-        `Wait for the bot to start its shot. Double-tap ${defSpace} when the ball is about to leave its hands or has just been released.`,
+        `Double-tap ${defSpace} to jump toward the ball at any time. The block only connects after the shooter releases it, so time your jump to reach the ball then.`,
         `Hold ${sprint} while moving for a few seconds. Watch the stamina ring fall: low stamina slows your movement and lowers your jumps.`
       ][index] || '';
     }
@@ -5600,7 +5599,6 @@
       duel.tutorialSprintSeconds = 0;
       duel.tutorialStageChanging = false;
       duel.tutorialBotShotDelay = 0;
-      duel.tutorialBlockQueued = false;
       const stage = duel.tutorialStage;
       const botEnabled = stage >= 3 && stage <= 11;
       const defense = stage >= 9 && stage <= 11;
@@ -5654,7 +5652,7 @@
         'Perform the stepback.',
         'Hold stance while the bot backs into you.',
         duel.tutorialActions.steal ? 'Steal successful. Press Next when you are ready.' : 'Swipe at the stationary ball. A successful steal is required.',
-        duel.tutorialActions.block ? 'Block successful. Press Next when you are ready.' : 'Double-tap block during the shot window. A successful block is required.',
+        duel.tutorialActions.block ? 'Block successful. Press Next when you are ready.' : 'You can jump at any time. The block can only connect after release.',
         duel.tutorialActions.complete ? 'Stamina dropped. Press Finish when you are ready.' : `Sprint to drain stamina (${duel.tutorialSprintSeconds.toFixed(1)} / 2.0 sec).`
       ];
       if (status) status.textContent = statusByStage[duel.tutorialStage] || '';
@@ -5721,10 +5719,6 @@
           duel.tutorialActions.complete = true;
           updateTutorialGuide();
         } else updateTutorialGuide();
-      }
-      if (duel.tutorialStage === 11 && duel.tutorialBlockQueued && isBlockAttemptWindowOpen()) {
-        duel.tutorialBlockQueued = false;
-        triggerBlockJumpFor(player);
       }
     }
 
@@ -7081,13 +7075,6 @@
 
     function handleDefenderSpaceTap() {
       if (duel.phase !== 'PLAYING' || isMyOffense()) return;
-      const shotInFlight = duel.ball.state === 'SHOT' && !duel.ball.shotResolved;
-      const canBlock = duel.subPhase === 'LIVE'
-        || duel.subPhase === 'SHOOTING'
-        || duel.subPhase === 'FINISH'
-        || shotInFlight;
-      if (!canBlock) return;
-
       const canSwipe = duel.subPhase === 'LIVE' && duel.ball.state === 'HELD';
       const now = performance.now();
       const isDouble = (now - duel.lastTapTime.space) <= DOUBLE_TAP_MS;
@@ -7168,14 +7155,6 @@
 
     function triggerBlockJumpFor(me) {
       if (duel.phase !== 'PLAYING' || duel.offenseColor === me.color) return;
-      if (!isBlockAttemptWindowOpen()) {
-        if (duel.isTutorial && duel.tutorialStage === 11 && me.color === 'red'
-          && duel.offenseColor === 'blue'
-          && ((duel.subPhase === 'LIVE' && duel.ball.state === 'HELD') || duel.subPhase === 'SHOOTING')) {
-          duel.tutorialBlockQueued = true;
-        }
-        return;
-      }
       if (me.blockCooldown > 0) return;
       // No consecutive jumps: you must be back on the floor (and past a short
       // landing cooldown) before you can jump again.
@@ -10013,7 +9992,11 @@
       const closeness = Math.max(0, Math.min(1, 1 - rimDist / 380));
       // Far outside the three-point line, don't crowd the attacker.
       const lineCushion = Math.min(90, Math.max(0, rimDist - THREE_ARC_RADIUS) * 0.3);
-      return Math.max(8, allowFt * 16 * (1 - 0.55 * closeness) + lineCushion);
+      const normalDistance = Math.max(8, allowFt * 16 * (1 - 0.55 * closeness) + lineCushion);
+      if (rimDist <= 230 && bot) {
+        return Math.min(normalDistance, Math.max(8, getBodySeparation(human, bot) - 2));
+      }
+      return normalDistance;
     }
 
     function updateBotAI(dt) {
@@ -10449,16 +10432,15 @@
       // 3. Bot on Defense
       keys.space = false;
 
-      // Active shot, finish, or early released flight: react slowly and occasionally miss
-      // the block window to keep the practice defender beatable.
+      // Active shot, finish, or early released flight: hold against pump fakes, then
+      // commit as soon as the shooter is airborne. Jump early only at the last moment.
       if (duel.subPhase === 'SHOOTING' || duel.subPhase === 'FINISH' || shotInFlight) {
-        if (!ai.contestShotSeen) {
-          ai.contestShotSeen = true;
-          ai.contestDelay = (duel.subPhase === 'FINISH' || duel.ball.arcMode === 'LAYUP' || duel.ball.arcMode === 'DUNK')
-            ? 0.1 + Math.random() * 0.14
-            : 0.38 + Math.random() * 0.32;
-        }
-        if (ai.contestDelay > 0) ai.contestDelay = Math.max(0, ai.contestDelay - dt);
+        const shooterAirborne = (human.jumpZ || 0) > 4 || human.finishState === 'AIR';
+        const meterSpeed = Math.max(0.1, Number(duel.shotMeter.speed) || 1);
+        const timeUntilRelease = duel.subPhase === 'SHOOTING' && duel.shotMeter.active
+          ? Math.max(0, (1 - duel.shotMeter.progress) / meterSpeed)
+          : Infinity;
+        const urgentEarlyBlock = !shooterAirborne && timeUntilRelease <= 0.15;
 
         steerBotKeys(bot, keys, ball.x, ball.y, true, false, 6);
         keys.k = false;
@@ -10466,14 +10448,9 @@
         const distToBall = Math.hypot(ball.x - bot.x, ball.y - bot.y);
         // Never goaltend: descending airballs are still legal to block, while
         // shots tracking toward the rim are left alone after the apex.
-        if (ai.contestDelay <= 0 && distToBall <= 100 && bot.blockCooldown <= 0
+        if ((shooterAirborne || urgentEarlyBlock) && distToBall <= 100 && bot.blockCooldown <= 0
           && (!isShotDescending(ball) || isShotAirball(ball))) {
-          if (Math.random() < 0.45) {
-            triggerBlockJumpFor(bot);
-          } else {
-            // Commit late or hesitate instead of contesting every single attempt.
-            bot.blockCooldown = 0.5;
-          }
+          triggerBlockJumpFor(bot);
         }
         return;
       }
@@ -10520,6 +10497,9 @@
       const leadDepth = Math.min(70, rimSpeed * interceptTime * 0.5 * leadFactor);
       const guardDist = getBotGuardDistance(human, bot);
       let guardToward = Math.min(guardDist + leadDepth, Math.max(0, hLen - 30));
+      if (hLen <= 230) {
+        guardToward = Math.min(guardToward, Math.max(8, getBodySeparation(human, bot) - 2));
+      }
       if (human.postUp) {
         // Walk into the normal guard distance, but don't step farther away from
         // the attacker just because they entered a post-up.
@@ -11046,7 +11026,8 @@
           // ignoring the defender's body pressure.
           const intoSpeed = (me.vx * -bodyDx + me.vy * -bodyDy) / (bodyDist || 1);
           if (intoSpeed > 0) {
-            const contactResistance = opp.defStance ? 0.68 : 0.4;
+            const closeRimDrive = Math.hypot(me.x - HOOP_X, me.y - HOOP_Y) <= 200;
+            const contactResistance = opp.defStance ? 0.68 : (closeRimDrive ? 0.58 : 0.4);
             const slow = Math.max(0.2, Math.min(0.9, contactResistance * getStrengthEdge(opp, me)));
             me.vx += (bodyDx / bodyDist) * intoSpeed * slow;
             me.vy += (bodyDy / bodyDist) * intoSpeed * slow;
