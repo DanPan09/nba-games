@@ -4596,7 +4596,6 @@
     const DEF_BLOCK_DURATION = 0.62;            // How long the block contest stays active
     const DEF_BLOCK_COOLDOWN = 0.85;            // Time between block jumps
     const DEF_BLOCK_JUMP_VZ = 165;              // Upward launch speed of the block jump
-    const DEF_BLOCK_LUNGE = 145;                // Air speed of the block jump toward the ball
     const DEF_BLOCKABLE_PROGRESS = 0.9;          // Allow a late block until the ball is near the rim
     const BLOCK_DEAD_BALL_MS = 900;              // Show the block/miss bounce before checking the ball
     const SHOT_CLOCK_SECONDS = 10;
@@ -4776,6 +4775,8 @@
         shotPoints: 2,
         shotMade: false,
         shotResolved: false,
+        posterDunk: false,
+        posterContact: false,
         shooterColor: 'red',
         startZ: 20,
         arcMode: null,       // 'JUMPER' | 'LAYUP' | 'DUNK'
@@ -5873,7 +5874,8 @@
       bot.attributeLevels = { ...duel.sandboxBotBuild.upgrades };
       bot.bodyProfile = normalizePlayerAttributes(duel.sandboxBotBuild.attributes);
       bot.tendencies = normalizePlayerTendencies({});
-      bot.badgeLevels = null; bot.abilityLevels = null;
+      // Temporary sandbox test grant for Acrobat dunk variants (Hall-of-Fame).
+      bot.badgeLevels = { acrobat: 5 }; bot.abilityLevels = null;
       bot.ability = { key: null, level: 0, readyAt: 0, activeUntil: 0 };
       const human = duel.players.red;
       if (duel.sandboxSettings.mirrorBot) {
@@ -6292,6 +6294,10 @@
         p.finishKind = payload.finishKind || null;
         p.dunkStyle = payload.dunkStyle || null;
         p.finishDur = payload.finishDur || 0.7;
+        p.finishRiseU = payload.finishRiseU || 0.5;
+        p.posterDunk = Boolean(payload.posterDunk);
+        p.posterContact = Boolean(payload.posterContact);
+        p.posterContactT = Number(payload.posterContactT) || 0;
         p.targetFinishT = payload.finishT || 0;
         p.floaterShot = Boolean(payload.floaterShot);
       });
@@ -6590,13 +6596,21 @@
       player.stunTimer = 0;
       player.finishState = null;      // null | 'DRIVE' | 'AIR'
       player.finishKind = null;       // 'LAYUP' | 'DUNK'
-      player.dunkStyle = null;        // null | 'TWO_HAND' | 'ONE_HAND'
+      player.dunkStyle = null;        // null | 'TWO_HAND' | 'ONE_HAND' | 'COCKBACK'
       player.finishT = 0;
       player.targetFinishT = 0;
       player.finishDur = 0.7;
       player.finishReleased = false;
       player.finishMomentumX = 0;
       player.finishMomentumY = 0;
+      player.finishContactResolved = false;
+      player.finishEntrySpeed = 0;
+      player.finishRiseU = 0.5;
+      player.posterDunk = false;
+      player.posterContact = false;
+      player.posterContactT = 0;
+      player.finishDunkFacingStart = 0;
+      player.finishDunkFacingEnd = 0;
       player.hookShot = false;
       player.floaterShot = false;
       player.floaterJumpDelay = 0;
@@ -7182,13 +7196,7 @@
       // landing cooldown) before you can jump again.
       if ((me.jumpZ || 0) > 0.5 || (me.jumpVz || 0) > 0 || (me.jumpCooldown || 0) > 0) return;
 
-      const b = duel.ball;
-      const dx = b.x - me.x;
-      const dy = b.y - me.y;
-      const len = Math.hypot(dx, dy) || 1;
-
-      // Block rating: weaker contests jump out slower and lunge less. Vertical
-      // rating adds or removes jump height on top of that, and fatigue lowers it.
+      // Block and vertical ratings affect jump height; fatigue lowers it.
       const blockScale = attributeScale(me, 'block', 0.8, 1);
       const jumpScale = blockScale * getVerticalJumpScale(me) * getFatigueScale(me)
         * getJumpBoostMultiplier(me);
@@ -7197,8 +7205,10 @@
 
       me.jumpZ = Math.max(me.jumpZ || 0, 1);
       me.jumpVz = DEF_BLOCK_JUMP_VZ * jumpScale;
-      me.airVx = (dx / len) * DEF_BLOCK_LUNGE * blockScale;
-      me.airVy = (dy / len) * DEF_BLOCK_LUNGE * blockScale;
+      // A block jump is vertical when planted and carries only the movement the
+      // defender already had at takeoff. The ball does not pull the jumper forward.
+      me.airVx = me.vx || 0;
+      me.airVy = me.vy || 0;
       me.blockTimer = DEF_BLOCK_DURATION;
       me.blockCooldown = DEF_BLOCK_COOLDOWN;
       me.blockConsumed = false;
@@ -7926,6 +7936,10 @@
       return factor;
     }
 
+    function getMaxDunkDistance(shooter) {
+      return DUNK_MAX_DIST + (getDunkChanceFactor(shooter) >= 1.5 ? 40 : 0);
+    }
+
     // Required opening (0-1) for a dunk at a given layupDunk tendency.
     function getDunkOpennessThreshold(dunkTend) {
       const t = Math.max(0, Math.min(100, Number(dunkTend) || 0));
@@ -7945,7 +7959,7 @@
       // the layupDunk tendency only biases the choice between dunk and layup.
       const capability = getDunkChanceFactor(shooter);
       if (capability <= 0) return false;
-      const maxDunkDist = capability >= 1.5 ? DUNK_MAX_DIST + 20 : DUNK_MAX_DIST;
+      const maxDunkDist = getMaxDunkDistance(shooter);
       if (distToHoop > maxDunkDist) return false;
       // The bot saves dunks for point-blank finishes unless it is a dominant
       // rim-runner, who dunks from anywhere in range.
@@ -7958,9 +7972,17 @@
       const context = (sprinting && isDefenderBlownBy(shooter, defender))
         ? Math.min(1, capability)
         : Math.min(1, getDunkOpenness(shooter, defender) * capability);
-      // Acrobat turns more of these into posters (still bounded by layupDunk).
-      const posterBoost = 0.03 * getBadgeLevelFor(shooter, 'acrobat');
-      return context + posterBoost >= getDunkOpennessThreshold(dunkTend);
+      return context >= getDunkOpennessThreshold(dunkTend);
+    }
+
+    function chooseDunkStyle(player, distToHoop) {
+      const acrobat = getBadgeLevelFor(player, 'acrobat');
+      if (acrobat < 3) return 'TWO_HAND';
+      const entrySpeed = Math.hypot(player.vx || 0, player.vy || 0);
+      const cockbackPossible = acrobat >= 5 && entrySpeed >= SPRINT_SPEED * 0.28
+        && distToHoop >= 105 && !isUnderOrBehindBackboard(player.x, player.y);
+      if (cockbackPossible && Math.random() < 0.28) return 'COCKBACK';
+      return Math.random() < 0.38 ? 'ONE_HAND' : 'TWO_HAND';
     }
 
     // Compute instantaneous contest intensity [0..1] from defender distance, positioning,
@@ -8162,6 +8184,7 @@
       }
 
       const def = duel.players[getOppColor()];
+      const distToDef = Math.hypot(p.x - def.x, p.y - def.y);
       const contest = computeShotContest(p, def);
       const distPenalty = Math.max(0, Math.min(1, (dist - 110) / (FORCED_DUNK_MAX_DIST - 110)));
       const makeChance = Math.max(0.08, Math.min(0.95, 0.94 - distPenalty * 0.45 - contest * 0.6));
@@ -8169,8 +8192,11 @@
 
       p.forcedDunk = true;
       p.finishKind = 'DUNK';
-      p.dunkStyle = Math.random() < 0.7 ? 'TWO_HAND' : 'ONE_HAND';
-      p.ballHand = p.x < HOOP_X ? 'L' : 'R';
+      p.dunkStyle = chooseDunkStyle(p, dist);
+      p.posterDunk = distToDef <= getBodySeparation(p, def) + 30 && !isDefenderBlownBy(p, def);
+      p.posterContact = false;
+      p.posterContactT = 0;
+      p.ballHand = isLefty(p) ? 'L' : 'R';
       p.jumpZ = 0;
       p.jumpVz = 0;
       beginFinishRelease(p, made);
@@ -8224,6 +8250,11 @@
     function startShotAttemptFor(p, def, keys) {
       if (duel.phase !== 'PLAYING' || duel.subPhase !== 'LIVE' || duel.offenseColor !== p.color) return;
       if (duel.ball.state !== 'HELD') return;
+      p.posterDunk = false;
+      p.posterContact = false;
+      p.posterContactT = 0;
+      duel.ball.posterDunk = false;
+      duel.ball.posterContact = false;
       if (!duel.isSandbox && (duel.shotClockRemaining <= 0 || duel.shotClockExpired
         || (duel.shotClockDeadline > 0 && Date.now() >= duel.shotClockDeadline))) {
         triggerTurnover(p.color, 'SHOT_CLOCK');
@@ -8385,25 +8416,19 @@
           duel.shotMeter.active = false;
           duel.shotMeter.visible = false;
           p.finishKind = 'DUNK';
-          p.dunkStyle = Math.random() < 0.7 ? 'TWO_HAND' : 'ONE_HAND';
+          p.dunkStyle = chooseDunkStyle(p, distToHoop);
+          p.posterDunk = distToDef <= getBodySeparation(p, def) + 30 && !isDefenderBlownBy(p, def);
+          p.posterContact = false;
+          p.posterContactT = 0;
           p.moveType = null;
-          // Same near-side hand rule as layups: left of the rim finishes left-handed.
-          p.ballHand = p.x < HOOP_X ? 'L' : 'R';
+          p.ballHand = isLefty(p) ? 'L' : 'R';
           p.jumpZ = 0;
           p.jumpVz = 0;
-          // An open dunk is automatic; a dunk forced through a tight contest can
-          // rim out.
-          const dunkOpen = getDunkOpenness(p, def);
-          // Contact matters: if the defender isn't actually contesting (no jump,
-          // no stance), a hard dunk is barely penalized.
-          const activelyContesting = (def.blockTimer || 0) > 0
-            || (def.jumpZ || 0) > 4 || def.defStance;
-          const dunkMake = activelyContesting
-            ? Math.max(0.35, Math.min(0.95, 0.45 + dunkOpen * 0.5))
-            : Math.max(0.8, Math.min(0.99, 0.85 + dunkOpen * 0.14));
+          // A dunk goes in unless the finish path is blocked by the backboard or
+          // the defender successfully blocks the ball in flight.
           const boardBlockedDunk = isUnderOrBehindBackboard(p.x, p.y);
           if (boardBlockedDunk) duel.fx.glass = 0.22;
-          beginFinishRelease(p, boardBlockedDunk ? false : Math.random() < dunkMake);
+          beginFinishRelease(p, !boardBlockedDunk);
           return;
         }
 
@@ -8426,8 +8451,8 @@
         p.finishReleased = false;
         p.finishT = 0;
         p.moveType = 'finish';
-        p.moveDuration = 0.5;
-        p.moveTimer = 0.5;
+        p.moveDuration = 0.62;
+        p.moveTimer = 0.62;
         p.moveProgress = 0;
         // Left-side layups use the left hand, right-side layups use the right hand.
         p.ballHand = p.x < HOOP_X ? 'L' : 'R';
@@ -8571,7 +8596,19 @@
         && p.y < HOOP_Y + 30;
       duel.shotMeter.shotLabel = p.reverseLayup ? 'REVERSE LAYUP' : kind;
       // Bouncy Castle boosts this jump too; capture it before consuming.
-      p.finishJumpBoost = getJumpBoostMultiplier(p);
+      p.finishEntrySpeed = Math.max(0, Math.min(1,
+        Math.hypot(p.vx || 0, p.vy || 0) / (SPRINT_SPEED * 0.9)));
+      p.finishRiseU = 0.56 - 0.12 * p.finishEntrySpeed;
+      if (kind === 'DUNK' && p.dunkStyle !== 'TWO_HAND') {
+        const towardRim = Math.atan2(HOOP_Y - p.y, HOOP_X - p.x);
+        const dominantSide = isLefty(p) ? -1 : 1;
+        p.finishDunkFacingStart = towardRim + dominantSide * 0.24;
+        p.finishDunkFacingEnd = towardRim - dominantSide * 0.24;
+        p.facing = p.finishDunkFacingStart;
+      }
+      p.finishJumpBoost = getJumpBoostMultiplier(p)
+        * getVerticalJumpScale(p) * getFatigueScale(p)
+        * (0.62 + 0.48 * p.finishEntrySpeed);
       consumeBouncyCastle(p);
 
       duel.subPhase = 'FINISH';
@@ -8579,6 +8616,7 @@
       p.finishState = 'AIR';
       p.finishT = 0;
       p.finishReleased = false;
+      p.finishContactResolved = false;
       // Agility drives how far the finish can reach and how fast it plays out.
       const finishAgility = attributeScale(p, 'agility', 0.65, 1);
       const acrobatLevel = getBadgeLevelFor(p, 'acrobat');
@@ -8630,10 +8668,10 @@
       const finishTravel = redirectedLayup
         ? Math.hypot(finishTx - p.x, finishTy - p.y)
         : travel;
-      // Time the jump so the release (42% in) lands after covering the needed
+      // Time the jump so the release near the midpoint lands after covering the needed
       // distance: longer finishes take longer, short ones stay quick.
-      const releaseAt = 0.42;
-      const finishSpeed = 300;
+      const releaseAt = 0.5;
+      const finishSpeed = 220;
       p.finishDur = kind === 'DUNK'
         ? 1.15
         : Math.max(0.36, Math.min(1.0, (finishTravel / finishSpeed) / releaseAt))
@@ -8643,6 +8681,8 @@
       if (kind === 'LAYUP') p.ballHand = finishTx < HOOP_X ? 'L' : 'R';
 
       duel.ball.shotType = kind;
+      duel.ball.posterDunk = kind === 'DUNK' && Boolean(p.posterDunk);
+      duel.ball.posterContact = false;
       duel.ball.floaterShot = false;
       duel.ball.shotPoints = 2;
       duel.ball.shotMade = made;
@@ -8671,7 +8711,7 @@
       }
 
       if (kind === 'DUNK' && !p.dunkStyle) {
-        p.dunkStyle = Math.random() < 0.7 ? 'TWO_HAND' : 'ONE_HAND';
+        p.dunkStyle = 'TWO_HAND';
       }
 
       // Momentum just lands the shooter a bit further forward - it never distorts
@@ -8796,12 +8836,14 @@
       const dur = me.finishDur || 0.7;
       const u = Math.min(1, me.finishT / dur);
       const dunk = me.finishKind === 'DUNK';
-      const twoHand = me.dunkStyle !== 'ONE_HAND';
+      const twoHand = me.dunkStyle === 'TWO_HAND';
+      const riseEnd = me.finishRiseU || 0.5;
+      const hangEnd = twoHand ? 0.76 : 0.66;
 
       // Drive the last few feet to the rim over the first half of the jump
       const prevX = me.x;
       const prevY = me.y;
-      const s = smoothstep(u / (dunk ? 0.42 : 0.42));
+      const s = smoothstep(u / 0.58);
       let nx = me.finishSx + (me.finishTx - me.finishSx) * s;
       let ny = me.finishSy + (me.finishTy - me.finishSy) * s;
       if (!dunk) {
@@ -8813,16 +8855,16 @@
       // Layups keep carrying the player's momentum across the whole jump, accumulated
       // over time so it actually moves them instead of being re-added each frame.
 
-      // Two-hand dunks swing back and forth while hanging on the rim; one-hand dunks
-      // only catch the rim for a moment before dropping.
-      let hangEnd = 0;
       if (dunk) {
-        hangEnd = twoHand ? 0.82 : 0.66;
-        if (u > 0.38 && u < hangEnd) {
-          const span = hangEnd - 0.38;
-          const angle = ((u - 0.38) / span) * Math.PI * 2;
-          nx += Math.sin(angle) * (twoHand ? 5.5 : 2.5);
-        }
+        // Let the dunker swing forward under the rim while the body drops, then
+        // release the grip and finish the fall instead of holding at the apex.
+        const hangProgress = Math.max(0, Math.min(1, (u - riseEnd) / (hangEnd - riseEnd)));
+        const towardX = me.finishTx - me.finishSx;
+        const towardY = me.finishTy - me.finishSy;
+        const towardLen = Math.hypot(towardX, towardY) || 1;
+        const swing = 20 * smoothstep(hangProgress);
+        nx += (towardX / towardLen) * swing;
+        ny += (towardY / towardLen) * swing;
       }
 
       me.x = nx;
@@ -8832,14 +8874,19 @@
 
       let h;
       if (dunk) {
-        if (u < 0.4) h = Math.sin((u / 0.4) * Math.PI / 2);                   // explosive rise
-        else if (u < hangEnd) h = 1 - 0.035 * ((u - 0.4) / (hangEnd - 0.4));  // hang on the rim
-        else h = 0.965 * Math.cos(((u - hangEnd) / (1 - hangEnd)) * Math.PI / 2); // drop back down
+        if (u < riseEnd) h = Math.sin((u / riseEnd) * Math.PI / 2);           // controlled rise
+        else if (u < hangEnd) {
+          const hangProgress = (u - riseEnd) / (hangEnd - riseEnd);
+          h = 1 - 0.16 * smoothstep(hangProgress);                            // lower while swinging
+        } else {
+          const dropProgress = (u - hangEnd) / (1 - hangEnd);
+          h = 0.84 * (1 - smoothstep(dropProgress));                          // release and fall
+        }
       } else {
         // Soft layup arc: the summit lines up with the release so the ball leaves
         // the hand on the way up, with no hang at the top.
-        if (u < 0.5) h = Math.sin((u / 0.5) * Math.PI / 2);
-        else h = Math.cos(((u - 0.5) / 0.5) * Math.PI / 2);
+        if (u < riseEnd) h = Math.sin((u / riseEnd) * Math.PI / 2);
+        else h = Math.cos(((u - riseEnd) / (1 - riseEnd)) * Math.PI / 2);
       }
       me.jumpZ = (dunk ? 74 : 46) * h * (me.finishJumpBoost || 1);
       me.jumpVz = 0;
@@ -8847,7 +8894,12 @@
 
       // Release at the top of the jump: dunks at the start of the hang, layups at
       // the apex of their arc, so the ball always leaves the hand at its highest.
-      if (!me.finishReleased && u >= 0.42) {
+      const posterContactU = me.posterContact ? (me.posterContactT || riseEnd) : riseEnd;
+      const dunkReleaseU = me.posterDunk
+        ? (me.posterContact ? Math.max(riseEnd, posterContactU) + 0.16 : riseEnd + 0.30)
+        : riseEnd + 0.16;
+      const releaseU = dunk ? dunkReleaseU : riseEnd;
+      if (!me.finishReleased && u >= releaseU) {
         me.finishReleased = true;
         launchFinishShot(me);
       }
@@ -9287,7 +9339,7 @@
           [shooter]: duel.scores[shooter] + b.shotPoints
         };
         const hasWon = !duel.isSandbox && nextScores[shooter] >= WIN_SCORE;
-        const label = `${b.shotType}!`;
+        const label = b.arcMode === 'DUNK' && b.posterContact ? 'Poster!' : `${b.shotType}!`;
         const subText = hasWon
           ? `${shooter.toUpperCase()} WINS ${nextScores.red} - ${nextScores.blue}!`
           : `+${b.shotPoints} PTS • ${nextOffense.toUpperCase()} BALL NEXT`;
@@ -10316,7 +10368,10 @@
           const botRimSpeed = (bot.vx * (HOOP_X - bot.x) + bot.vy * (HOOP_Y - bot.y)) / (distToHoop || 1);
           // With a completely open lane the layup still comes first, even for a
           // 20-middy shooter.
-          const rimFinishNow = rimOpen
+          const waitForOpenDunkRange = getDunkChanceFactor(bot) >= 1.1
+            && laneClear && distToDef >= 120
+            && distToHoop > getMaxDunkDistance(bot);
+          const rimFinishNow = !waitForOpenDunkRange && rimOpen
             && (distToHoop <= 130 || (distToHoop <= 210 && botRimSpeed >= 80));
           // Working the post: keep backing down while there is still ground to
           // gain instead of forcing a contested finish or hook.
@@ -10327,6 +10382,7 @@
           // Otherwise a dedicated shooter still lets it fly - but never when the
           // lane is open and a layup is there for the taking.
           const mustShootJumper = !rimFinishNow
+            && !waitForOpenDunkRange
             && ((openThree && tend.midThree >= 60) || (!rimOpen && openMiddy && tend.midLean >= 0.8));
           // Never interrupt a post pivot. A close, active contest can draw one
           // pump fake, then the bot leans away from the defender for its shot.
@@ -11016,8 +11072,8 @@
             const d = Math.hypot(toX, toY) || 1;
             const stop = me.finishKind === 'DUNK' ? 70 : LAYUP_DRIVE_STOP;
             if (d > stop && me.moveTimer > 0) {
-              moveVx = (toX / d) * 255;
-              moveVy = (toY / d) * 255;
+              moveVx = (toX / d) * 175;
+              moveVy = (toY / d) * 175;
             }
           } else {
             // Momentum carries while jumping to shoot (same direction, slightly slower)
@@ -11096,6 +11152,13 @@
       if (bodyDist > 0 && bodyDist < minSep && me.moveType !== 'spin') {
         const overlap = minSep - bodyDist;
         const contactSpeed = Math.hypot(me.vx, me.vy);   // before this frame's contact damping
+        if (isOffense && me.finishState === 'AIR' && me.finishKind === 'DUNK') {
+          me.posterDunk = true;
+          if (!me.posterContact) me.posterContactT = me.finishT || 0;
+          me.posterContact = true;
+          duel.ball.posterDunk = true;
+          duel.ball.posterContact = true;
+        }
 
         if (isOffense) {
           // A stronger defender blocks the carrier's path more effectively, especially
@@ -11155,9 +11218,42 @@
               });
             }
           } else {
-            // Standard soft body separation: the carrier is held out of the defender's body.
-            // A player holding the ball cannot be displaced.
-            if (!me.ballPickedUp) {
+            if (me.finishState === 'AIR') {
+              const nx = bodyDx / bodyDist;
+              const ny = bodyDy / bodyDist;
+              const finishPush = Math.min(overlap * 0.8, 6) * stanceBlock;
+              me.x += nx * finishPush;
+              me.y += ny * finishPush;
+
+              // Finish animations are kinematic, so ordinary velocity damping
+              // gets overwritten next frame. Resolve one physical impact and
+              // bend the remaining path by its momentum change instead.
+              if (!me.finishContactResolved) {
+                const offNormal = me.vx * nx + me.vy * ny;
+                const defNormal = opp.vx * nx + opp.vy * ny;
+                const relativeNormal = offNormal - defNormal;
+                if (relativeNormal < 0) {
+                  const offBody = getBodyProfileForPlayer(me);
+                  const defBody = getBodyProfileForPlayer(opp);
+                  const offStrength = getEffectiveStrengthLevel(me);
+                  const defStrength = getEffectiveStrengthLevel(opp);
+                  const offMass = offBody.weight * Math.max(0.7, Math.min(1.5, 0.7 + offStrength / 45));
+                  const defMass = defBody.weight * Math.max(0.7, Math.min(1.5, 0.7 + defStrength / 45));
+                  const impulse = -(1.08 * relativeNormal) / (1 / offMass + 1 / defMass);
+                  const deltaNormal = impulse / offMass;
+                  const remaining = Math.max(0, (me.finishDur || 0.7) - (me.finishT || 0));
+                  const pathDeflection = deltaNormal * remaining * 0.25;
+                  me.finishTx += nx * pathDeflection;
+                  me.finishTy += ny * pathDeflection;
+                  me.finishMomentumX = Math.max(-200, Math.min(200, (me.finishMomentumX || 0) + nx * deltaNormal * 0.45));
+                  me.finishMomentumY = Math.max(-200, Math.min(200, (me.finishMomentumY || 0) + ny * deltaNormal * 0.45));
+                  me.vx += nx * deltaNormal;
+                  me.vy += ny * deltaNormal;
+                }
+                me.finishContactResolved = true;
+              }
+            } else if (!me.ballPickedUp) {
+              // Standard soft body separation: the carrier is held out of the defender's body.
               me.x += (bodyDx / bodyDist) * selfPush;
               me.y += (bodyDy / bodyDist) * selfPush;
             }
@@ -11167,7 +11263,7 @@
           // advantage comes from backdown strength and ball protection, not from
           // ignoring the defender's body pressure.
           const intoSpeed = (me.vx * -bodyDx + me.vy * -bodyDy) / (bodyDist || 1);
-          if (intoSpeed > 0) {
+          if (intoSpeed > 0 && me.finishState !== 'AIR') {
             const closeRimDrive = Math.hypot(me.x - HOOP_X, me.y - HOOP_Y) <= 200;
             const contactResistance = opp.defStance ? 0.68 : (closeRimDrive ? 0.58 : 0.4);
             const slow = Math.max(0.2, Math.min(0.9, contactResistance * getStrengthEdge(opp, me)));
@@ -11241,6 +11337,14 @@
       // Character facing: the body turns toward its target instead of snapping
       if (me.moveType === 'spin' || me.moveType === 'dropstep') {
         me.facing = (me.spinBaseFacing || 0) + me.spinAngle;
+      } else if (me.finishState === 'AIR' && me.finishKind === 'DUNK'
+        && me.dunkStyle !== 'TWO_HAND' && !me.reverseDunk) {
+        let facingDelta = (me.finishDunkFacingEnd || 0) - (me.finishDunkFacingStart || 0);
+        while (facingDelta > Math.PI) facingDelta -= Math.PI * 2;
+        while (facingDelta < -Math.PI) facingDelta += Math.PI * 2;
+        const u = Math.min(1, (me.finishT || 0) / (me.finishDur || 1.15));
+        const facingTarget = (me.finishDunkFacingStart || 0) + facingDelta * smoothstep(Math.min(1, u / 0.78));
+        me.facing = turnToward(me.facing, facingTarget, FACING_TURN_RATE * 2 * dt);
       } else if (me.reverseDunk && me.finishState === 'AIR') {
         // 180-degree reverse-dunk turn, completed before the grab.
         const u = Math.min(1, (me.finishT || 0) / (me.finishDur || 1.15));
@@ -11599,6 +11703,12 @@
             dunkStyle: me.dunkStyle,
             finishT: Math.round((me.finishT || 0) * 100) / 100,
             finishDur: me.finishDur,
+            finishRiseU: me.finishRiseU,
+            finishDunkFacingStart: me.finishDunkFacingStart,
+            finishDunkFacingEnd: me.finishDunkFacingEnd,
+            posterDunk: Boolean(me.posterDunk),
+            posterContact: Boolean(me.posterContact),
+            posterContactT: Math.round((me.posterContactT || 0) * 100) / 100,
             floaterShot: Boolean(me.floaterShot)
           }
         });
@@ -11746,22 +11856,43 @@
         // Layup / dunk: arms carry the ball up, then finish at the rim
         const u = Math.min(1, (player.finishT || 0) / (player.finishDur || 0.7));
         const dunk = player.finishKind === 'DUNK';
-        const oneHand = dunk && player.dunkStyle === 'ONE_HAND';
-        const rise = smoothstep(Math.min(1, u / (dunk ? 0.4 : 0.5)));
-        const afterStart = dunk ? (oneHand ? 0.66 : 0.82) : 0.6;
-        const afterSpan = dunk ? (oneHand ? 0.34 : 0.18) : 0.45;
-        const after = Math.max(0, (u - afterStart) / afterSpan);
+        const oneHand = dunk && player.dunkStyle !== 'TWO_HAND';
+        const cockback = dunk && player.dunkStyle === 'COCKBACK';
+        const riseEnd = player.finishRiseU || 0.5;
+        const rise = smoothstep(Math.min(1, u / (dunk ? riseEnd : 0.5)));
+        const hangEnd = oneHand ? 0.66 : 0.76;
+        const contactU = player.posterContact ? (player.posterContactT || riseEnd) : riseEnd;
+        const diveStart = player.posterDunk
+          ? (player.posterContact ? Math.max(riseEnd, contactU) : riseEnd + 0.16)
+          : riseEnd;
+        const dive = dunk ? smoothstep(Math.max(0, Math.min(1, (u - diveStart) / 0.14))) : 0;
+        const releaseStart = player.posterDunk && player.posterContact
+          ? Math.min(0.9, Math.max(hangEnd, Math.max(riseEnd, contactU) + 0.16))
+          : hangEnd;
+        const after = dunk
+          ? smoothstep(Math.max(0, Math.min(1, (u - releaseStart) / (1 - releaseStart))))
+          : Math.max(0, (u - 0.6) / 0.45);
         if (dunk) {
-          // The ball hand always attacks the rim. The off hand only joins it on a
-          // two-hand dunk; on a one-hand dunk it stays low for balance.
+          // Every dunk lifts first. The dominant hand then reaches the rim; on
+          // Acrobat variants it loads behind the body while the other arm blocks.
           if (isBallHand) {
-            reachOut = 5; forwardReach = 16 + 13 * rise - 5 * after; elbowOut = 3;
-            raise = 4 + 5 * rise - 4 * after;
+            reachOut = 5;
+            forwardReach = cockback
+              ? (-14 - 24 * rise + 50 * dive)
+              : (oneHand ? 1 - 8 * rise + 28 * dive : 8 + 20 * dive);
+            elbowOut = cockback ? 7 : 3;
+            raise = 3 + 23 * rise - 18 * dive - 5 * after;
           } else if (!oneHand) {
-            reachOut = 8; forwardReach = 14 + 10 * rise - 4 * after; elbowOut = 4;
-            raise = 3 + 4 * rise - 3 * after;
+            reachOut = 8; forwardReach = 6 + 17 * dive; elbowOut = 4;
+            raise = 2 + 21 * rise - 16 * dive - 4 * after;
           } else {
-            reachOut = 13; forwardReach = 2; elbowOut = 7; raise = 0;
+            const blockerRelax = cockback
+              ? smoothstep(Math.max(0, Math.min(1, (u - (diveStart + 0.14)) / 0.1)))
+              : after;
+            reachOut = 7 + 5 * blockerRelax;
+            forwardReach = 18 - 8 * blockerRelax;
+            elbowOut = 6 + 3 * blockerRelax;
+            raise = 5 + 10 * rise - 15 * blockerRelax;
           }
         } else if (isBallHand) {
           // Lead hand makes one smooth scoop: up toward the front of the rim, then a
@@ -11942,8 +12073,19 @@
       // mirrored across the rim. One-hand dunks only take the ball hand to the rim.
       if (isOffense && player.finishState === 'AIR' && player.finishKind === 'DUNK') {
         const u = Math.min(1, (player.finishT || 0) / (player.finishDur || 1.15));
-        const grab = smoothstep(Math.min(1, u / 0.38));
-        if (grab > 0) {
+        const riseEnd = player.finishRiseU || 0.5;
+        const hangEnd = player.dunkStyle === 'TWO_HAND' ? 0.76 : 0.66;
+        const contactU = player.posterContact ? (player.posterContactT || riseEnd) : riseEnd;
+        const diveStart = player.posterDunk
+          ? (player.posterContact ? Math.max(riseEnd, contactU) : riseEnd + 0.16)
+          : riseEnd;
+        const dive = smoothstep(Math.max(0, Math.min(1, (u - diveStart) / 0.14)));
+        const releaseStart = player.posterDunk && player.posterContact
+          ? Math.min(0.9, Math.max(hangEnd, Math.max(riseEnd, contactU) + 0.16))
+          : hangEnd;
+        const release = smoothstep(Math.max(0, Math.min(1, (u - releaseStart) / (1 - releaseStart))));
+        const grab = dive * (1 - release);
+        if (grab > 0 && (player.dunkStyle === 'TWO_HAND' || side === player.ballHand)) {
           const oldHandX = handX;
           const oldHandY = handY;
           const oldMidX = (shoulderX + oldHandX) * 0.5;
@@ -12012,7 +12154,7 @@
 
       // Layup / dunk carry
       if (isOffense && player.finishState === 'AIR') {
-        if (player.finishKind === 'DUNK' && player.dunkStyle !== 'ONE_HAND') {
+        if (player.finishKind === 'DUNK' && player.dunkStyle === 'TWO_HAND') {
           const l = getArmJoints(player, 'L');
           const r = getArmJoints(player, 'R');
           return at((l.handX + r.handX) / 2, (l.handY + r.handY) / 2, 8, (l.raise + r.raise) / 2);
