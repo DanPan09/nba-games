@@ -8688,14 +8688,18 @@
       let finishTy = p.y + uy * travel;
       let redirectedLayup = false;
       let finishLayupSide = p.x < HOOP_X ? -1 : 1;
-      if (Math.abs(p.x - HOOP_X) < 6) finishLayupSide = p.ballHand === 'L' ? -1 : 1;
+      const centeredPostLayup = kind === 'LAYUP' && p.postUp
+        && Math.abs(p.x - HOOP_X) < 14 && !isUnderOrBehindBackboard(p.x, p.y);
+      if (centeredPostLayup) finishLayupSide = 0;
+      else if (Math.abs(p.x - HOOP_X) < 6) finishLayupSide = p.ballHand === 'L' ? -1 : 1;
       if (p.reverseLayup) finishLayupSide = -finishLayupSide;
 
       // From under or behind the board, jump to the selected front-side bank angle
       // before releasing. Keep the approach and glass target on the same side;
       // the post player's chosen finishing hand is independent of that side.
       if (kind === 'LAYUP'
-        && (isUnderOrBehindBackboard(p.x, p.y) || distToHoop < LAYUP_FINISH_DISTANCE + 24)) {
+        && (isUnderOrBehindBackboard(p.x, p.y)
+          || (distToHoop < LAYUP_FINISH_DISTANCE + 24 && !centeredPostLayup))) {
         const approach = getLayupGlassApproachTarget(p, finishLayupSide);
         finishTx = approach.x;
         finishTy = approach.y;
@@ -8709,7 +8713,7 @@
         const rx = finishTx - HOOP_X;
         const ry = finishTy - HOOP_Y;
         const rr = Math.hypot(rx, ry) || 1;
-        if (Math.abs(rx) < 22) {
+        if (Math.abs(rx) < 22 && finishLayupSide !== 0) {
           const side = finishLayupSide;
           const ang = Math.atan2(ry, rx) + side * 0.28;
           finishTx = HOOP_X + Math.cos(ang) * rr;
@@ -8991,7 +8995,9 @@
       // Every layup goes off the glass; the side comes from the player's position
       // (or their ball hand when they are dead center).
       const isLayup = !dunk && p.finishKind === 'LAYUP';
-      const side = p.finishLayupSide || (p.x >= HOOP_X ? 1 : -1);
+      const side = Number.isFinite(p.finishLayupSide)
+        ? p.finishLayupSide
+        : (p.x >= HOOP_X ? 1 : -1);
       const lateral = Math.abs(p.x - HOOP_X);
       const angledLayup = isLayup && lateral >= 16;   // use the glass when the angle is there
       b.glassSide = side;
@@ -10139,6 +10145,18 @@
       }
     }
 
+    function triggerBotPostFade(bot, human) {
+      const awayX = bot.x - HOOP_X;
+      const awayY = bot.y - HOOP_Y;
+      const awayLen = Math.hypot(awayX, awayY) || 1;
+      bot.postUp = false;
+      bot.facing = Math.atan2(HOOP_Y - bot.y, HOOP_X - bot.x);
+      bot.vx = awayX / awayLen * 112;
+      bot.vy = awayY / awayLen * 112;
+      bot.sprinting = false;
+      triggerBotShot(bot, human);
+    }
+
     // How a Story opponent likes to play, derived from their ratings and build.
     // Strong/heavy players live in the post, but speed/agility still pushes them
     // to drive; the three-vs-mid preference swings hard with the rating gap.
@@ -10561,6 +10579,15 @@
             steerBotKeys(bot, keys, HOOP_X, HOOP_Y + 62, false, true, 8);
             keys.i = false;
             keys.k = true;
+            // Fade tendency also applies in the post: turn square and drift away
+            // from the rim into a short fade jumper instead of always hooking.
+            if (bot.postUp && !bot.moveType && ai.moveCooldown <= 0
+              && distToHoop >= 90 && distToHoop <= 190
+              && Math.random() < 0.06 + 0.55 * tend.fadeLean) {
+              ai.moveCooldown = 1.05;
+              triggerBotPostFade(bot, human);
+              return;
+            }
             // Bump the defender while backing them down.
             if (!bot.moveType && (bot.contactCooldown || 0) <= 0 && inPostContact
               && Math.random() < 0.03) {
