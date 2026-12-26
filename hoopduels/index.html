@@ -3465,6 +3465,13 @@
       }
       if (data && typeof data === 'object') {
         cloudStore = { ...data };
+        // Older account profiles predate cloud-synced tutorial progress. Treat
+        // a missing flag on an existing profile as already seen, so updates do
+        // not send returning players back through onboarding.
+        if (!Object.prototype.hasOwnProperty.call(cloudStore, STORAGE_KEYS.tutorialSeen)) {
+          cloudStore[STORAGE_KEYS.tutorialSeen] = '1';
+          scheduleCloudSave();
+        }
       } else {
         cloudStore = {};
         // A brand-new account inherits the local progress; signing in to an
@@ -3474,6 +3481,11 @@
             const value = readLocalRaw(key);
             if (value !== null) cloudStore[key] = value;
           });
+        }
+        // New sign-ups should get the tutorial; an existing account without a
+        // profile row is treated as returning and should not be forced through it.
+        if (!Object.prototype.hasOwnProperty.call(cloudStore, STORAGE_KEYS.tutorialSeen)) {
+          cloudStore[STORAGE_KEYS.tutorialSeen] = copyLocal ? '0' : '1';
         }
         scheduleCloudSave();
       }
