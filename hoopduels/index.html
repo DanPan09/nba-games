@@ -6600,6 +6600,7 @@
       player.finishMomentumY = 0;
       player.hookShot = false;
       player.floaterShot = false;
+      player.floaterJumpDelay = 0;
       player.slowingDown = false;
       player.reverseLayup = false;
       player.reverseDunk = false;
@@ -8288,6 +8289,16 @@
           p.airVy = p.gatherLeanY * leanSpeed;
         }
       }
+      if (floater) {
+        if (curSpeed <= 35) {
+          p.airVx = 0;
+          p.airVy = 0;
+        } else {
+          const rimLen = Math.hypot(toHoopX, toHoopY) || 1;
+          p.airVx = (toHoopX / rimLen) * 48;
+          p.airVy = (toHoopY / rimLen) * 48;
+        }
+      }
       p.ballPickedUp = true;
       p.postUp = false;
 
@@ -8357,8 +8368,9 @@
         p.moveType = null;
         p.floaterShot = true;
         p.ballHand = isLefty(p) ? 'L' : 'R';
-        p.jumpZ = 1;
-        p.jumpVz = 115 * getVerticalJumpScale(p) * getFatigueScale(p) * getJumpBoostMultiplier(p);
+        p.jumpZ = 0;
+        p.jumpVz = 0;
+        p.floaterJumpDelay = 0.07;
         consumeBouncyCastle(p);
       } else if (isFinishRange) {
         const kind = shouldTriggerDunk(p, def, sprintHeld, distToHoop) ? 'DUNK' : 'LAYUP';
@@ -8714,8 +8726,10 @@
       p.moveType = null;
       p.ballPickedUp = true;
       p.releaseTimer = 0.44;                       // forward arm extension follow-through
-      if (p.jumpZ < 14) p.jumpZ = 16;
-      p.jumpVz = Math.min(p.jumpVz, -20);
+      if (!p.floaterShot) {
+        if (p.jumpZ < 14) p.jumpZ = 16;
+        p.jumpVz = Math.min(p.jumpVz, -20);
+      }
 
       const releasePos = getDribbleBallWorldPosition(p);
       const b = duel.ball;
@@ -10102,7 +10116,8 @@
         || defBigger
         || (defAtRim && defBlockRating >= 6)
         || (!laneClear && distToDef <= 115);
-      return highThreat || (distToDef <= 135 && tend.contactLean >= 0.5);
+      if (!highThreat || tend.contactLean < 0.25) return false;
+      return Math.random() < 0.2 + 0.8 * tend.contactLean;
     }
 
     function updateBotAI(dt) {
@@ -10215,6 +10230,7 @@
         // A rim-first player keeps attacking the basket instead of settling.
         const finishFirstLock = tend.finishFirst && !clockUrgent;
         const postPreferred = tend.postLean >= 0.7;
+        const hardPostPreference = tend.postLean >= 0.99;
         // If the defender is behind or beside the drive path, take it to the rim.
         const toHoopX = HOOP_X - bot.x;
         const toHoopY = HOOP_Y - bot.y;
@@ -10237,10 +10253,10 @@
         // Rim-first players react immediately: attack while the lane is open and
         // drop into the post the moment the defender steps back in front.
         if (postPreferred && !bot.moveType && bot.ballPickedUp === false) {
-          // Enter the post only when the defender is close enough (contact isn't
-          // required), and keep it until they clearly back off - hysteresis
-          // stops the plan flickering between post and drive.
-          if (!rimOpen && ai.plan !== 'POST' && distToHoop < 420 && distToDef <= 130) {
+          // Enter the post when a post-oriented player reaches the scoring area,
+          // then keep the plan until they reach the rim or the defender backs off.
+          if ((hardPostPreference || (!rimOpen && distToDef <= 130))
+            && ai.plan !== 'POST' && distToHoop < 420) {
             ai.plan = 'POST';
             ai.planTimer = 1.2;
             ai.attackOffset = null;
@@ -10257,7 +10273,8 @@
         }
 
         // Seek the rim whenever the lane is open.
-        if (!bot.moveType && rimOpen && !(defAtRim && defBigger) && ai.plan !== 'DRIVE') {
+        if (!bot.moveType && rimOpen && !(defAtRim && defBigger)
+          && ai.plan !== 'DRIVE' && !(hardPostPreference && ai.plan === 'POST')) {
           ai.plan = 'DRIVE';
           ai.attackOffset = null;
           ai.planTimer = 1.0;
@@ -10423,14 +10440,14 @@
 
         if (ai.plan === 'POST') {
           // Commit to the post: only leave it at the rim or when truly wide open.
-          if (distToHoop < 78 || distToDef > 170) {
+          if (distToHoop < 78 || (!hardPostPreference && distToDef > 170)) {
             ai.plan = 'DRIVE';
             ai.attackOffset = null;
             ai.planTimer = 0.8;
           } else {
             const inPostContact = Math.hypot(bot.x - human.x, bot.y - human.y)
               < getBodySeparation(bot, human) + 8;
-            if (!inPostContact && distToHoop > 170 && ai.planAge < 0.5) {
+            if (!hardPostPreference && !inPostContact && distToHoop > 170 && ai.planAge < 0.5) {
               // Dribble a touch around the perimeter to find a better post angle.
               const angleSide = human.x >= bot.x ? -1 : 1;
               steerBotKeys(bot, keys, HOOP_X + angleSide * 45, HOOP_Y + 140, false, true, 8);
@@ -10736,9 +10753,17 @@
       updateDefenseTimers(me, dt);
       if (me.pumpFakeTimer > 0) me.pumpFakeTimer = Math.max(0, me.pumpFakeTimer - dt);
 
+      if (me.floaterShot && duel.subPhase === 'SHOOTING' && isOffense && (me.floaterJumpDelay || 0) > 0) {
+        me.floaterJumpDelay = Math.max(0, me.floaterJumpDelay - dt);
+        if (me.floaterJumpDelay <= 0) {
+          me.jumpZ = 1;
+          me.jumpVz = 100 * getVerticalJumpScale(me) * getFatigueScale(me) * getJumpBoostMultiplier(me);
+        }
+      }
+
       if (me.finishState !== 'AIR' && (me.jumpZ > 0 || me.jumpVz > 0)) {
         // While charging shot meter, hold near jump apex; after release, fall with gravity
-        if (duel.subPhase === 'SHOOTING' && isOffense) {
+        if (duel.subPhase === 'SHOOTING' && isOffense && !me.floaterShot) {
           me.jumpVz -= 190 * dt;
           me.jumpZ = Math.max(10, Math.min(24, me.jumpZ + me.jumpVz * dt));
         } else {
@@ -11782,7 +11807,8 @@
         if (isBallHand && player.hookShot) {
           reachOut = 2; forwardReach = 15; elbowOut = 10; raise = 19;
         } else if (isBallHand && player.floaterShot) {
-          reachOut = 3; forwardReach = 17; elbowOut = 6; raise = 21;
+          const rise = smoothstep(Math.min(1, (duel.shotMeter.progress || 0) / 0.32));
+          reachOut = 3; forwardReach = 14 + 5 * rise; elbowOut = 6; raise = 3 + 18 * rise;
         } else if (!isBallHand && (player.finishKind === 'LAYUP' || player.floaterShot)) {
           // Layup and floater gathers are one-handed: the off arm stays low and close.
           reachOut = 2; forwardReach = -2; elbowOut = 5; raise = -1;
