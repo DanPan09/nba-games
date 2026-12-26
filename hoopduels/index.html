@@ -7931,6 +7931,32 @@
       return open;
     }
 
+    function isDefenderOnDunkPath(shooter, defender) {
+      const toHoopX = HOOP_X - shooter.x;
+      const toHoopY = HOOP_Y - shooter.y;
+      const hoopDist = Math.hypot(toHoopX, toHoopY) || 1;
+      const pathX = shooter.finishState === 'AIR' && shooter.finishKind === 'DUNK'
+        ? (shooter.finishTx - shooter.finishSx)
+        : toHoopX;
+      const pathY = shooter.finishState === 'AIR' && shooter.finishKind === 'DUNK'
+        ? (shooter.finishTy - shooter.finishSy)
+        : toHoopY;
+      const pathLen = Math.hypot(pathX, pathY) || 1;
+      const ux = pathX / pathLen;
+      const uy = pathY / pathLen;
+      const dx = defender.x - shooter.x;
+      const dy = defender.y - shooter.y;
+      const along = dx * ux + dy * uy;
+      const lateral = Math.abs(dx * uy - dy * ux);
+      const separation = getBodySeparation(shooter, defender);
+      const finishTravel = shooter.finishState === 'AIR' && shooter.finishKind === 'DUNK'
+        ? pathLen
+        : Math.max(0, Math.min(hoopDist - 68, 150));
+      return along > Math.max(4, separation * 0.12)
+        && along <= finishTravel + separation * 0.4
+        && lateral <= separation * 0.58;
+    }
+
     // Dunks are the downhill reward for beating your man. The more open the player is,
     // the more often a rim finish turns into a dunk; beating your man while sprinting
     // is always a dunk.
@@ -8205,7 +8231,7 @@
       p.forcedDunk = true;
       p.finishKind = 'DUNK';
       p.dunkStyle = chooseDunkStyle(p, dist);
-      p.posterDunk = distToDef <= getBodySeparation(p, def) + 30 && !isDefenderBlownBy(p, def);
+      p.posterDunk = isDefenderOnDunkPath(p, def);
       p.posterContact = false;
       p.posterContactT = 0;
       p.ballHand = isLefty(p) ? 'L' : 'R';
@@ -8429,7 +8455,7 @@
           duel.shotMeter.visible = false;
           p.finishKind = 'DUNK';
           p.dunkStyle = chooseDunkStyle(p, distToHoop);
-          p.posterDunk = distToDef <= getBodySeparation(p, def) + 30 && !isDefenderBlownBy(p, def);
+          p.posterDunk = isDefenderOnDunkPath(p, def);
           p.posterContact = false;
           p.posterContactT = 0;
           p.moveType = null;
@@ -11165,11 +11191,13 @@
         const overlap = minSep - bodyDist;
         const contactSpeed = Math.hypot(me.vx, me.vy);   // before this frame's contact damping
         if (isOffense && me.finishState === 'AIR' && me.finishKind === 'DUNK') {
-          me.posterDunk = true;
-          if (!me.posterContact) me.posterContactT = me.finishT || 0;
-          me.posterContact = true;
-          duel.ball.posterDunk = true;
-          duel.ball.posterContact = true;
+          if (isDefenderOnDunkPath(me, opp)) {
+            me.posterDunk = true;
+            if (!me.posterContact) me.posterContactT = me.finishT || 0;
+            me.posterContact = true;
+            duel.ball.posterDunk = true;
+            duel.ball.posterContact = true;
+          }
         }
 
         if (isOffense) {
