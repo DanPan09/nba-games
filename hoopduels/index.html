@@ -5562,6 +5562,7 @@
       applyPlayerAttributeProfiles();
       duel.sandboxHumanBuild = { attributes: { ...readPlayerAttributes() }, upgrades: { ...getLocalAttributeLevels() } };
       duel.sandboxBotDefaults = structuredClone(duel.sandboxHumanBuild);
+      duel.sandboxBotDefaults.attributes = { ...PLAYER_ATTRIBUTE_DEFAULTS };
       duel.sandboxBotBuild = structuredClone(duel.sandboxBotDefaults);
       if (duel.isTutorial) {
         duel.tutorialActions = {};
@@ -5804,9 +5805,7 @@
       applySandboxBuilds();
       duel.possessionId += 1;
       const botEnabled = Boolean(duel.sandboxSettings.botEnabled);
-      duel.offenseColor = botEnabled && duel.sandboxSettings.defense
-        ? 'blue'
-        : (botEnabled && (offenseOverride === 'red' || offenseOverride === 'blue') ? offenseOverride : 'red');
+      duel.offenseColor = botEnabled && duel.sandboxSettings.defense ? 'blue' : 'red';
       duel.subPhase = botEnabled ? 'CHECK' : 'LIVE';
       duel.shotClockRunning = false;
       duel.shotClockDeadline = 0;
@@ -9446,6 +9445,12 @@
       if (typeof payload.possessionId === 'number' && payload.possessionId !== duel.possessionId) {
         return;
       }
+      if (duel.isSandbox && duel.sandboxSettings.botEnabled && payload.kind === 'STEAL' && payload.live) {
+        if (payload.scores) duel.scores = { ...payload.scores };
+        updateScoreHud();
+        setupSandboxPossession();
+        return;
+      }
       if (duel.isTutorial && duel.tutorialStage === 11) {
         setupSandboxPossession();
         return;
@@ -9456,14 +9461,6 @@
         setupSandboxPossession(payload.nextOffense);
         return;
       }
-      if (duel.isSandbox && duel.sandboxSettings.botEnabled && duel.sandboxSettings.defense
-        && payload.kind === 'STEAL' && payload.live) {
-        if (payload.scores) duel.scores = { ...payload.scores };
-        updateScoreHud();
-        setupSandboxPossession();
-        return;
-      }
-
       // A defender recovered a loose ball: possession flips and play continues immediately
       // (no check, no reset) from wherever the players already are.
       if (payload.kind === 'STEAL' && payload.live) {
@@ -10292,7 +10289,7 @@
           return;
         }
 
-        if (!bot.moveType && duel.shotClockRemaining < SHOT_CLOCK_SECONDS - 0.35) {
+        if (!bot.moveType && (duel.isSandbox || duel.shotClockRemaining < SHOT_CLOCK_SECONDS - 0.35)) {
           const hookReady = bot.postUp && !bot.moveType && distToHoop > 120 && distToHoop <= 160;
           const canFinish = !inThree && (
             hookReady
