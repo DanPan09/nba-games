@@ -6628,6 +6628,7 @@
       player.floaterJumpDelay = 0;
       player.slowingDown = false;
       player.reverseLayup = false;
+      player.finishLayupSide = 0;
       player.reverseDunk = false;
       player.postPivotDir = 0;
       player.postHandPrev = null;
@@ -6839,12 +6840,14 @@
       return towardRim + (player.ballHand === 'R' ? Math.PI / 2 : -Math.PI / 2);
     }
 
-    function getLayupGlassApproachTarget(player) {
+    function getLayupGlassApproachTarget(player, preferredSide = 0) {
       const isUnderOrBehind = isUnderOrBehindBackboard(player.x, player.y);
       const sideOffset = LAYUP_FINISH_DISTANCE * (isUnderOrBehind ? 0.5 : 0.58);
       const frontOffset = LAYUP_FINISH_DISTANCE * (isUnderOrBehind ? 0.72 : 0.82);
       const left = { x: HOOP_X - sideOffset, y: HOOP_Y + frontOffset };
       const right = { x: HOOP_X + sideOffset, y: HOOP_Y + frontOffset };
+      if (preferredSide < 0) return left;
+      if (preferredSide > 0) return right;
       const leftDist = Math.hypot(player.x - left.x, player.y - left.y);
       const rightDist = Math.hypot(player.x - right.x, player.y - right.y);
       if (Math.abs(leftDist - rightDist) < 1) return player.ballHand === 'L' ? left : right;
@@ -7507,6 +7510,14 @@
       if (Math.abs(diff) > 2.2) return;    // must be roughly facing the ball
 
       me.blockConsumed = true;
+      // A defender can still pressure a layup, but cleanly swatting one out of
+      // the air is exceptionally rare. Roll once per block jump, after the hand
+      // is actually in position, rather than once per frame while it overlaps.
+      if (b.arcMode === 'LAYUP' && !isFloaterShot(b)) {
+        const blockLevel = getAttributeLevel(me, 'block');
+        const layupBlockChance = 0.01 + 0.002 * blockLevel;
+        if (Math.random() >= layupBlockChance) return;
+      }
       if (duel.isBotMatch || (duel.isSandbox && duel.sandboxSettings.botEnabled)) {
         duel.shotMeter.active = false;
         if (descending && !isShotAirball(b)) resolveGoaltend(me.color);
@@ -8493,7 +8504,7 @@
         p.moveTimer = 0.62;
         p.moveProgress = 0;
         // Left-side layups use the left hand, right-side layups use the right hand.
-        p.ballHand = p.x < HOOP_X ? 'L' : 'R';
+        if (!p.postUp) p.ballHand = p.x < HOOP_X ? 'L' : 'R';
         p.jumpZ = 0;
         p.jumpVz = 0;
       } else {
@@ -8676,12 +8687,16 @@
       let finishTx = p.x + ux * travel;
       let finishTy = p.y + uy * travel;
       let redirectedLayup = false;
+      let finishLayupSide = p.x < HOOP_X ? -1 : 1;
+      if (Math.abs(p.x - HOOP_X) < 6) finishLayupSide = p.ballHand === 'L' ? -1 : 1;
+      if (p.reverseLayup) finishLayupSide = -finishLayupSide;
 
-      // From under or behind the board, jump to the nearest front-side bank angle
-      // before releasing. This gives the shot a real path to the glass.
+      // From under or behind the board, jump to the selected front-side bank angle
+      // before releasing. Keep the approach and glass target on the same side;
+      // the post player's chosen finishing hand is independent of that side.
       if (kind === 'LAYUP'
         && (isUnderOrBehindBackboard(p.x, p.y) || distToHoop < LAYUP_FINISH_DISTANCE + 24)) {
-        const approach = getLayupGlassApproachTarget(p);
+        const approach = getLayupGlassApproachTarget(p, finishLayupSide);
         finishTx = approach.x;
         finishTy = approach.y;
         redirectedLayup = true;
@@ -8695,12 +8710,13 @@
         const ry = finishTy - HOOP_Y;
         const rr = Math.hypot(rx, ry) || 1;
         if (Math.abs(rx) < 22) {
-          const side = rx >= 0 ? 1 : -1;
+          const side = finishLayupSide;
           const ang = Math.atan2(ry, rx) + side * 0.28;
           finishTx = HOOP_X + Math.cos(ang) * rr;
           finishTy = HOOP_Y + Math.sin(ang) * rr;
         }
       }
+      if (kind === 'LAYUP') p.finishLayupSide = finishLayupSide;
       p.finishTx = finishTx;
       p.finishTy = finishTy;
       const finishTravel = redirectedLayup
@@ -8714,9 +8730,8 @@
         ? 1.15
         : Math.max(0.36, Math.min(1.0, (finishTravel / finishSpeed) / releaseAt))
           / finishAgility / (1 + 0.09 * acrobatLevel);
-      // Finish with the hand on the side of the rim we are actually attacking
-      // (the stagger can move the finish across the basket).
-      if (kind === 'LAYUP') p.ballHand = finishTx < HOOP_X ? 'L' : 'R';
+      // In a post-up, keep the player's chosen hand independent of the glass side.
+      if (kind === 'LAYUP' && !p.postUp) p.ballHand = finishLayupSide < 0 ? 'L' : 'R';
 
       duel.ball.shotType = kind;
       duel.ball.posterDunk = kind === 'DUNK' && Boolean(p.posterDunk);
@@ -8956,7 +8971,7 @@
       const rel = getDribbleBallWorldPosition(p);
       const b = duel.ball;
       const dunk = p.finishKind === 'DUNK';
-      if (!dunk) p.ballHand = p.x < HOOP_X ? 'L' : 'R';   // left side = left hand
+      if (!dunk && p.finishKind !== 'LAYUP') p.ballHand = p.x < HOOP_X ? 'L' : 'R';
       b.state = 'SHOT';
       b.shotResolved = false;
       b.progress = 0;
@@ -8976,10 +8991,7 @@
       // Every layup goes off the glass; the side comes from the player's position
       // (or their ball hand when they are dead center).
       const isLayup = !dunk && p.finishKind === 'LAYUP';
-      let side = p.x >= HOOP_X ? 1 : -1;
-      if (Math.abs(p.x - HOOP_X) < 6) side = p.ballHand === 'L' ? -1 : 1;
-      // A reverse layup goes up and under, laying it in from the far side.
-      if (p.reverseLayup) side = -side;
+      const side = p.finishLayupSide || (p.x >= HOOP_X ? 1 : -1);
       const lateral = Math.abs(p.x - HOOP_X);
       const angledLayup = isLayup && lateral >= 16;   // use the glass when the angle is there
       b.glassSide = side;
