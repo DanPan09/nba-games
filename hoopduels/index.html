@@ -1973,6 +1973,11 @@
         legendaryDesc: 'Knew it was coming before they did.',
         agility: Object.freeze([0.20, 0.25, 0.30, 0.35, 0.40, 0.45]),
         defenseSpeedLevels: Object.freeze([0, 0, 0, 0, 0, 1])
+      }),
+      Object.freeze({
+        key: 'floatgame', label: 'Float Game',
+        desc: 'Unlocks the floater: A high arching shot that is difficult to block. Use it by getting close to the net and shooting while slowing down or stopped.',
+        legendaryDesc: 'Float game borderline unstoppable.'
       })
     ]);
     const BADGE_MAX_LEVEL = 6;
@@ -2054,27 +2059,37 @@
     // Nudge icons whose artwork isn't centered in the 24x24 viewBox.
     const BADGE_ICON_OFFSETS = Object.freeze({
       acrobat: Object.freeze([1.1, 1.7]),
-      bruiser: Object.freeze([0.5, 0.3])
+      bruiser: Object.freeze([0.5, 0.3]),
+      bulldozer: Object.freeze([0, 0.25])
     });
 
     // Badges drawn from an image file instead of the inline SVG set.
     const BADGE_IMAGE_ICONS = Object.freeze({
       acrobat: 'assets/stickordan.png',
       anklebreaker: 'assets/ankle.png',
-      reflexes: 'assets/lightning.png'
+      reflexes: 'assets/lightning.png',
+      floatgame: 'assets/floatgame.png'
     });
 
     // Per-icon size tweaks for the image-based badges (fraction of the default).
     const BADGE_IMAGE_ICON_SCALES = Object.freeze({
       anklebreaker: 0.62,
-      reflexes: 0.72
+      reflexes: 0.72,
+      floatgame: 0.60
+    });
+
+    // Centering tweaks (%) for image-based badge icons whose opaque artwork is off-center.
+    const BADGE_IMAGE_ICON_OFFSETS = Object.freeze({
+      acrobat: Object.freeze([0, 3.4])
     });
 
     function getBadgeIconSvg(key) {
       const image = BADGE_IMAGE_ICONS[key];
       if (image) {
         const pct = Math.round(55 * (BADGE_IMAGE_ICON_SCALES[key] || 1));
-        return `<img src="${image}" alt="" draggable="false" class="aspect-square object-contain pointer-events-none select-none" style="width:${pct}%" />`;
+        const [ox, oy] = BADGE_IMAGE_ICON_OFFSETS[key] || [0, 0];
+        const transform = (ox || oy) ? `transform:translate(${ox}%,${oy}%);` : '';
+        return `<img src="${image}" alt="" draggable="false" class="aspect-square object-contain pointer-events-none select-none" style="width:${pct}%;${transform}" />`;
       }
       const [dx, dy] = BADGE_ICON_OFFSETS[key] || [0, 0];
       return `<svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="w-[32%] aspect-square pointer-events-none"><g transform="translate(${dx} ${dy})">${BADGE_ICONS[key] || ''}</g></svg>`;
@@ -2204,7 +2219,7 @@
         if (key && level > 0) {
           return `<button type="button" onclick="selectBadgeSlot(${i})" title="Replace badge"
             class="relative w-[78px] h-[78px] rounded-full flex items-center justify-center border border-white/40 transition hover:bg-white/10 ${activeRing}">
-            <span class="pointer-events-none">${getBadgeMedallionHtml(key, level, 0.64)}</span>
+            <span class="flex items-center justify-center pointer-events-none">${getBadgeMedallionHtml(key, level, 0.64)}</span>
             <span role="button" tabindex="0" title="Badge info"
               onclick="event.stopPropagation(); openBadgeDetail('${key}')"
               class="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-blue-500 border border-white text-[10px] font-black leading-none text-white flex items-center justify-center hover:bg-blue-400">i</span>
@@ -2767,7 +2782,7 @@
       if (medallion) {
         medallion.innerHTML = `<div class="relative flex items-center justify-center" style="${getBadgeSpriteStyle(level, 1.6)}">
           <span class="absolute inset-0 flex items-center justify-center drop-shadow-[0_1px_3px_rgba(0,0,0,0.6)]">
-            <span class="block w-full h-full flex items-center justify-center">${getBadgeIconSvg(def.key)}</span>
+            <span class="w-full h-full flex items-center justify-center">${getBadgeIconSvg(def.key)}</span>
           </span>
         </div>`;
       }
@@ -5781,7 +5796,7 @@
 
     function skipTutorial() { exitTutorial(); }
 
-    function setupSandboxPossession() {
+    function setupSandboxPossession(offenseOverride = null) {
       if (!duel.isSandbox) return;
       clearTimeout(duel.calloutTimer);
       duel.calloutTimer = null;
@@ -5789,7 +5804,9 @@
       applySandboxBuilds();
       duel.possessionId += 1;
       const botEnabled = Boolean(duel.sandboxSettings.botEnabled);
-      duel.offenseColor = botEnabled && duel.sandboxSettings.defense ? 'blue' : 'red';
+      duel.offenseColor = botEnabled && duel.sandboxSettings.defense
+        ? 'blue'
+        : (botEnabled && (offenseOverride === 'red' || offenseOverride === 'blue') ? offenseOverride : 'red');
       duel.subPhase = botEnabled ? 'CHECK' : 'LIVE';
       duel.shotClockRunning = false;
       duel.shotClockDeadline = 0;
@@ -5820,6 +5837,7 @@
       b.vz = 0;
       b.spin = 0;
       b.shotResolved = false;
+      b.floaterShot = false;
       b.underNet = false;
       b.blockDead = false;
       b.blockBounceCount = 0;
@@ -6276,6 +6294,7 @@
         p.dunkStyle = payload.dunkStyle || null;
         p.finishDur = payload.finishDur || 0.7;
         p.targetFinishT = payload.finishT || 0;
+        p.floaterShot = Boolean(payload.floaterShot);
       });
 
       channel.on('broadcast', { event: 'ball_sync' }, ({ payload }) => {
@@ -6580,6 +6599,8 @@
       player.finishMomentumX = 0;
       player.finishMomentumY = 0;
       player.hookShot = false;
+      player.floaterShot = false;
+      player.slowingDown = false;
       player.reverseLayup = false;
       player.reverseDunk = false;
       player.postPivotDir = 0;
@@ -6616,7 +6637,7 @@
 
     function setupPossession(offenseColor, { clearPendingResolution = true } = {}) {
       if (duel.isSandbox) {
-        setupSandboxPossession();
+        setupSandboxPossession(offenseColor);
         return;
       }
       duel.possessionId += 1;
@@ -6674,6 +6695,7 @@
       duel.ball.progress = 0;
       duel.ball.duration = 0.34;
       duel.ball.shotResolved = false;
+      duel.ball.floaterShot = false;
       duel.ball.underNet = false;
       duel.ball.blockDead = false;
       duel.ball.blockBounceCount = 0;
@@ -7297,8 +7319,16 @@
       return Math.max(0, Math.min(1, 1 - Math.abs(z - peak) / span));
     }
 
+    function isFloaterShot(ball = duel.ball) {
+      return Boolean(
+        (ball && (ball.floaterShot || ball.shotType === 'FLOATER'))
+        || (duel.subPhase === 'SHOOTING' && duel.shotMeter && duel.shotMeter.finishKind === 'FLOATER')
+      );
+    }
+
     function getJumperDistanceFactor(ball, shooter) {
       const b = ball || duel.ball;
+      if (isFloaterShot(b)) return 0;
       const isFinish = b.arcMode === 'LAYUP' || b.arcMode === 'DUNK'
         || (duel.shotMeter && duel.shotMeter.isFinish);
       if (isFinish) return 0;
@@ -7326,6 +7356,7 @@
       let range = Math.max(18, DEF_BLOCK_RANGE + 14 * body.heightF + 10 * body.wingF);
       const longFactor = getJumperDistanceFactor(ball, shooter);
       range *= (1 - 0.45 * longFactor);
+      if (isFloaterShot(ball)) range *= 0.68;
       const { heightDiff, vertMitigation } = getHeightMismatchBlockPenalty(defender, shooter);
       if (heightDiff > 0) {
         range *= Math.max(0.55, 1 - heightDiff * (0.28 - 0.14 * vertMitigation));
@@ -7340,9 +7371,10 @@
       const body = defender ? getBodyGameplayStats(defender) : null;
       const { heightDiff, vertMitigation } = getHeightMismatchBlockPenalty(defender, shooter);
       const mismatchPenalty = heightDiff * (16 - 8 * vertMitigation);
-      const base = Math.max(8, 26 + (jumpZ || 0) * 0.72
+      let base = Math.max(8, 26 + (jumpZ || 0) * 0.72
         + (body ? 9 * body.heightF + 7 * body.wingF : 0)
         - mismatchPenalty);
+      if (isFloaterShot(ball)) base *= 0.62;
       return base * (1 - 0.55 * getBallPeakProximity(ball));
     }
 
@@ -7400,7 +7432,7 @@
         [shooter]: duel.scores[shooter] + points
       };
       const hasWon = nextScores[shooter] >= WIN_SCORE;
-      const nextOffense = shooter;
+      const nextOffense = shooter === 'red' ? 'blue' : 'red';
       const subText = hasWon
         ? `${shooter.toUpperCase()} WINS ${nextScores.red} - ${nextScores.blue}!`
         : `+${points} PTS • ${nextOffense.toUpperCase()} BALL NEXT`;
@@ -7534,7 +7566,7 @@
     }
 
     function getShootingAttributeKey(meter) {
-      if (meter && (meter.isFinish || meter.finishKind === 'SKYHOOK')) return 'finishing';
+      if (meter && (meter.isFinish || meter.finishKind === 'SKYHOOK' || meter.finishKind === 'FLOATER')) return 'finishing';
       return meter && meter.points === 3 ? 'threePointer' : 'midRange';
     }
 
@@ -7962,6 +7994,10 @@
       if (duel.shotMeter && duel.shotMeter.isFinish) {
         shooterResist *= Math.max(0.5, 1 - 0.05 * getBadgeLevelFor(shooter, 'acrobat'));
       }
+      // Floater: high-arching release makes defender contests much less effective.
+      if ((duel.shotMeter && duel.shotMeter.finishKind === 'FLOATER') || shooter.floaterShot) {
+        shooterResist *= 0.42;
+      }
       // Direction matters even at point-blank range: a defender directly behind the
       // shooter is out of the shooting lane. From behind, a contest is practically
       // meaningless unless the defender is tall enough / jumps high enough to
@@ -7993,7 +8029,7 @@
       m.contest = contest;
       const baseW = m.baseGreenWidth || 0.16;
       const minBar = Math.min(baseW, 0.028);
-      const contestWeight = m.isFinish ? 0.9 : 0.68;
+      const contestWeight = m.finishKind === 'FLOATER' ? 0.35 : (m.isFinish ? 0.9 : 0.68);
       const width = Math.max(minBar, baseW * (1 - contestWeight * contest));
       m.greenEnd = Math.min(0.97, m.greenStart + width);
     }
@@ -8012,7 +8048,15 @@
       const contest = Math.max(meter.contest || 0, computeShotContest(shooter, defender));
       let distanceBase;
 
-      if (meter.isFinish) {
+      if (meter.finishKind === 'FLOATER') {
+        const floatLevel = Math.max(1, getBadgeLevelFor(shooter, 'floatgame'));
+        const floatT = (floatLevel - 1) / 5;
+        const bronzeDistFalloff = Math.max(0, Math.min(1, (hoopDist + 96 - 90) / 330));
+        const bronzeBase = 0.53 - 0.21 * bronzeDistFalloff;
+        const layupFalloff = Math.max(0, Math.min(1, (hoopDist - 70) / 180));
+        const layupBase = 0.92 - 0.20 * layupFalloff;
+        distanceBase = bronzeBase + (layupBase - bronzeBase) * floatT;
+      } else if (meter.isFinish) {
         // Layups are much easier than jumpers and fade gently as the finish starts
         // farther from the basket.
         const falloff = Math.max(0, Math.min(1, (hoopDist - 70) / 180));
@@ -8047,12 +8091,16 @@
       const openness = Math.max(0, Math.min(1, (defenderDist - 38) / 125));
       // Layups punish a contest more than jumpers do, and elite shooters barely
       // feel a contest at all.
-      const contestPenalty = (meter.isFinish ? 0.62 : 0.44) * (1 - 0.35 * elite);
+      const contestPenalty = (meter.finishKind === 'FLOATER'
+        ? 0.20
+        : (meter.isFinish ? 0.62 : 0.44)) * (1 - 0.35 * elite);
       // Elite shooters convert open looks at a very high rate; open space helps
       // a weak three-point shooter far less.
-      const openWeight = meter.isFinish
-        ? 0.26
-        : (meter.points === 3 ? 0.12 + 0.3 * elite : 0.18 + 0.24 * elite);
+      const openWeight = meter.finishKind === 'FLOATER'
+        ? 0.22
+        : (meter.isFinish
+          ? 0.26
+          : (meter.points === 3 ? 0.12 + 0.3 * elite : 0.18 + 0.24 * elite));
       // A small finishing touch-up: close attempts are the bot's best look.
       const finishBonus = meter.isFinish ? 0.04 : 0;
       const chance = distanceBase + openness * openWeight - contest * contestPenalty + finishBonus;
@@ -8186,6 +8234,7 @@
       const distToDef = Math.hypot(p.x - def.x, p.y - def.y);
       const isThree = isThreePointLocation(p.x, p.y);
       p.hookShot = false;   // only the skyhook branch turns this back on
+      p.floaterShot = false;
 
       // Significant momentum away from the rim turns close attempts into fadeaways:
       // no layups or dunks when you are drifting backward.
@@ -8211,6 +8260,14 @@
 
       // Posting up within 10 feet but outside point-blank range: skyhook.
       const skyhook = !movingAway && p.postUp && distToHoop > 120 && distToHoop <= 160;
+      const floatGameLevel = getBadgeLevelFor(p, 'floatgame');
+      const defenderInFront = !isDefenderBlownBy(p, def) && (!isLaneClear(p, def) || distToDef <= 150);
+      const rawMoveX = (keys.d ? 1 : 0) - (keys.a ? 1 : 0);
+      const rawMoveY = (keys.s ? 1 : 0) - (keys.w ? 1 : 0);
+      const holdingMove = Math.hypot(rawMoveX, rawMoveY) > 0 || (keys.i && !keys.k);
+      const curSpeed = Math.hypot(p.vx || 0, p.vy || 0);
+      const isSlowingOrStationary = p.ballPickedUp || Boolean(p.slowingDown) || (curSpeed <= 35 && !holdingMove);
+      const floater = isFinishRange && !skyhook && floatGameLevel > 0 && defenderInFront && isSlowingOrStationary;
 
       // Carry current momentum into the air (just a bit slower). After a gather
       // (pump fake / picked-up ball) WASD chooses which way the shot leans or fades,
@@ -8274,6 +8331,31 @@
         p.airVx = 0;
         p.airVy = 0;
         // Jump shots are always right-handed unless the shooter is a lefty.
+        p.ballHand = isLefty(p) ? 'L' : 'R';
+        p.jumpZ = 1;
+        p.jumpVz = 115 * getVerticalJumpScale(p) * getFatigueScale(p) * getJumpBoostMultiplier(p);
+        consumeBouncyCastle(p);
+      } else if (floater) {
+        // Floater: one-handed overhand high-arcing substitute for contested finishes
+        // when slowing down or stationary with a defender in front.
+        duel.shotMeter.isFinish = false;
+        duel.shotMeter.finishKind = 'FLOATER';
+        duel.shotMeter.points = 2;
+        duel.shotMeter.shotLabel = 'FLOATER';
+        duel.shotMeter.speed = 1.75;
+        const finishScale = attributeScale(p, 'finishing', 0.45, 1);
+        const staminaScale = getStaminaShotPenalty(p, distToHoop);
+        const bronzeNorm = Math.max(0, Math.min(1, (distToHoop + 96 - 90) / 330));
+        const bronzeWidth = Math.max(0.07, (0.225 - bronzeNorm * 0.11) * finishScale * staminaScale);
+        const layupFalloff = Math.max(0, Math.min(1, (distToHoop - 80) / 165));
+        const layupWidth = Math.max(0.30, 0.46 - 0.10 * layupFalloff) * finishScale * staminaScale;
+        const floatT = Math.max(0, Math.min(1, (floatGameLevel - 1) / 5));
+        const windowSize = Math.max(0.07, Math.min(0.97 - LAYUP_GREEN_START, bronzeWidth + (layupWidth - bronzeWidth) * floatT));
+        duel.shotMeter.baseGreenWidth = windowSize;
+        duel.shotMeter.greenStart = LAYUP_GREEN_START;
+        duel.shotMeter.greenEnd = Math.min(0.97, LAYUP_GREEN_START + windowSize);
+        p.moveType = null;
+        p.floaterShot = true;
         p.ballHand = isLefty(p) ? 'L' : 'R';
         p.jumpZ = 1;
         p.jumpVz = 115 * getVerticalJumpScale(p) * getFatigueScale(p) * getJumpBoostMultiplier(p);
@@ -8550,10 +8632,12 @@
       if (kind === 'LAYUP') p.ballHand = finishTx < HOOP_X ? 'L' : 'R';
 
       duel.ball.shotType = kind;
+      duel.ball.floaterShot = false;
       duel.ball.shotPoints = 2;
       duel.ball.shotMade = made;
       duel.ball.shooterColor = p.color;
       duel.ball.shotResolved = false;
+      duel.ball.floaterShot = false;
       duel.ball.underNet = false;
 
       // Layups keep most of the player's momentum instead of stopping them dead.
@@ -8665,7 +8749,9 @@
       // higher and harder to block at its peak while still arriving at the rim.
       b.duration = Math.max(0.84, Math.min(1.55, 0.78 + distToHoop * 0.00105));
       b.hookShot = Boolean(p.hookShot);
+      b.floaterShot = Boolean(p.floaterShot);
       if (b.hookShot) b.duration = Math.min(1.75, b.duration * 1.3);   // hooks arc much higher
+      if (b.floaterShot) b.duration = Math.min(1.85, Math.max(1.28, b.duration * 1.48));   // floaters arc higher than normal shots
       const launchVz = (RIM_Z - b.startZ) / b.duration + 0.5 * GRAVITY * b.duration;
       b.arcPeak = b.startZ + (launchVz * launchVz) / (2 * GRAVITY);
       b.shotType = duel.shotMeter.shotLabel;
@@ -9152,8 +9238,10 @@
       b.shotResolved = true;
 
       const shooter = b.shooterColor;
-      // Make-it, take-it: on a made basket the scorer keeps the ball; on a miss it changes hands
-      const nextOffense = duel.isSandbox ? shooter : (b.shotMade ? shooter : (shooter === 'red' ? 'blue' : 'red'));
+      // Loser's ball: the defender takes possession after either a make or a miss.
+      const nextOffense = duel.isSandbox && !duel.sandboxSettings.botEnabled
+        ? shooter
+        : (shooter === 'red' ? 'blue' : 'red');
       const isDunk = b.arcMode === 'DUNK';
 
       if (b.shotMade) {
@@ -9351,7 +9439,7 @@
       if (duel.isSandbox && duel.sandboxSettings.autoReset) {
         if (payload.scores) duel.scores = { ...payload.scores };
         updateScoreHud();
-        setupSandboxPossession();
+        setupSandboxPossession(payload.nextOffense);
         return;
       }
       if (duel.isSandbox && duel.sandboxSettings.botEnabled && duel.sandboxSettings.defense
@@ -9964,6 +10052,7 @@
         handleLean: manual.postHandle / 100,
         // contactFade: 0 = prefer contact, 100 = prefer fading.
         fadeLean: manual.contactFade / 100,
+        contactLean: 1 - manual.contactFade / 100,
         // A player whose finishing dwarfs their jumper ratings lives at the rim.
         finishFirst: finishing >= 8 && finishing >= Math.max(three, mid) + 5
       };
@@ -9997,6 +10086,23 @@
         return Math.min(normalDistance, Math.max(8, getBodySeparation(human, bot) - 2));
       }
       return normalDistance;
+    }
+
+    function shouldBotShootFloater(bot, human, distToHoop, distToDef, laneClear, defAtRim, defBigger, tend) {
+      if (getBadgeLevelFor(bot, 'floatgame') <= 0) return false;
+      if (bot.postUp || isThreePointLocation(bot.x, bot.y) || distToHoop > 210) return false;
+      const defenderInFront = !isDefenderBlownBy(bot, human)
+        && (!laneClear || distToDef <= 150 || defAtRim);
+      if (!defenderInFront) return false;
+      const estimatedContest = computeShotContest(bot, human);
+      const defActive = (human.blockTimer || 0) > 0 || (human.jumpZ || 0) > 4 || human.defStance;
+      const defBlockRating = getAttributeLevel(human, 'block');
+      const highThreat = estimatedContest >= 0.24
+        || defActive
+        || defBigger
+        || (defAtRim && defBlockRating >= 6)
+        || (!laneClear && distToDef <= 115);
+      return highThreat || (distToDef <= 135 && tend.contactLean >= 0.5);
     }
 
     function updateBotAI(dt) {
@@ -10161,6 +10267,10 @@
         // Urgent shot clock or good open look
         if (clockUrgent && !bot.moveType
           && !(inThree && getAttributeLevel(bot, 'threePointer') <= 0)) {
+          if (shouldBotShootFloater(bot, human, distToHoop, distToDef, laneClear, defAtRim, defBigger, tend)) {
+            clearBotDirectionalKeys(keys);
+            bot.slowingDown = true;
+          }
           triggerBotShot(bot, human);
           return;
         }
@@ -10209,6 +10319,13 @@
           const postMoveBusy = bot.moveType === 'dropstep' || bot.moveType === 'spin';
           const shotNow = rimFinishNow || mustShootJumper || (!rimOpen && (canFinish || openThree || openMiddy));
           if (!postWorking && !postMoveBusy && shotNow) {
+            if ((canFinish || rimFinishNow) && !hookReady
+              && shouldBotShootFloater(bot, human, distToHoop, distToDef, laneClear, defAtRim, defBigger, tend)) {
+              clearBotDirectionalKeys(keys);
+              bot.slowingDown = true;
+              triggerBotShot(bot, human);
+              return;
+            }
             const estimatedContest = computeShotContest(bot, human);
             const likelyBlock = estimatedContest >= 0.26
               && (human.blockCooldown <= 0 || human.defStance || human.blockTimer > 0);
@@ -10920,6 +11037,9 @@
           }
           // A pump fake bleeds momentum off fast but not instantly.
           if ((me.pumpFakeTimer || 0) > 0) steerBrake = Math.max(steerBrake, BRAKE * 2.2);
+          const curSp = Math.hypot(me.vx, me.vy);
+          const tgtSp = Math.hypot(moveVx, moveVy);
+          me.slowingDown = curSp <= 35 || tgtSp < curSp - 1;
           steerVelocity(me, moveVx, moveVy, dt, steerAccel, steerBrake, steerTurn);
         }
         // Bump effects: brief momentum loss plus any knockback impulse.
@@ -11456,7 +11576,8 @@
             finishKind: me.finishKind,
             dunkStyle: me.dunkStyle,
             finishT: Math.round((me.finishT || 0) * 100) / 100,
-            finishDur: me.finishDur
+            finishDur: me.finishDur,
+            floaterShot: Boolean(me.floaterShot)
           }
         });
 
@@ -11500,6 +11621,7 @@
                 duration: b.duration,
                 arcPeak: b.arcPeak,
                 arcMode: b.arcMode,
+                floaterShot: Boolean(b.floaterShot),
                 glassSide: b.glassSide,
                 glassHit: Boolean(b.glassHit),
                 bankShot: Boolean(b.bankShot),
@@ -11518,6 +11640,7 @@
                 shooterColor: duel.shotMeter.shooterColor || null,
                 progress: Math.round(duel.shotMeter.progress * 1000) / 1000,
                 speed: duel.shotMeter.speed,
+                finishKind: duel.shotMeter.finishKind || null,
                 greenStart: duel.shotMeter.greenStart,
                 greenEnd: duel.shotMeter.greenEnd,
                 baseGreenWidth: duel.shotMeter.baseGreenWidth,
@@ -11638,13 +11761,16 @@
           if (player.hookShot) {
             // Hook: the ball arm sweeps up and over the shoulder, across the body.
             reachOut = 1; forwardReach = 18; elbowOut = 12; raise = 26;
+          } else if (player.floaterShot) {
+            // Floater: one-handed overhand high release.
+            reachOut = 2; forwardReach = 24; elbowOut = 5; raise = 28;
           } else {
             reachOut = 4;
             forwardReach = 31;
             elbowOut = 4;
           }
-        } else if (player.finishKind === 'LAYUP') {
-          // Layups are one-handed: no mirrored reach from the off arm.
+        } else if (player.finishKind === 'LAYUP' || player.floaterShot) {
+          // Layups and floaters are one-handed: no mirrored reach from the off arm.
           reachOut = 2; forwardReach = -2; elbowOut = 5; raise = -1;
         } else {
           reachOut = 9;
@@ -11655,8 +11781,10 @@
         // Jumping up & lifting ball forward toward release point
         if (isBallHand && player.hookShot) {
           reachOut = 2; forwardReach = 15; elbowOut = 10; raise = 19;
-        } else if (!isBallHand && player.finishKind === 'LAYUP') {
-          // Layup gather is one-handed: the off arm stays low and close.
+        } else if (isBallHand && player.floaterShot) {
+          reachOut = 3; forwardReach = 17; elbowOut = 6; raise = 21;
+        } else if (!isBallHand && (player.finishKind === 'LAYUP' || player.floaterShot)) {
+          // Layup and floater gathers are one-handed: the off arm stays low and close.
           reachOut = 2; forwardReach = -2; elbowOut = 5; raise = -1;
         } else {
           reachOut = 6;
@@ -11871,7 +11999,7 @@
 
       // Two-hand gather or shot release
       if (player.ballPickedUp || duel.subPhase === 'SHOOTING' || player.releaseTimer > 0) {
-        if (player.releaseTimer > 0) {
+        if (player.releaseTimer > 0 || (duel.subPhase === 'SHOOTING' && (player.floaterShot || player.hookShot))) {
           return at(activeHand.handX, activeHand.handY, 10, activeHand.raise);
         }
         const leftHand = getArmJoints(player, 'L');

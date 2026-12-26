@@ -111,6 +111,10 @@
       {
         "name": "ankle breaker",
         "level": 2
+      },
+      {
+        "name": "floatgame",
+        "level": 1
       }
     ],
     "abilities": {}
@@ -152,6 +156,10 @@
       },
       {
         "name": "bulldozer",
+        "level": 1
+      },
+      {
+        "name": "floatgame",
         "level": 1
       }
     ],
@@ -588,6 +596,10 @@
       {
         "name": "reflexes",
         "level": 5
+      },
+      {
+        "name": "floatgame",
+        "level": 1
       }
     ],
     "abilities": {
@@ -840,6 +852,10 @@
       {
         "name": "deadeye",
         "level": 4
+      },
+      {
+        "name": "floatgame",
+        "level": 3
       }
     ],
     "abilities": {
@@ -1050,6 +1066,10 @@
       {
         "name": "reflexes",
         "level": 2
+      },
+      {
+        "name": "floatgame",
+        "level": 2
       }
     ],
     "abilities": {
@@ -1224,8 +1244,8 @@
     "reward": 810,
     "badges": [
       {
-        "name": "bulldozer",
-        "level": 1
+        "name": "floatgame",
+        "level": 2
       },
       {
         "name": "bruiser",
@@ -1320,8 +1340,8 @@
         "level": 2
       },
       {
-        "name": "acrobat",
-        "level": 1
+        "name": "floatgame",
+        "level": 3
       }
     ],
     "abilities": {
