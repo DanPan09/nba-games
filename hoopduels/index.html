@@ -275,6 +275,23 @@
     #upgrade-screen .upgrade-buy { background: #3b82f6; color: #fff; }
     .upgrade-cost.is-unaffordable { color: #fb7185; }
 
+    #arena-screen.sandbox-menu-active { padding-left: 0; }
+    #sandbox-menu { position: absolute; left: 0.5rem; top: 3.7rem; bottom: 0.25rem; width: 10.25rem; }
+    .sandbox-option { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 0.4rem; border-radius: 0.5rem; border: 1px solid #27272a; background: #18181b; padding: 0.45rem 0.5rem; color: #a1a1aa; font-size: 9px; font-weight: 900; text-align: left; text-transform: uppercase; letter-spacing: 0.04em; transition: 150ms; }
+    .sandbox-option:hover:not(:disabled) { border-color: #52525b; color: #fff; }
+    .sandbox-option:disabled { opacity: 0.45; }
+    .sandbox-switch { position: relative; width: 25px; height: 14px; flex: 0 0 auto; border-radius: 999px; background: #3f3f46; transition: 150ms; }
+    .sandbox-switch::after { content: ''; position: absolute; left: 2px; top: 2px; width: 10px; height: 10px; border-radius: 999px; background: #a1a1aa; transition: 150ms; }
+    .sandbox-option[aria-pressed="true"] { border-color: #3b82f6; background: #172554; color: #dbeafe; }
+    .sandbox-option[aria-pressed="true"] .sandbox-switch { background: #2563eb; }
+    .sandbox-option[aria-pressed="true"] .sandbox-switch::after { transform: translateX(11px); background: #fff; }
+    .sandbox-bot-tab { border-radius: 0.5rem; padding: 0.45rem; color: #71717a; font-size: 10px; font-weight: 900; text-transform: uppercase; }
+    .sandbox-bot-tab.is-active { background: #fff; color: #09090b; }
+    @media (max-width: 767px) {
+      #arena-screen.sandbox-menu-active { padding-left: 0; padding-top: 0; }
+      #sandbox-menu { position: absolute; left: 0.25rem; top: 3.7rem; bottom: auto; width: min(10.25rem, 34vw); max-height: 56vh; overflow-y: auto; }
+    }
+
     .upgrade-buy {
       flex-shrink: 0;
       min-width: 3rem;
@@ -1133,12 +1150,58 @@
         </section>
 
         <!-- SCREEN 4: HALFCOURT 1V1 ARENA -->
-        <section id="arena-screen" class="hidden w-full h-full max-h-full flex flex-col items-center justify-center gap-2 animate-pop overflow-hidden">
+        <section id="arena-screen" class="hidden relative w-full h-full max-h-full flex flex-col items-center justify-center gap-2 animate-pop overflow-hidden">
+
+          <aside id="sandbox-menu" class="hidden z-20 rounded-2xl border border-zinc-800 bg-zinc-950/95 p-2.5 shadow-xl">
+            <div class="mb-2 px-1 text-[10px] font-black uppercase tracking-[0.18em] text-zinc-300">Sandbox Menu</div>
+            <div class="space-y-1">
+              <button type="button" data-sandbox-toggle="botEnabled" onclick="toggleSandboxOption('botEnabled'); this.blur()" class="sandbox-option">
+                <span>Bot</span><span class="sandbox-switch" aria-hidden="true"></span>
+              </button>
+              <button id="sandbox-edit-bot" type="button" onclick="openSandboxBotEditor()"
+                class="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-2 py-1.5 text-left text-[9px] font-black uppercase tracking-wider text-white opacity-40 transition hover:bg-zinc-800 disabled:cursor-not-allowed">
+                Edit Bot
+              </button>
+              <button type="button" data-sandbox-toggle="mirrorBot" onclick="toggleSandboxOption('mirrorBot'); this.blur()" class="sandbox-option">
+                <span>Mirror Bot</span><span class="sandbox-switch" aria-hidden="true"></span>
+              </button>
+              <button type="button" data-sandbox-toggle="defense" onclick="toggleSandboxOption('defense'); this.blur()" class="sandbox-option">
+                <span>Defense</span><span class="sandbox-switch" aria-hidden="true"></span>
+              </button>
+              <button type="button" data-sandbox-toggle="infiniteStamina" onclick="toggleSandboxOption('infiniteStamina'); this.blur()" class="sandbox-option">
+                <span>Infinite Stamina</span><span class="sandbox-switch" aria-hidden="true"></span>
+              </button>
+              <button type="button" data-sandbox-toggle="autoReset" onclick="toggleSandboxOption('autoReset'); this.blur()" class="sandbox-option">
+                <span>Auto-Reset</span><span class="sandbox-switch" aria-hidden="true"></span>
+              </button>
+            </div>
+            <div class="mt-2 border-t border-zinc-800 px-1 pt-2 text-[8px] font-bold uppercase tracking-wider text-zinc-500">
+              Hotkey <span class="float-right rounded border border-zinc-700 bg-zinc-900 px-1 text-zinc-300">Enter</span>
+              <div class="mt-1 normal-case tracking-normal">Quick reset to check</div>
+            </div>
+          </aside>
+
+          <section id="tutorial-guide" class="hidden absolute right-3 top-3 z-30 w-[min(19rem,calc(100%-1.5rem))] rounded-2xl border border-emerald-400/60 bg-zinc-950/95 p-3.5 shadow-2xl sm:p-4">
+            <div class="flex items-center justify-between gap-2">
+              <div id="tutorial-progress" class="text-[9px] font-black uppercase tracking-[0.18em] text-emerald-300">Tutorial · 1 / 13</div>
+              <button id="tutorial-skip" type="button" onclick="skipTutorial()" class="rounded-md border border-zinc-700 px-2 py-1 text-[8px] font-black uppercase tracking-wider text-zinc-400 hover:text-white">Skip</button>
+            </div>
+            <h2 id="tutorial-title" class="mt-1.5 font-mono text-lg font-black uppercase leading-tight text-white">Movement</h2>
+            <p id="tutorial-instruction" class="mt-1.5 text-[11px] font-semibold leading-relaxed text-zinc-200"></p>
+            <div id="tutorial-status" class="mt-2 border-t border-zinc-800 pt-2 text-[9px] font-bold uppercase tracking-wider text-emerald-300">Reach the green target</div>
+            <div class="mt-3 flex gap-2">
+              <button id="tutorial-next" type="button" onclick="nextTutorialStage()" disabled class="flex-1 rounded-lg bg-emerald-400 px-3 py-2 text-[10px] font-black uppercase tracking-wider text-zinc-950 opacity-40 cursor-not-allowed transition">Next</button>
+            </div>
+          </section>
 
           <!-- Top Scoreboard & Match HUD -->
           <div class="w-full max-w-[840px] bg-zinc-900 border border-zinc-800 rounded-2xl px-3.5 py-2 flex flex-nowrap items-center justify-between gap-2">
             <!-- Left: Room & Player Role -->
             <div class="flex shrink-0 items-center gap-2">
+              <button id="sandbox-menu-toggle" type="button" onclick="toggleSandboxMenu()" aria-expanded="false"
+                class="hidden whitespace-nowrap rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1 font-mono text-[10px] font-black uppercase text-zinc-300 transition hover:border-zinc-500 hover:text-white">
+                Show Menu
+              </button>
               <span id="hud-room-chip" class="whitespace-nowrap px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-800 font-mono text-xs font-black text-zinc-400">
                 <span id="hud-room-label">ROOM</span> <span id="hud-room-code" class="text-white">----</span>
               </span>
@@ -1148,7 +1211,7 @@
             </div>
 
             <!-- Center: First to 11 Score Counter -->
-            <div class="flex min-w-0 items-center gap-2.5 bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-1.5">
+            <div id="scoreboard-score" class="flex min-w-0 items-center gap-2.5 bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-1.5">
               <div id="score-red-side" class="flex min-w-0 items-center gap-2">
                 <span class="w-2.5 h-2.5 shrink-0 rounded-full bg-red-500"></span>
                 <span id="score-red-label" class="inline-block font-mono text-xs font-bold text-zinc-400 max-w-[96px] truncate">RED</span>
@@ -1264,6 +1327,27 @@
 
         </section>
 
+        <div id="sandbox-bot-editor" class="hidden fixed inset-0 z-[55] flex items-center justify-center bg-zinc-950/85 px-3 py-4">
+          <section class="flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-3xl border border-zinc-700 bg-[#1d1d21] p-4 shadow-2xl">
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <div class="text-[9px] font-black uppercase tracking-[0.2em] text-zinc-500">Sandbox</div>
+                <h2 class="font-mono text-xl font-black uppercase tracking-tight text-white">Edit Bot</h2>
+              </div>
+              <button type="button" onclick="closeSandboxBotEditor()" class="rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 text-[10px] font-black uppercase text-zinc-300 hover:text-white">Close</button>
+            </div>
+            <div class="mt-3 grid grid-cols-2 gap-1 rounded-xl border border-zinc-800 bg-zinc-950 p-1">
+              <button id="sandbox-bot-tab-body" type="button" onclick="setSandboxBotTab('body')" class="sandbox-bot-tab is-active">Body</button>
+              <button id="sandbox-bot-tab-attributes" type="button" onclick="setSandboxBotTab('attributes')" class="sandbox-bot-tab">Attributes</button>
+            </div>
+            <div id="sandbox-bot-panel-body" class="mt-3 space-y-2 overflow-y-auto pr-1"></div>
+            <div id="sandbox-bot-panel-attributes" class="hidden mt-3 max-h-[55vh] overflow-y-auto pr-1">
+              <div id="sandbox-bot-attribute-list" class="space-y-1.5"></div>
+            </div>
+            <button type="button" onclick="resetSandboxBotBuild()" class="mt-3 w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-[10px] font-black uppercase tracking-wider text-zinc-300 transition hover:border-white hover:text-white">Reset to Default</button>
+          </section>
+        </div>
+
       </main>
 
     </div>
@@ -1294,6 +1378,7 @@
       activeSession: 'hoopduels_active_session_v1',
       storyProgress: 'hoopduels_story_progress_v1',
       storyCleared: 'hoopduels_story_cleared_v1',
+      tutorialSeen: 'hoopduels_tutorial_seen_v1',
       playerBadges: 'hoopduels_player_badges_v1',
       equippedBadges: 'hoopduels_equipped_badges_v1',
       chests: 'hoopduels_chests_v1',
@@ -1331,7 +1416,7 @@
       STORAGE_KEYS.vcBalance, STORAGE_KEYS.playerName, STORAGE_KEYS.playerBuilds, STORAGE_KEYS.playerAttributes,
       STORAGE_KEYS.playerUpgrades, STORAGE_KEYS.playerBadges, STORAGE_KEYS.equippedBadges,
       STORAGE_KEYS.packs, STORAGE_KEYS.playerAbilities, STORAGE_KEYS.equippedAbilities,
-      STORAGE_KEYS.storyProgress, STORAGE_KEYS.storyCleared, STORAGE_KEYS.controls
+      STORAGE_KEYS.storyProgress, STORAGE_KEYS.storyCleared, STORAGE_KEYS.controls, STORAGE_KEYS.tutorialSeen
     ]);
     let cloudStore = null;      // key -> raw string while signed in
     let authUser = null;       // { id, username, displayName }
@@ -2616,6 +2701,7 @@
 
     // Offense-only abilities can't be used while defending.
     function isAbilityUsable() {
+      if (duel.isSandbox && duel.sandboxSettings.mirrorBot) return false;
       const ability = duel.ability;
       if (!ability || !ability.key) return false;
       const def = getAbilityDef(ability.key);
@@ -2636,6 +2722,7 @@
     function updateAbilityHud() {
       const hud = document.getElementById('ability-hud');
       if (!hud) return;
+      if (duel.isSandbox && duel.sandboxSettings.mirrorBot) { hud.classList.add('hidden'); return; }
       const ability = duel.ability;
       const def = ability && ability.key ? getAbilityDef(ability.key) : null;
       if (!def) {
@@ -3091,6 +3178,10 @@
     }
 
     function leaveStartScreen() {
+      if (readStorage(STORAGE_KEYS.tutorialSeen) !== '1') {
+        startTutorial();
+        return;
+      }
       showScreen('home-screen');
       const homeScreen = document.getElementById('home-screen');
       if (homeScreen) homeScreen.classList.toggle('mb-auto', activeMenuTab === 'home');
@@ -3176,7 +3267,7 @@
       Object.freeze({ key: 'story', label: 'Story Mode', desc: 'Play through the story roster, stage by stage.', action: 'openStoryMode()', image: 'assets/giannis.jpeg', imgClass: 'object-[50%_22%]' }),
       Object.freeze({ key: 'online', label: 'Online Play', desc: 'Create or join a 1v1 lobby against another player.', action: 'toggleOnlinePanel()', image: 'assets/luka.jpg', imgClass: 'scale-[1.25] origin-[50%_55%]' }),
       Object.freeze({ key: 'sandbox', label: 'Sandbox', desc: 'Free shootaround - just you, the ball and the rim.', action: 'startSandbox()', image: 'assets/wemby.jpeg', imgClass: '' }),
-      Object.freeze({ key: 'tutorial', label: 'Tutorial', desc: 'Learn the controls and the basics.', action: "showNotification('Tutorial coming soon', true)", image: 'assets/flagg.jpeg', imgClass: 'scale-[1.35] origin-[50%_65%]' })
+      Object.freeze({ key: 'tutorial', label: 'Tutorial', desc: 'Learn the controls and the basics.', action: 'startTutorial()', image: 'assets/flagg.jpeg', imgClass: 'scale-[1.35] origin-[50%_65%]' })
     ]);
 
     function renderHomeModeCards() {
@@ -3424,6 +3515,10 @@
     });
     let controlCapture = null;   // { mode: 'offense'|'defense'|'ability', action }
 
+    function isForbiddenControlCode(code) {
+      return code === 'Enter' || code === 'NumpadEnter';
+    }
+
     function normalizeControlBindings(raw) {
       const source = raw && typeof raw === 'object' ? raw : {};
       const out = {};
@@ -3433,12 +3528,12 @@
         CONTROL_ACTIONS.forEach((action) => {
           const locked = LOCKED_CONTROL_ACTIONS.includes(action);
           const value = modeSource[action];
-          out[mode][action] = locked || typeof value !== 'string' || !value
+          out[mode][action] = locked || typeof value !== 'string' || !value || isForbiddenControlCode(value)
             ? DEFAULT_CONTROL_BINDINGS[mode][action]
             : value;
         });
       });
-      out.ability = typeof source.ability === 'string' && source.ability
+      out.ability = typeof source.ability === 'string' && source.ability && !isForbiddenControlCode(source.ability)
         ? source.ability
         : DEFAULT_CONTROL_BINDINGS.ability;
       return out;
@@ -3571,7 +3666,7 @@
     }
 
     function registerControlKey(mode, action, code) {
-      if (!code || code === 'Escape') {
+      if (!code || code === 'Escape' || isForbiddenControlCode(code)) {
         controlCapture = null;
         renderControlsSettings();
         return;
@@ -4285,7 +4380,7 @@
     function updateNameLabels() {
       const myName = getPlayerName();
       const oppName = duel.isSandbox
-        ? ''
+        ? (duel.sandboxSettings.botEnabled ? 'Sandbox Bot' : '')
         : (duel.isBotMatch ? (duel.opponentName || BOT_PLAYER_NAME) : (duel.opponentName || 'Player 2'));
       const myColor = getMyColor();
       const redName = myColor === 'red' ? myName : oppName;
@@ -4439,7 +4534,7 @@
     const BALL_RADIUS = 11;
     const BASE_SPEED = 225;                     // Constant walking speed in all directions
     const SPRINT_SPEED = 335;                   // Holding 'I' sprint speed
-    const POST_SPEED = 96;                      // Holding 'K' post-up speed
+    const POST_SPEED = 180;                     // A post-up is close to walking speed before contact
     const BACKDOWN_SPEED = 78;                  // Backing down defender toward the net
     const GRAVITY = 560;                        // Basketball gravity (px/s^2)
     const BOUNCE_RESTITUTION = 0.72;            // Floor bounce elasticity
@@ -4516,6 +4611,20 @@
       storyOpponent: null,        // Roster entry for the current Story match
       ability: { key: null, level: 0, readyAt: 0, activeUntil: 0 },
       isSandbox: false,          // Free shootaround
+      isTutorial: false,
+      tutorialStage: -1,
+      tutorialActions: {},
+      tutorialTarget: null,
+      tutorialSprintSeconds: 0,
+      tutorialStageChanging: false,
+      tutorialBotShotDelay: 0,
+      tutorialBlockQueued: false,
+      sandboxMenuVisible: false,
+      sandboxSettings: { botEnabled: false, mirrorBot: false, defense: false, infiniteStamina: false, autoReset: false },
+      sandboxBotBuild: null,
+      sandboxBotDefaults: null,
+      sandboxHumanBuild: null,
+      sandboxBotTab: 'body',
       joinedAt: 0,
 
       countdownTimer: null,
@@ -4830,6 +4939,22 @@
       if (ambient) ambient.style.display = screenId === 'start-screen' ? 'none' : '';
       const exitBtn = document.getElementById('home-exit-btn');
       if (exitBtn) exitBtn.classList.toggle('hidden', screenId !== 'home-screen');
+      const sandboxMenu = document.getElementById('sandbox-menu');
+      const arena = document.getElementById('arena-screen');
+      const sandboxMenuToggle = document.getElementById('sandbox-menu-toggle');
+      const showSandboxControls = screenId === 'arena-screen' && duel.isSandbox && !duel.isTutorial;
+      if (sandboxMenu) sandboxMenu.classList.toggle('hidden', !showSandboxControls || !duel.sandboxMenuVisible);
+      if (sandboxMenuToggle) {
+        sandboxMenuToggle.classList.toggle('hidden', !showSandboxControls);
+        sandboxMenuToggle.textContent = duel.sandboxMenuVisible ? 'Hide Menu' : 'Show Menu';
+        sandboxMenuToggle.setAttribute('aria-expanded', String(Boolean(duel.sandboxMenuVisible)));
+      }
+      const roomChip = document.getElementById('hud-room-chip');
+      if (roomChip && screenId === 'arena-screen' && duel.isSandbox) roomChip.classList.add('hidden');
+      else if (roomChip && screenId === 'arena-screen') roomChip.classList.remove('hidden');
+      const tutorialGuide = document.getElementById('tutorial-guide');
+      if (tutorialGuide) tutorialGuide.classList.toggle('hidden', !(screenId === 'arena-screen' && duel.isTutorial));
+      if (arena) arena.classList.toggle('sandbox-menu-active', screenId === 'arena-screen' && duel.isSandbox);
       // Only the main menu hides the header/sidebar.
       // The menu bar owns the top of the screen, so its screens hide the site chrome.
       const menuChromeScreens = ['home-screen', 'upgrade-screen', 'story-screen', 'waiting-screen'];
@@ -4902,6 +5027,8 @@
     }
 
     function updateScoreHud() {
+      const scoreWrap = document.getElementById('scoreboard-score');
+      if (scoreWrap) scoreWrap.classList.toggle('hidden', Boolean(duel.isTutorial));
       const redSide = document.getElementById('score-red-side');
       const blueSide = document.getElementById('score-blue-side');
       const vsEl = document.getElementById('score-vs');
@@ -5406,45 +5533,291 @@
     }
 
     // ---------- Sandbox (free shootaround) ----------
-    async function startSandbox() {
+    async function startSandbox({ tutorial = false } = {}) {
       clearHomeError();
       await teardownLobby(true);
       duel.isSandbox = true;
+      duel.isTutorial = Boolean(tutorial);
       duel.isBotMatch = false;
       duel.isHost = true;
       duel.roomCode = '';
       duel.opponentName = '';
       duel.scores = { red: 0, blue: 0 };
+      duel.sandboxSettings = { botEnabled: false, mirrorBot: false, defense: false, infiniteStamina: false, autoReset: false };
+      duel.sandboxMenuVisible = false;
       applyPlayerAttributeProfiles();
+      duel.sandboxHumanBuild = { attributes: { ...readPlayerAttributes() }, upgrades: { ...getLocalAttributeLevels() } };
+      duel.sandboxBotDefaults = structuredClone(duel.sandboxHumanBuild);
+      duel.sandboxBotBuild = structuredClone(duel.sandboxBotDefaults);
+      if (duel.isTutorial) {
+        duel.tutorialActions = {};
+        duel.tutorialSprintSeconds = 0;
+        duel.tutorialStageChanging = false;
+        configureTutorialStage(0, false);
+      }
+      updateSandboxMenu();
       setupAbilityForMatch();
       showScreen('arena-screen');
       setupSandboxPossession();
       beginGameplayLoop();
     }
 
+    async function startTutorial() { return startSandbox({ tutorial: true }); }
+
+    function tutorialKey(action, mode = 'offense') {
+      const bindings = readControlBindings();
+      return formatKeyLabel(bindings[mode]?.[action] || '');
+    }
+
+    function tutorialInstruction(index) {
+      const up = tutorialKey('w'); const left = tutorialKey('a');
+      const down = tutorialKey('s'); const right = tutorialKey('d');
+      const sprint = tutorialKey('i'); const j = tutorialKey('j');
+      const post = tutorialKey('k'); const l = tutorialKey('l');
+      const shoot = tutorialKey('space');
+      const defPost = tutorialKey('k', 'defense'); const defSpace = tutorialKey('space', 'defense');
+      return [
+        `Use ${up}, ${left}, ${down}, and ${right} to move. Walk into the green target zone.`,
+        `First, take a jumper: move outside the paint, press and hold ${shoot}, then release while the meter is in the green. Next, move close to the rim and do the same for a layup.`,
+        `Hold ${sprint} with a direction key to sprint into the green target.`,
+        `The base bot is now guarding you. Move into the green target to meet the defender.`,
+        `Double-tap ${sprint} for a shoulder bump, then move into the bot to make contact.`,
+        `Hold ${post} and move into the bot to post up. Stay in contact briefly to feel the strength advantage.`,
+        `Tap ${j} or ${l} once to crossover. Then tap the key for your current ball hand (${j} or ${l}) to float sideways.`,
+        `Double-tap the key matching your ball hand (${j} or ${l}) for an away spin. Double-tap the opposite-hand key for a forward spin.`,
+        `Double-tap ${post} to step back. The move retreats relative to the way your player is facing.`,
+        `The bot is posting up. Hold ${defPost} and move into its body to take a defensive stance and resist the backdown.`,
+        `Move close to the stationary ball handler, then tap ${defSpace} once to swipe for a steal.`,
+        `Wait for the bot to start its shot. Double-tap ${defSpace} when the ball is about to leave its hands or has just been released.`,
+        `Hold ${sprint} while moving for a few seconds. Watch the stamina ring fall: low stamina slows your movement and lowers your jumps.`
+      ][index] || '';
+    }
+
+    function configureTutorialStage(index, resetPossession = true) {
+      if (!duel.isTutorial) return;
+      duel.tutorialStage = Math.max(0, Math.min(12, index));
+      duel.tutorialActions = {};
+      duel.tutorialSprintSeconds = 0;
+      duel.tutorialStageChanging = false;
+      duel.tutorialBotShotDelay = 0;
+      duel.tutorialBlockQueued = false;
+      const stage = duel.tutorialStage;
+      const botEnabled = stage >= 3 && stage <= 11;
+      const defense = stage >= 9 && stage <= 11;
+      duel.sandboxSettings = { botEnabled, mirrorBot: false, defense, infiniteStamina: false, autoReset: false };
+      duel.tutorialTarget = stage === 0
+        ? { x: HOOP_X + 135, y: 585, radius: 32 }
+        : stage === 2
+          ? { x: HOOP_X - 150, y: 480, radius: 34 }
+          : stage === 3
+            ? { x: HOOP_X + 80, y: 535, radius: 34 }
+            : stage === 9 || stage === 10
+              ? { x: HOOP_X, y: 535, radius: 34 }
+              : null;
+      if (stage === 12) {
+        const player = duel.players.red;
+        if (player) player.stamina = getMaxStamina(player);
+      }
+      if (resetPossession) setupSandboxPossession();
+      updateTutorialGuide();
+    }
+
+    function updateTutorialGuide() {
+      if (!duel.isTutorial) return;
+      const progress = document.getElementById('tutorial-progress');
+      const title = document.getElementById('tutorial-title');
+      const instruction = document.getElementById('tutorial-instruction');
+      const status = document.getElementById('tutorial-status');
+      const next = document.getElementById('tutorial-next');
+      const completed = isTutorialChallengeComplete();
+      if (next) {
+        next.disabled = !completed;
+        next.textContent = duel.tutorialStage >= 12 ? 'Finish' : 'Next';
+        next.classList.toggle('opacity-40', !completed);
+        next.classList.toggle('cursor-not-allowed', !completed);
+        next.classList.toggle('hover:bg-emerald-300', completed);
+      }
+      const titles = ['Movement','Shooting & Layups','Sprinting','Meet the Bot','Bumping','Post Ups','Crossovers & Floats','Forward & Backward Spins','Stepbacks','Defensive Stance','Steal','Block','Stamina'];
+      const actions = Object.keys(duel.tutorialActions).filter((key) => duel.tutorialActions[key]);
+      if (progress) progress.textContent = duel.tutorialStage >= 12 && completed ? 'Tutorial complete' : `Tutorial · ${duel.tutorialStage + 1} / 13`;
+      if (title) title.textContent = titles[duel.tutorialStage] || 'Tutorial';
+      if (instruction) instruction.textContent = tutorialInstruction(duel.tutorialStage);
+      const statusByStage = [
+        duel.tutorialActions.target ? 'Movement complete. Press Next when you are ready.' : 'Reach the green target.',
+        `Completed: ${actions.includes('jumper') ? 'jumper' : 'jumper needed'} · ${actions.includes('layup') ? 'layup' : 'layup needed'}.`,
+        duel.tutorialActions.target ? 'Sprint complete. Press Next when you are ready.' : 'Sprint into the green target.',
+        duel.tutorialActions.target ? 'You met the defender. Press Next when you are ready.' : 'Reach the green target near the bot.',
+        'Bump the bot to continue.',
+        'Hold the post against the bot.',
+        `Completed: ${actions.includes('crossover') ? 'crossover' : 'crossover needed'} · ${actions.includes('float') ? 'float' : 'float needed'}.`,
+        `Completed: ${actions.includes('spinForward') ? 'forward spin' : 'forward spin needed'} · ${actions.includes('spinBackward') ? 'backward spin' : 'backward spin needed'}.`,
+        'Perform the stepback.',
+        'Hold stance while the bot backs into you.',
+        duel.tutorialActions.steal ? 'Steal successful. Press Next when you are ready.' : 'Swipe at the stationary ball. A successful steal is required.',
+        duel.tutorialActions.block ? 'Block successful. Press Next when you are ready.' : 'Double-tap block during the shot window. A successful block is required.',
+        duel.tutorialActions.complete ? 'Stamina dropped. Press Finish when you are ready.' : `Sprint to drain stamina (${duel.tutorialSprintSeconds.toFixed(1)} / 2.0 sec).`
+      ];
+      if (status) status.textContent = statusByStage[duel.tutorialStage] || '';
+    }
+
+    function isTutorialChallengeComplete() {
+      const actions = duel.tutorialActions || {};
+      switch (duel.tutorialStage) {
+        case 0: case 2: case 3: return Boolean(actions.target);
+        case 1: return Boolean(actions.jumper && actions.layup);
+        case 4: return Boolean(actions.bump);
+        case 5: return Boolean(actions.postup);
+        case 6: return Boolean(actions.crossover && actions.float);
+        case 7: return Boolean(actions.spinForward && actions.spinBackward);
+        case 8: return Boolean(actions.stepback);
+        case 9: return Boolean(actions.stance);
+        case 10: return Boolean(actions.steal);
+        case 11: return Boolean(actions.block);
+        case 12: return Boolean(actions.complete);
+        default: return false;
+      }
+    }
+
+    function tutorialMarkAction(action) {
+      if (!duel.isTutorial || duel.tutorialStageChanging) return;
+      duel.tutorialActions[action] = true;
+      updateTutorialGuide();
+    }
+
+    function nextTutorialStage() {
+      if (!duel.isTutorial || !isTutorialChallengeComplete()) return;
+      if (duel.tutorialStage >= 12) {
+        exitTutorial();
+        return;
+      }
+      configureTutorialStage(duel.tutorialStage + 1);
+    }
+
+    function updateTutorialProgress(dt) {
+      if (!duel.isTutorial || duel.tutorialStageChanging || duel.tutorialActions.complete) return;
+      const player = duel.players.red;
+      const target = duel.tutorialTarget;
+      if ((duel.tutorialStage === 0 || duel.tutorialStage === 3) && target
+        && Math.hypot(player.x - target.x, player.y - target.y) <= target.radius) {
+        duel.tutorialActions.target = true;
+        updateTutorialGuide();
+      } else if (duel.tutorialStage === 2 && target && duel.keys.i && !duel.keys.k
+        && Math.hypot(player.x - target.x, player.y - target.y) <= target.radius) {
+        duel.tutorialActions.target = true;
+        updateTutorialGuide();
+      }
+      if (duel.tutorialStage === 5 && player.postUp
+        && Math.hypot(player.x - duel.players.blue.x, player.y - duel.players.blue.y) <= getBodySeparation(player, duel.players.blue) + 18) {
+        tutorialMarkAction('postup');
+      }
+      if (duel.tutorialStage === 9 && player.defStance
+        && Math.hypot(player.x - duel.players.blue.x, player.y - duel.players.blue.y) <= getBodySeparation(player, duel.players.blue) + 18) {
+        tutorialMarkAction('stance');
+      }
+      if (duel.tutorialStage === 12 && duel.keys.i && !duel.keys.k
+        && Math.hypot(player.vx || 0, player.vy || 0) > 80) {
+        duel.tutorialSprintSeconds += dt;
+        if (duel.tutorialSprintSeconds >= 2 && player.stamina < getMaxStamina(player)) {
+          duel.tutorialActions.complete = true;
+          updateTutorialGuide();
+        } else updateTutorialGuide();
+      }
+      if (duel.tutorialStage === 11 && duel.tutorialBlockQueued && isBlockAttemptWindowOpen()) {
+        duel.tutorialBlockQueued = false;
+        triggerBlockJumpFor(player);
+      }
+    }
+
+    function drawTutorialMarker(ctx) {
+      if (!duel.isTutorial || !duel.tutorialTarget) return;
+      const { x, y, radius } = duel.tutorialTarget;
+      const pulse = 0.8 + Math.sin(performance.now() / 180) * 0.12;
+      ctx.save();
+      ctx.globalAlpha = 0.2;
+      ctx.fillStyle = '#4ade80';
+      ctx.beginPath(); ctx.arc(x, y, radius * pulse, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 0.95;
+      ctx.strokeStyle = '#86efac'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(x - 10, y); ctx.lineTo(x + 10, y); ctx.moveTo(x, y - 10); ctx.lineTo(x, y + 10); ctx.stroke();
+      ctx.restore();
+    }
+
+    function updateTutorialBot(dt) {
+      if (!duel.isTutorial || !duel.sandboxSettings.botEnabled) return false;
+      const keys = duel.bot.keys;
+      if ([4, 5, 6, 7, 8, 10].includes(duel.tutorialStage)) {
+        clearBotDirectionalKeys(keys);
+        keys.space = false;
+        return true;
+      }
+      if (duel.tutorialStage === 9) {
+        clearBotDirectionalKeys(keys);
+        const bot = duel.players.blue;
+        const defender = duel.players.red;
+        const dx = defender.x - bot.x;
+        const dy = defender.y - bot.y;
+        if (Math.abs(dx) > Math.abs(dy)) keys[dx < 0 ? 'a' : 'd'] = true;
+        else keys[dy < 0 ? 'w' : 's'] = true;
+        keys.k = true;
+        return true;
+      }
+      if (duel.tutorialStage === 11) {
+        clearBotDirectionalKeys(keys);
+        keys.space = false;
+        if (duel.subPhase === 'LIVE' && duel.ball.state === 'HELD' && duel.offenseColor === 'blue') {
+          duel.tutorialBotShotDelay += dt;
+          if (duel.tutorialBotShotDelay >= 1.1) {
+            duel.tutorialBotShotDelay = 0;
+            startShotAttemptFor(duel.players.blue, duel.players.red, keys);
+          }
+        }
+        return true;
+      }
+      return false;
+    }
+
+    function exitTutorial() {
+      writeStorage(STORAGE_KEYS.tutorialSeen, '1');
+      duel.isTutorial = false;
+      duel.tutorialStage = -1;
+      teardownLobby(true).then(() => showScreen('home-screen'));
+    }
+
+    function skipTutorial() { exitTutorial(); }
+
     function setupSandboxPossession() {
       if (!duel.isSandbox) return;
+      clearTimeout(duel.calloutTimer);
+      duel.calloutTimer = null;
+      document.getElementById('callout-overlay')?.classList.add('hidden');
+      applySandboxBuilds();
       duel.possessionId += 1;
-      duel.subPhase = 'LIVE';
-      duel.offenseColor = getMyColor();
+      const botEnabled = Boolean(duel.sandboxSettings.botEnabled);
+      duel.offenseColor = botEnabled && duel.sandboxSettings.defense ? 'blue' : 'red';
+      duel.subPhase = botEnabled ? 'CHECK' : 'LIVE';
       duel.shotClockRunning = false;
       duel.shotClockDeadline = 0;
       duel.shotClockExpired = false;
       duel.shotClockRemaining = SHOT_CLOCK_SECONDS;
       duel.checkStage = 'TO_DEF';
       duel.pendingResolution = null;
+      if (duel.pendingSwipeTimer) clearTimeout(duel.pendingSwipeTimer);
+      duel.pendingSwipeTimer = null;
       clearTimeout(duel.blockResetTimer);
       duel.blockResetTimer = null;
       duel.blockResetAt = 0;
       duel.looseBallAt = 0;
-      const me = duel.players[getMyColor()];
-      const opp = duel.players[getOppColor()];
-      resetPlayerObject(me, HOOP_X, 585, -Math.PI / 2);
-      resetPlayerObject(opp, COURT_X + 60, COURT_BOTTOM - 60, Math.PI / 2);
+      const off = duel.players[duel.offenseColor];
+      const def = duel.players[duel.offenseColor === 'red' ? 'blue' : 'red'];
+      resetPlayerObject(off, HOOP_X, 585, -Math.PI / 2);
+      resetPlayerObject(def, HOOP_X, 500, Math.PI / 2);
+      const me = duel.players.red;
       resetShotMeterState();
       const hands = getDribbleBallWorldPosition(me);
       const b = duel.ball;
-      b.state = 'HELD';
+      b.state = botEnabled ? 'CHECK_PASS' : 'HELD';
       b.x = hands.x;
       b.y = hands.y;
       b.z = hands.z;
@@ -5466,12 +5839,151 @@
       b.glassZ = RIM_Z;
       b.shotTiming = 0;
       b.hoopLock = 0;
+      b.checkBounced = false;
+      if (botEnabled) {
+        const offHands = getCheckHandsPoint(off);
+        const defHands = getCheckHandsPoint(def);
+        b.startX = offHands.x; b.startY = offHands.y;
+        b.endX = defHands.x; b.endY = defHands.y;
+        b.x = offHands.x; b.y = offHands.y; b.z = 0;
+        b.progress = 0; b.duration = 0.34;
+      }
       b.fireTrail = false;
       b.trail = null;
       b.lastTrailState = null;
       updateScoreHud();
       updateNameLabels();
       updateShotClockHud();
+    }
+
+    function applySandboxBuilds() {
+      if (!duel.isSandbox || !duel.sandboxBotBuild) return;
+      const bot = duel.players.blue;
+      bot.attributeLevels = { ...duel.sandboxBotBuild.upgrades };
+      bot.bodyProfile = normalizePlayerAttributes(duel.sandboxBotBuild.attributes);
+      bot.tendencies = normalizePlayerTendencies({});
+      bot.badgeLevels = null; bot.abilityLevels = null;
+      bot.ability = { key: null, level: 0, readyAt: 0, activeUntil: 0 };
+      const human = duel.players.red;
+      if (duel.sandboxSettings.mirrorBot) {
+        human.attributeLevels = { ...bot.attributeLevels };
+        human.bodyProfile = { ...bot.bodyProfile };
+      } else if (duel.sandboxHumanBuild) {
+        human.attributeLevels = { ...duel.sandboxHumanBuild.upgrades };
+        human.bodyProfile = { ...duel.sandboxHumanBuild.attributes };
+      }
+      if (duel.sandboxSettings.infiniteStamina) {
+        human.stamina = getMaxStamina(human); bot.stamina = getMaxStamina(bot);
+      }
+    }
+
+    function updateSandboxMenu() {
+      document.querySelectorAll('[data-sandbox-toggle]').forEach((button) => {
+        const key = button.dataset.sandboxToggle;
+        const disabled = (key === 'mirrorBot' || key === 'defense') && !duel.sandboxSettings.botEnabled;
+        button.disabled = disabled;
+        button.classList.toggle('is-disabled', disabled);
+        button.classList.toggle('is-on', Boolean(duel.sandboxSettings[key]));
+        button.setAttribute('aria-pressed', String(Boolean(duel.sandboxSettings[key])));
+      });
+      const edit = document.getElementById('sandbox-edit-bot');
+      if (edit) {
+        edit.disabled = !duel.sandboxSettings.botEnabled;
+        edit.classList.toggle('opacity-40', !duel.sandboxSettings.botEnabled);
+        edit.classList.toggle('opacity-100', duel.sandboxSettings.botEnabled);
+      }
+    }
+
+    function toggleSandboxMenu() {
+      if (!duel.isSandbox) return;
+      duel.sandboxMenuVisible = !duel.sandboxMenuVisible;
+      const menu = document.getElementById('sandbox-menu');
+      const button = document.getElementById('sandbox-menu-toggle');
+      if (menu) menu.classList.toggle('hidden', !duel.sandboxMenuVisible);
+      if (button) {
+        button.textContent = duel.sandboxMenuVisible ? 'Hide Menu' : 'Show Menu';
+        button.setAttribute('aria-expanded', String(Boolean(duel.sandboxMenuVisible)));
+      }
+    }
+
+    function toggleSandboxOption(key) {
+      if (!duel.isSandbox || !(key in duel.sandboxSettings)) return;
+      if ((key === 'mirrorBot' || key === 'defense') && !duel.sandboxSettings.botEnabled) return;
+      duel.sandboxSettings[key] = !duel.sandboxSettings[key];
+      if (key === 'botEnabled' && !duel.sandboxSettings.botEnabled) {
+        duel.sandboxSettings.mirrorBot = false; duel.sandboxSettings.defense = false;
+        closeSandboxBotEditor();
+      }
+      if (key === 'botEnabled' && duel.sandboxSettings.botEnabled) resetBotBrain();
+      updateSandboxMenu(); applySandboxBuilds();
+      if (key === 'botEnabled' || key === 'defense') setupSandboxPossession();
+    }
+
+    function openSandboxBotEditor() {
+      if (!duel.isSandbox || !duel.sandboxSettings.botEnabled) return;
+      renderSandboxBotEditor(); document.getElementById('sandbox-bot-editor')?.classList.remove('hidden');
+    }
+    function closeSandboxBotEditor() { document.getElementById('sandbox-bot-editor')?.classList.add('hidden'); }
+    function setSandboxBotTab(tab) {
+      duel.sandboxBotTab = tab === 'attributes' ? 'attributes' : 'body';
+      document.getElementById('sandbox-bot-panel-body')?.classList.toggle('hidden', duel.sandboxBotTab !== 'body');
+      document.getElementById('sandbox-bot-panel-attributes')?.classList.toggle('hidden', duel.sandboxBotTab !== 'attributes');
+      document.getElementById('sandbox-bot-tab-body')?.classList.toggle('is-active', duel.sandboxBotTab === 'body');
+      document.getElementById('sandbox-bot-tab-attributes')?.classList.toggle('is-active', duel.sandboxBotTab === 'attributes');
+    }
+
+    function renderSandboxBotEditor() {
+      const build = duel.sandboxBotBuild; if (!build) return;
+      const rows = [
+        ['height','Height',HEIGHT_MIN_IN,HEIGHT_MAX_IN,1],
+        ['wingspan','Wingspan',build.attributes.height + WINGSPAN_MIN_OFFSET,build.attributes.height + WINGSPAN_MAX_OFFSET,0.5],
+        ['weight','Weight',WEIGHT_MIN_LB,WEIGHT_MAX_LB,WEIGHT_STEP_LB]
+      ];
+      document.getElementById('sandbox-bot-panel-body').innerHTML = rows.map(([key,label,min,max,step]) => {
+        const value = build.attributes[key];
+        const valueLabel = key === 'weight' ? `${value} lb` : formatFeetInches(value);
+        const offset = key === 'wingspan'
+          ? `<span data-sandbox-body-offset="wingspan" class="mt-1 block font-mono text-[8px] font-bold uppercase tracking-wider text-zinc-500">Height ${formatWingspanOffset(value - build.attributes.height)}</span>`
+          : '';
+        return `<label class="block rounded-xl border border-zinc-800 bg-zinc-950 p-2.5"><span class="mb-1 flex items-start justify-between gap-2 text-[10px] font-black uppercase text-zinc-300"><span>${label}</span><span class="text-right"><span data-sandbox-body-value="${key}" class="font-mono text-base leading-none text-white">${valueLabel}</span>${offset}</span></span><input data-sandbox-body-slider="${key}" class="w-full accent-orange-500" type="range" min="${min}" max="${max}" step="${step}" value="${value}" oninput="changeSandboxBotBody('${key}',this.value,this)" /></label>`;
+      }).join('');
+      document.getElementById('sandbox-bot-attribute-list').innerHTML = ATTRIBUTE_UPGRADE_DEFS.map((def) => `<div class="flex items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-950 px-2.5 py-2"><span class="min-w-0 flex-1 truncate text-[10px] font-black uppercase text-zinc-300">${def.label}</span><button type="button" aria-label="Decrease ${def.label}" onclick="changeSandboxBotAttribute('${def.key}',-1)" class="h-7 w-7 rounded-md border border-zinc-700 bg-zinc-900 text-sm font-black text-white">−</button><span class="w-7 text-center font-mono text-xs font-black text-white">${build.upgrades[def.key] || 0}</span><button type="button" aria-label="Increase ${def.label}" onclick="changeSandboxBotAttribute('${def.key}',1)" class="h-7 w-7 rounded-md border border-zinc-700 bg-zinc-900 text-sm font-black text-white">+</button></div>`).join('');
+      setSandboxBotTab(duel.sandboxBotTab);
+    }
+    function changeSandboxBotBody(key, value, input) {
+      if (!duel.sandboxBotBuild) return;
+      const previous = duel.sandboxBotBuild.attributes;
+      let candidate = { ...previous, [key]: Number(value) };
+      if (key === 'height') {
+        const offset = previous.wingspan - previous.height;
+        candidate.wingspan = Number(value) + offset;
+      }
+      duel.sandboxBotBuild.attributes = normalizePlayerAttributes(candidate);
+      const attrs = duel.sandboxBotBuild.attributes;
+      const readout = document.querySelector(`[data-sandbox-body-value="${key}"]`);
+      if (readout) readout.textContent = key === 'weight' ? `${attrs[key]} lb` : formatFeetInches(attrs[key]);
+      const wingOffset = document.querySelector('#sandbox-bot-panel-body [data-sandbox-body-offset="wingspan"]');
+      if (wingOffset) wingOffset.textContent = `Height ${formatWingspanOffset(attrs.wingspan - attrs.height)}`;
+      if (key === 'height') {
+        const wingspan = document.querySelector('#sandbox-bot-panel-body [data-sandbox-body-slider="wingspan"]');
+        if (wingspan) {
+          wingspan.min = attrs.height + WINGSPAN_MIN_OFFSET;
+          wingspan.max = attrs.height + WINGSPAN_MAX_OFFSET;
+          wingspan.value = attrs.wingspan;
+          const wingReadout = document.querySelector('[data-sandbox-body-value="wingspan"]');
+          if (wingReadout) wingReadout.textContent = formatFeetInches(attrs.wingspan);
+        }
+      }
+      applySandboxBuilds();
+    }
+    function changeSandboxBotAttribute(key, amount) {
+      if (!duel.sandboxBotBuild) return;
+      duel.sandboxBotBuild.upgrades[key] = Math.max(0, Math.min(ATTRIBUTE_UPGRADE_MAX_LEVEL, (Number(duel.sandboxBotBuild.upgrades[key]) || 0) + amount));
+      applySandboxBuilds(); renderSandboxBotEditor();
+    }
+    function resetSandboxBotBuild() {
+      if (!duel.sandboxBotDefaults) return;
+      duel.sandboxBotBuild = structuredClone(duel.sandboxBotDefaults); applySandboxBuilds(); renderSandboxBotEditor();
     }
 
     async function startStoryMode(stage = null, stageIndex = null) {
@@ -5941,23 +6453,17 @@
         duel.lastBlockActionId = payload.actionId || null;
 
         const b = duel.ball;
-        if (b.state === 'SHOT' && b.shotResolved) return;
+        if (b.state !== 'SHOT' || b.shotResolved) return;
         if (isLayupProtectedByGlass(b)) return;
-        const shotInFlight = b.state === 'SHOT';
-        const shotLive = shotInFlight || duel.subPhase === 'LIVE'
-          || duel.subPhase === 'SHOOTING'
-          || duel.subPhase === 'FINISH';
-        if (!shotLive) return;
-
         const descending = isShotDescending(b);
-        if (shotInFlight && !descending && b.progress >= DEF_BLOCKABLE_PROGRESS) return;
+        if (!descending && b.progress >= DEF_BLOCKABLE_PROGRESS) return;
 
         const shooter = duel.players[duel.offenseColor];
         const blocker = duel.players[payload.blockerColor];
         if (!canBlockReachBall(b, blocker, shooter, payload.defenderX || 0, payload.defenderY || 0, payload.jumpZ)) return;
 
         duel.shotMeter.active = false;
-        if (descending) {
+        if (descending && !isShotAirball(b)) {
           resolveGoaltend(payload.blockerColor);
           return;
         }
@@ -6086,6 +6592,8 @@
       player.postHandPrev = null;
       player.postHandPrevFacing = null;
       player.postSwitchBallPos = null;
+      player.postSwitchPlayerX = null;
+      player.postSwitchPlayerY = null;
       player.bumpSlowFrames = 0;
       player.bumpSlowFactor = 0.6;
       player.bumpVX = 0;
@@ -6290,8 +6798,9 @@
     }
 
     function getLayupGlassApproachTarget(player) {
-      const sideOffset = LAYUP_FINISH_DISTANCE * 0.58;
-      const frontOffset = LAYUP_FINISH_DISTANCE * 0.82;
+      const isUnderOrBehind = isUnderOrBehindBackboard(player.x, player.y);
+      const sideOffset = LAYUP_FINISH_DISTANCE * (isUnderOrBehind ? 0.5 : 0.58);
+      const frontOffset = LAYUP_FINISH_DISTANCE * (isUnderOrBehind ? 0.72 : 0.82);
       const left = { x: HOOP_X - sideOffset, y: HOOP_Y + frontOffset };
       const right = { x: HOOP_X + sideOffset, y: HOOP_Y + frontOffset };
       const leftDist = Math.hypot(player.x - left.x, player.y - left.y);
@@ -6320,7 +6829,7 @@
 
       // Double-tap K => normal step back: retreat relative to facing, shading toward the ball hand.
       if (key === 'k' && isDoubleTap && !keys.i) {
-        startStepbackMove(p);
+        if (startStepbackMove(p)) tutorialMarkAction('stepback');
         return;
       }
 
@@ -6348,6 +6857,8 @@
           // ball stays opposite the rim as the player changes sides.
           const prevHand = p.ballHand;
           p.postSwitchBallPos = getDribbleBallWorldPosition(p);
+          p.postSwitchPlayerX = p.x;
+          p.postSwitchPlayerY = p.y;
           p.postHandPrev = prevHand;
           p.postHandPrevFacing = p.facing;
           p.postHandTapAt = performance.now();
@@ -6374,6 +6885,8 @@
           p.postHandPrev = null;
           p.postHandPrevFacing = null;
           p.postSwitchBallPos = null;
+          p.postSwitchPlayerX = null;
+          p.postSwitchPlayerY = null;
           p.postPivotDir = 0;
           p.postEntryTurn = 0;
           if (p.postUp) {
@@ -6405,6 +6918,10 @@
               const moveLen = Math.hypot(moveX, moveY) || 1;
               p.moveDirX = moveX / moveLen;
               p.moveDirY = moveY / moveLen;
+              if (duel.isTutorial && duel.tutorialStage === 7 && p.color === 'red') {
+                const toward = (HOOP_X - p.x) * p.moveDirX + (HOOP_Y - p.y) * p.moveDirY;
+                tutorialMarkAction(toward >= 0 ? 'spinForward' : 'spinBackward');
+              }
               spendStamina(p, STAMINA_SPIN_COST * (getBadgeLevelFor(p, 'anklebreaker') >= 6 ? 0.8 : 1));
               return;
             }
@@ -6483,6 +7000,10 @@
             p.moveDirX = sx / sLen;
             p.moveDirY = sy / sLen;
           }
+          if (duel.isTutorial && duel.tutorialStage === 7 && p.color === 'red') {
+            const toward = (HOOP_X - p.x) * p.moveDirX + (HOOP_Y - p.y) * p.moveDirY;
+            tutorialMarkAction(toward >= 0 ? 'spinForward' : 'spinBackward');
+          }
           spendStamina(p, STAMINA_SPIN_COST * (getBadgeLevelFor(p, 'anklebreaker') >= 6 ? 0.8 : 1));
         } else {
           if (isSameHand) {
@@ -6493,6 +7014,7 @@
             p.moveProgress = 0;
             p.moveDirX = dirSign * basis.rx;
             p.moveDirY = dirSign * basis.ry;
+            if (duel.isTutorial && duel.tutorialStage === 6 && p.color === 'red') tutorialMarkAction('float');
             spendStamina(p, STAMINA_CROSSOVER_COST * (getBadgeLevelFor(p, 'anklebreaker') >= 6 ? 0.8 : 1));
           } else {
             // Opposite hand single-tap => Crossover (sideways + slight forward lean)
@@ -6504,6 +7026,7 @@
             p.moveProgress = 0;
             p.moveDirX = dirSign * basis.rx + 0.09 * basis.fx;
             p.moveDirY = dirSign * basis.ry + 0.09 * basis.fy;
+            if (duel.isTutorial && duel.tutorialStage === 6 && p.color === 'red') tutorialMarkAction('crossover');
             const ankleLevel = getBadgeLevelFor(p, 'anklebreaker');
             const defender = duel.players[p.color === 'red' ? 'blue' : 'red'];
             // Every crossover makes the defender react a beat late - they keep
@@ -6551,6 +7074,7 @@
       const dirLen = Math.hypot(dirX, dirY) || 1;
       player.moveDirX = dirX / dirLen;
       player.moveDirY = dirY / dirLen;
+      if (duel.isTutorial && duel.tutorialStage === 8 && player.color === 'red') tutorialMarkAction('stepback');
       spendStamina(player, STAMINA_CROSSOVER_COST * (getBadgeLevelFor(player, 'anklebreaker') >= 6 ? 0.8 : 1));
       return true;
     }
@@ -6605,7 +7129,7 @@
       me.swipeCooldown = getStealSwipeCooldown(me);
       spendStamina(me, STAMINA_SWIPE_COST);
       if (gloveStealBoost) consumeGlove(me);
-      if (duel.isBotMatch) {
+      if (duel.isBotMatch || (duel.isSandbox && duel.sandboxSettings.botEnabled)) {
         const carrier = duel.players[duel.offenseColor];
         // The bot defender leans in very slightly toward the ball as it swipes.
         const dx = duel.ball.x - me.x;
@@ -6617,6 +7141,9 @@
         if (duel.subPhase === 'LIVE' && duel.ball.state === 'HELD'
           && dist <= getStealSwipeRange(me, gloveStealBoost) && isStealWindowOpen(me, carrier, gloveStealBoost)) {
           knockBallLoose(carrier, me);
+          if (duel.isTutorial && duel.tutorialStage === 10 && me.color === 'red' && duel.ball.state === 'LOOSE') {
+            tutorialMarkAction('steal');
+          }
         }
         return;
       }
@@ -6641,6 +7168,14 @@
 
     function triggerBlockJumpFor(me) {
       if (duel.phase !== 'PLAYING' || duel.offenseColor === me.color) return;
+      if (!isBlockAttemptWindowOpen()) {
+        if (duel.isTutorial && duel.tutorialStage === 11 && me.color === 'red'
+          && duel.offenseColor === 'blue'
+          && ((duel.subPhase === 'LIVE' && duel.ball.state === 'HELD') || duel.subPhase === 'SHOOTING')) {
+          duel.tutorialBlockQueued = true;
+        }
+        return;
+      }
       if (me.blockCooldown > 0) return;
       // No consecutive jumps: you must be back on the floor (and past a short
       // landing cooldown) before you can jump again.
@@ -6740,6 +7275,27 @@
       return (ball.vz || 0) <= 0;
     }
 
+    function isShotAirball(ball) {
+      if (!ball || ball.state !== 'SHOT' || ball.arcMode === 'DUNK') return false;
+      if (!Number.isFinite(ball.endX) || !Number.isFinite(ball.endY)) return false;
+      return Math.hypot(ball.endX - HOOP_X, ball.endY - HOOP_Y) > RIM_RADIUS + 20;
+    }
+
+    function isBlockAttemptWindowOpen() {
+      const ball = duel.ball;
+      if (ball && ball.state === 'SHOT' && !ball.shotResolved) return true;
+      if (duel.subPhase === 'SHOOTING' && duel.shotMeter.active
+        && duel.shotMeter.progress >= 0.56) return true;
+      if (duel.subPhase === 'FINISH') {
+        const shooter = duel.players[duel.offenseColor];
+        const progress = (shooter && shooter.finishDur > 0)
+          ? (shooter.finishT || 0) / shooter.finishDur
+          : 0;
+        return Boolean(shooter && shooter.finishState === 'AIR' && progress >= 0.32);
+      }
+      return false;
+    }
+
     // Once a banked layup touches the glass it is past the point where any defender
     // can legally swat it away; incoming block resolution must leave the shot alone.
     function isLayupProtectedByGlass(ball) {
@@ -6827,6 +7383,7 @@
     function resolveDefenderBlock(blockerColor, blockHand) {
       if (duel.phase !== 'PLAYING' || duel.offenseColor === blockerColor) return;
       if (isLayupProtectedByGlass(duel.ball)) return;
+      if (duel.isTutorial && duel.tutorialStage === 11 && blockerColor === 'red') tutorialMarkAction('block');
       const payload = {
         possessionId: duel.possessionId,
         kind: 'BLOCK',
@@ -6849,10 +7406,11 @@
     // the shot's points are awarded, and a callout tells both players why.
     function resolveGoaltend(blockerColor) {
       if (duel.phase !== 'PLAYING') return;
-      if (!duel.isBotMatch && !isMyOffense()) return;
+      if (!duel.isBotMatch && !duel.isSandbox && !isMyOffense()) return;
       const b = duel.ball;
       if (b.state !== 'SHOT' || b.shotResolved) return;
       if (isLayupProtectedByGlass(b)) return;
+      if (isShotAirball(b)) return;
       b.shotResolved = true;
       duel.shotMeter.active = false;
 
@@ -6897,19 +7455,14 @@
 
       const b = duel.ball;
       if (isLayupProtectedByGlass(b)) return;
-      const shotInFlight = b.state === 'SHOT' && !b.shotResolved;
-      const shotLive = duel.subPhase === 'SHOOTING'
-        || duel.subPhase === 'FINISH'
-        || shotInFlight;
-      if (!shotLive) return;
-      if (b.state === 'SHOT' && b.shotResolved) return;
+      if (b.state !== 'SHOT' || b.shotResolved) return;
 
       const descending = isShotDescending(b);
-      // Late non-descending blocks are still ignored; descending attempts are
-      // handled as goaltending even once the ball is near the rim.
+      // Late non-descending blocks are ignored. A descending ball is a goaltend
+      // only when its projected path is still headed toward the hoop.
       if (b.state === 'SHOT' && !descending && b.progress >= DEF_BLOCKABLE_PROGRESS) return;
       // The story bot never intentionally goaltends.
-      if (duel.isBotMatch && me.color === 'blue' && descending) return;
+      if (duel.isBotMatch && me.color === 'blue' && descending && !isShotAirball(b)) return;
 
       const shooter = duel.players[duel.offenseColor];
       if (!canBlockReachBall(b, me, shooter, me.x, me.y, me.jumpZ)) return;
@@ -6921,9 +7474,9 @@
       if (Math.abs(diff) > 2.2) return;    // must be roughly facing the ball
 
       me.blockConsumed = true;
-      if (duel.isBotMatch) {
+      if (duel.isBotMatch || (duel.isSandbox && duel.sandboxSettings.botEnabled)) {
         duel.shotMeter.active = false;
-        if (descending) resolveGoaltend(me.color);
+        if (descending && !isShotAirball(b)) resolveGoaltend(me.color);
         else resolveDefenderBlock(me.color, me.blockHand);
         return;
       }
@@ -7028,12 +7581,14 @@
     // Post-up back-down speed from the strength matchup. Zero at equal strength:
     // nobody moves. A stronger defender pushes the attacker back (negative), and a
     // stronger attacker walks the defender toward the rim. A defender who is not in
-    // a defensive stance counts as 5 strength weaker (sprinting is 3 weaker still).
+    // a defensive stance gains 5 strength while an unset stance loses 5 (sprinting
+    // also costs 3 strength).
     function getPostBackdownSpeed(off, def) {
       // Bruiser adds post power on top of raw strength.
-      const offStr = getEffectiveStrengthLevel(off) + getBadgeLevelFor(off, 'bruiser') * 1.2;
+      const offStr = getEffectiveStrengthLevel(off) + 5 + getBadgeLevelFor(off, 'bruiser') * 1.2;
       let defStr = getEffectiveStrengthLevel(def);
-      if (!def.defStance) defStr -= 5;
+      if (def.defStance) defStr += 5;
+      else defStr -= 5;
       if (def.sprinting) defStr -= 3;
       const diff = offStr - defStr;
       if (diff <= -3) {
@@ -7051,7 +7606,8 @@
     // How well a post defender can hold position / walk back in while being backed
     // down. A stronger offensive player pins them; a stronger defender keeps full speed.
     function getPostDefenseSpeedScale(defender, offense) {
-      const diff = getEffectiveStrengthLevel(offense) - getEffectiveStrengthLevel(defender);
+      const diff = getEffectiveStrengthLevel(offense) + (offense.postUp ? 5 : 0)
+        + (defender.defStance ? -5 : 5) - getEffectiveStrengthLevel(defender);
       return Math.max(0.25, Math.min(1.35, 1 - diff / 16));
     }
 
@@ -7073,6 +7629,15 @@
     function isStealWindowOpen(defender, carrier, gloveBoost = 0) {
       if (!carrier || carrier.ballPickedUp) return false;
       const z = duel.ball.z || 0;
+      if (carrier.postUp) {
+        const ballX = duel.ball.x - carrier.x;
+        const ballY = duel.ball.y - carrier.y;
+        const defenderX = defender.x - carrier.x;
+        const defenderY = defender.y - carrier.y;
+        // The post shields the ball when it is held on the side away from the
+        // defender. A non-post drive has no such protection.
+        if (ballX * defenderX + ballY * defenderY < 0) return false;
+      }
       return z >= attributeScaleAtLevel(getAttributeLevel(defender, 'steal') + gloveBoost, 14, 2) && z <= 16.5;
     }
 
@@ -7080,6 +7645,7 @@
     // player.badgeLevels override, used by tests).
     function getBadgeLevelFor(player, key) {
       if (!player) return 0;
+      if (duel.isSandbox && duel.sandboxSettings.mirrorBot && player.color === 'red') return 0;
       if (player.badgeLevels && Number.isFinite(Number(player.badgeLevels[key]))) {
         return Math.max(0, Math.min(6, Number(player.badgeLevels[key])));
       }
@@ -7181,12 +7747,14 @@
 
     function spendStamina(player, amount) {
       if (!player || !Number.isFinite(player.stamina)) return;
+      if (duel.isSandbox && duel.sandboxSettings.infiniteStamina) { player.stamina = getMaxStamina(player); return; }
       const cost = Math.max(0, amount) * getStaminaCostScale(player);
       player.stamina = Math.max(0, player.stamina - cost);
     }
 
     function regenStamina(player, dt) {
       if (!player || !Number.isFinite(player.stamina)) return;
+      if (duel.isSandbox && duel.sandboxSettings.infiniteStamina) { player.stamina = getMaxStamina(player); return; }
       player.stamina = Math.min(getMaxStamina(player), player.stamina + getStaminaRegen(player) * dt);
     }
 
@@ -7425,6 +7993,7 @@
         const shooterHeight = 36 + (shooter.jumpZ || 0) * 0.55 + 10;
         dirFactor = behindReach >= shooterHeight ? 0.22 : 0.02;
       }
+      if (isDefenderBlownBy(shooter, defender)) dirFactor *= 0.5;
       const actionWeight = activeJump ? 1.0 : (defender.defStance ? 0.58 : 0.4);
       const rawContest = Math.max(0, Math.min(1, prox * dirFactor * actionWeight));
       // Block rating scales how much the contest actually bothers the shooter.
@@ -7434,13 +8003,14 @@
 
     // Shrink the shot meter green bar dynamically based on peak contest while aiming.
     // Layups are hit hardest: an open one is easy, a contested one is much harder.
-    function updateShotMeterContest(shooter, defender) {
+    function updateShotMeterContest(shooter, defender, dt = 0) {
       const m = duel.shotMeter;
       if (!m.active) return;
       const instant = computeShotContest(shooter, defender);
-      // Layups react live - a defender flying by re-opens the window - while
-      // jumpers keep their peak contest.
-      const contest = m.isFinish ? instant : Math.max(m.contest || 0, instant);
+      // Contest pressure fades quickly after a defender flies past on jumpers,
+      // layups, and dunks instead of preserving one peak value until release.
+      const fadingPeak = (m.contest || 0) * Math.exp(-3 * Math.max(0, dt));
+      const contest = Math.max(fadingPeak, instant);
       m.contest = contest;
       const baseW = m.baseGreenWidth || 0.16;
       const minBar = Math.min(baseW, 0.028);
@@ -7613,6 +8183,7 @@
 
       me.contactCooldown = 0.5;
       if (!free) spendStamina(me, STAMINA_BUMP_COST);
+      if (duel.isTutorial && duel.tutorialStage === 4 && me.color === 'red') tutorialMarkAction('bump');
       if (!duel.isBotMatch) {
         duel.channel?.send({
           type: 'broadcast',
@@ -7626,8 +8197,8 @@
     function startShotAttemptFor(p, def, keys) {
       if (duel.phase !== 'PLAYING' || duel.subPhase !== 'LIVE' || duel.offenseColor !== p.color) return;
       if (duel.ball.state !== 'HELD') return;
-      if (duel.shotClockRemaining <= 0 || duel.shotClockExpired
-        || (duel.shotClockDeadline > 0 && Date.now() >= duel.shotClockDeadline)) {
+      if (!duel.isSandbox && (duel.shotClockRemaining <= 0 || duel.shotClockExpired
+        || (duel.shotClockDeadline > 0 && Date.now() >= duel.shotClockDeadline))) {
         triggerTurnover(p.color, 'SHOT_CLOCK');
         return;
       }
@@ -7919,6 +8490,9 @@
         && getDunkChanceFactor(p) < 1.5) kind = 'LAYUP';   // too far out to throw it down
       p.forcedDunk = false;
       p.finishKind = kind;
+      if (duel.isTutorial && duel.tutorialStage === 1 && p.color === 'red' && kind === 'LAYUP') {
+        tutorialMarkAction('layup');
+      }
       // Legendary Acrobat: driving along the baseline goes up and under for a
       // reverse layup (same make chance as any other layup).
       p.reverseLayup = kind === 'LAYUP' && getBadgeLevelFor(p, 'acrobat') >= 6
@@ -8073,6 +8647,7 @@
 
       // ---- Jumper ----
       duel.subPhase = 'POPUP';
+      if (duel.isTutorial && duel.tutorialStage === 1 && p.color === 'red') tutorialMarkAction('jumper');
       p.moveType = null;
       p.ballPickedUp = true;
       p.releaseTimer = 0.44;                       // forward arm extension follow-through
@@ -8561,7 +9136,9 @@
       duel.ball.shotResolved = true;
       duel.ball.underNet = false;
 
-      const nextOffense = duel.isSandbox ? getMyColor() : (turnoverColor === 'red' ? 'blue' : 'red');
+      const nextOffense = duel.isSandbox
+        ? (duel.sandboxSettings.botEnabled && duel.sandboxSettings.defense ? 'blue' : 'red')
+        : (turnoverColor === 'red' ? 'blue' : 'red');
       const shotClockExpired = kind === 'SHOT_CLOCK';
       const travel = kind === 'TRAVEL';
       const payload = {
@@ -8786,6 +9363,23 @@
 
     function applyPossessionResolution(payload) {
       if (typeof payload.possessionId === 'number' && payload.possessionId !== duel.possessionId) {
+        return;
+      }
+      if (duel.isTutorial && duel.tutorialStage === 11) {
+        setupSandboxPossession();
+        return;
+      }
+      if (duel.isSandbox && duel.sandboxSettings.autoReset) {
+        if (payload.scores) duel.scores = { ...payload.scores };
+        updateScoreHud();
+        setupSandboxPossession();
+        return;
+      }
+      if (duel.isSandbox && duel.sandboxSettings.botEnabled && duel.sandboxSettings.defense
+        && payload.kind === 'STEAL' && payload.live) {
+        if (payload.scores) duel.scores = { ...payload.scores };
+        updateScoreHud();
+        setupSandboxPossession();
         return;
       }
 
@@ -9173,6 +9767,7 @@
             if (!(duel.phase === 'PLAYING' && tickShotClock())) {
               updateSimulation(dt, now);
             }
+            updateTutorialProgress(dt);
           }
           updateAbilityHud();
           drawArena();
@@ -9869,10 +10464,10 @@
         keys.k = false;
 
         const distToBall = Math.hypot(ball.x - bot.x, ball.y - bot.y);
-        // Never goaltend: the bot only contests a shot that has not started
-        // descending toward the rim.
+        // Never goaltend: descending airballs are still legal to block, while
+        // shots tracking toward the rim are left alone after the apex.
         if (ai.contestDelay <= 0 && distToBall <= 100 && bot.blockCooldown <= 0
-          && !isShotDescending(ball)) {
+          && (!isShotDescending(ball) || isShotAirball(ball))) {
           if (Math.random() < 0.45) {
             triggerBlockJumpFor(bot);
           } else {
@@ -9924,7 +10519,12 @@
       const leadFactor = (pathToRimDot > 0.2 && !cornerPath) ? midRangeFactor : 0;
       const leadDepth = Math.min(70, rimSpeed * interceptTime * 0.5 * leadFactor);
       const guardDist = getBotGuardDistance(human, bot);
-      const guardToward = Math.min(guardDist + leadDepth, Math.max(0, hLen - 30));
+      let guardToward = Math.min(guardDist + leadDepth, Math.max(0, hLen - 30));
+      if (human.postUp) {
+        // Walk into the normal guard distance, but don't step farther away from
+        // the attacker just because they entered a post-up.
+        guardToward = Math.min(guardToward, Math.hypot(bot.x - human.x, bot.y - human.y));
+      }
       const ballShadeX = human.moveType === 'crossover'
         ? 0
         : Math.max(-6, Math.min(6, (ball.x - human.x) * 0.15));
@@ -9937,32 +10537,19 @@
       const lateralLead = Math.max(-30, Math.min(30, lateralVel * 0.12));
       guardX += perpX * lateralLead;
       guardY += perpY * lateralLead;
-      if (human.postUp && Math.hypot(human.x - bot.x, human.y - bot.y) < guardDist) {
-        // Inside the cushion on a post-up: circle around to the rim side of the
-        // handler at the current distance - between them and the net, without
-        // cutting through their body or pressing closer.
-        const radius = Math.min(guardDist, Math.max(20, Math.hypot(human.x - bot.x, human.y - bot.y)));
-        const curAng = Math.atan2(bot.y - human.y, bot.x - human.x);
-        const rimAng = Math.atan2(hy, hx);
-        let delta = rimAng - curAng;
-        while (delta > Math.PI) delta -= Math.PI * 2;
-        while (delta < -Math.PI) delta += Math.PI * 2;
-        const step = Math.max(-0.5, Math.min(0.5, delta));
-        const ang = curAng + step;
-        guardX = human.x + Math.cos(ang) * radius + perpX * lateralLead;
-        guardY = human.y + Math.sin(ang) * radius + perpY * lateralLead;
-      }
 
       bot.guardX = guardX;
       bot.guardY = guardY;
       const distToSpot = Math.hypot(guardX - bot.x, guardY - bot.y);
       const distToHuman = Math.hypot(human.x - bot.x, human.y - bot.y);
+      const postContact = human.postUp
+        && distToHuman <= getBodySeparation(human, bot) + 12;
       // "Beaten" means the handler has gotten past the defender (not between him
       // and the rim anymore, or already closer to the basket).
       // "Definitively behind": blown by, or clearly closer to the rim.
-      const beaten = isDefenderBlownBy(human, bot)
+      const beaten = !postContact && (isDefenderBlownBy(human, bot)
         || Math.hypot(human.x - HOOP_X, human.y - HOOP_Y)
-          < Math.hypot(bot.x - HOOP_X, bot.y - HOOP_Y) - 20;
+          < Math.hypot(bot.x - HOOP_X, bot.y - HOOP_Y) - 20);
       // Hold the stance whenever the bot is in front and near; sprint only when
       // clearly beaten or badly out of position.
       const sepX = human.x - bot.x;
@@ -9971,7 +10558,7 @@
       const faceY = Math.sin(bot.facing || 0);
       const depthGap = Math.abs(sepX * faceX + sepY * faceY);
       const lateralGap = Math.abs(-sepX * faceY + sepY * faceX);
-      const needSprint = (beaten || human.sprinting
+      const needSprint = !human.postUp && (beaten || human.sprinting
         || depthGap > 110 || lateralGap > 150 || distToSpot > 40)
         && distToSpot > 10;
 
@@ -10042,6 +10629,8 @@
         me.postHandPrev = null;
         me.postHandPrevFacing = null;
         me.postSwitchBallPos = null;
+        me.postSwitchPlayerX = null;
+        me.postSwitchPlayerY = null;
       }
       // Player Jump & Follow-Through Timers
       if (me.releaseTimer > 0) {
@@ -10167,13 +10756,11 @@
               me.wasPosting = true;
               me.postUp = true;
               {
-                // A defender in a stance resists the post-up; a sprinting defender is vulnerable.
-                const resist = opp.defStance ? 0.55 : (opp.sprinting ? 1.25 : 1);
-                // A much stronger post player can walk their man down instead of
-                // grinding forward at post speed.
+                // The post is near walking speed out of contact. Strength decides
+                // how much ground the defender gives up once bodies meet.
                 const backdown = getPostBackdownSpeed(me, opp);
                 const postWalk = Math.max(
-                  POST_SPEED * resist,
+                  POST_SPEED,
                   Math.min(BASE_SPEED, Math.max(0, backdown) * 0.95)
                 );
                 speed = postWalk * speedScale;
@@ -10378,9 +10965,9 @@
       const bodyDx = me.x - opp.x;
       const bodyDy = me.y - opp.y;
       const bodyDist = Math.hypot(bodyDx, bodyDy);
-      // The bump and post-up hitboxes are tighter than the normal body collision.
-      const contactTight = me.postUp ? 1.3 : 1;
-      const minSep = getBodySeparation(me, opp) * contactTight;
+      // getBodySeparation already uses the closer shoulder-to-shoulder spacing
+      // for post-ups, so don't add another cushion around the defender.
+      const minSep = getBodySeparation(me, opp);
 
       // Collision is always on, including while either player is airborne. This keeps a
       // defender from passing through/over the shooter's body during a layup or dunk.
@@ -10452,14 +11039,17 @@
               me.x += (bodyDx / bodyDist) * selfPush;
               me.y += (bodyDy / bodyDist) * selfPush;
             }
-            // Running into a defender kills a big chunk of your approach speed, more
-            // so when they are stronger.
-            const intoSpeed = (me.vx * -bodyDx + me.vy * -bodyDy) / (bodyDist || 1);
-            if (intoSpeed > 0) {
-              const slow = Math.max(0.2, Math.min(0.85, 0.4 * getStrengthEdge(opp, me)));
-              me.vx += (bodyDx / bodyDist) * intoSpeed * slow;
-              me.vy += (bodyDy / bodyDist) * intoSpeed * slow;
-            }
+          }
+
+          // Contact force slows both a regular drive and a post-up. The post's
+          // advantage comes from backdown strength and ball protection, not from
+          // ignoring the defender's body pressure.
+          const intoSpeed = (me.vx * -bodyDx + me.vy * -bodyDy) / (bodyDist || 1);
+          if (intoSpeed > 0) {
+            const contactResistance = opp.defStance ? 0.68 : 0.4;
+            const slow = Math.max(0.2, Math.min(0.9, contactResistance * getStrengthEdge(opp, me)));
+            me.vx += (bodyDx / bodyDist) * intoSpeed * slow;
+            me.vy += (bodyDy / bodyDist) * intoSpeed * slow;
           }
 
           // Bulldozer: hitting someone at full speed bumps them for free (you
@@ -10479,6 +11069,18 @@
           const selfPush = Math.min(overlap * 0.5, 2.5) * getStrengthEdge(opp, me) * stanceHold;
           me.x += (bodyDx / bodyDist) * selfPush;
           me.y += (bodyDy / bodyDist) * selfPush;
+        }
+      }
+
+      // A braced defender starts absorbing a post player's forward momentum just
+      // before shoulder contact, without creating a visible gap between them.
+      if (isOffense && me.postUp && opp.defStance
+        && bodyDist >= minSep && bodyDist < minSep + 20) {
+        const intoSpeed = (me.vx * -bodyDx + me.vy * -bodyDy) / (bodyDist || 1);
+        if (intoSpeed > 0) {
+          const slow = Math.max(0.2, Math.min(0.9, 0.68 * getStrengthEdge(opp, me)));
+          me.vx += (bodyDx / bodyDist) * intoSpeed * slow;
+          me.vy += (bodyDy / bodyDist) * intoSpeed * slow;
         }
       }
 
@@ -10650,6 +11252,12 @@
             duel.subPhase = 'LIVE';
             duel.ball.state = 'HELD';
             duel.ball.z = 0;
+            if (duel.isBotMatch && duel.offenseColor !== 'blue') {
+              duel.bot.reactionTimer = 0;
+              duel.bot.reactDelay = 0;
+              duel.bot.guardX = null;
+              duel.bot.guardY = null;
+            }
             // Start the idle window at the exact live transition so it is aligned with the
             // shot clock and cannot be preempted by a buzzer-beater turnover.
             const liveAt = Date.now();
@@ -10657,7 +11265,7 @@
             const livePeer = duel.players[getOppColor()];
             livePeer.idleMs = 0;
             livePeer.lastActivitySyncAt = performance.now();
-            if ((duel.isBotMatch || isMyOffense()) && !duel.shotClockRunning) {
+            if (!duel.isSandbox && (duel.isBotMatch || isMyOffense()) && !duel.shotClockRunning) {
               duel.shotClockRemaining = SHOT_CLOCK_SECONDS;
               duel.shotClockRunning = true;
               duel.shotClockExpired = false;
@@ -10672,8 +11280,8 @@
       // 2. Shot clock is advanced from the shared wall-clock deadline in the main loop.
 
       // 3 & 4. Simulate Player(s)
-      if (duel.isBotMatch) {
-        updateBotAI(dt);
+      if (duel.isBotMatch || (duel.isSandbox && duel.sandboxSettings.botEnabled)) {
+        if (!updateTutorialBot(dt)) updateBotAI(dt);
         const humanIsOffense = (duel.offenseColor === 'red');
         if (stepPlayerSimulation(duel.players.red, duel.players.blue, duel.keys, humanIsOffense, dt, now) === 'STOP') {
           return;
@@ -10690,7 +11298,7 @@
 
       // 5. Ball
       const b = duel.ball;
-      const isOffenseAuthority = duel.isBotMatch || isMyOffense();
+      const isOffenseAuthority = duel.isBotMatch || (duel.isSandbox && duel.sandboxSettings.botEnabled) || isMyOffense();
       const offPlayer = duel.players[duel.offenseColor];
       const defPlayer = duel.players[duel.offenseColor === 'red' ? 'blue' : 'red'];
       const offSpeedMag = Math.hypot(offPlayer.vx, offPlayer.vy);
@@ -10710,7 +11318,7 @@
           b.x = pos.x;
           b.y = pos.y;
           b.z = pos.z;
-          updateShotMeterContest(offPlayer, defPlayer);
+          updateShotMeterContest(offPlayer, defPlayer, dt);
 
           if (duel.shotMeter.progress >= 1) {
             duel.shotMeter.progress = 1;
@@ -11041,7 +11649,7 @@
         } else {
           // Off hand balances: it stays low and close to the body on a one-handed
           // layup and never reaches out toward the rim.
-          reachOut = 6; forwardReach = 1; elbowOut = 5; raise = 0;
+          reachOut = 2; forwardReach = -2; elbowOut = 5; raise = -1;
         }
       } else if (isReleasing) {
         // Arms extend forward toward the hoop on shot release follow-through
@@ -11056,7 +11664,7 @@
           }
         } else if (player.finishKind === 'LAYUP') {
           // Layups are one-handed: no mirrored reach from the off arm.
-          reachOut = 7; forwardReach = 2; elbowOut = 6; raise = 0;
+          reachOut = 2; forwardReach = -2; elbowOut = 5; raise = -1;
         } else {
           reachOut = 9;
           forwardReach = 24;
@@ -11068,7 +11676,7 @@
           reachOut = 2; forwardReach = 15; elbowOut = 10; raise = 19;
         } else if (!isBallHand && player.finishKind === 'LAYUP') {
           // Layup gather is one-handed: the off arm stays low and close.
-          reachOut = 7; forwardReach = 3; elbowOut = 6; raise = 1;
+          reachOut = 2; forwardReach = -2; elbowOut = 5; raise = -1;
         } else {
           reachOut = 6;
           forwardReach = 25;
@@ -11226,7 +11834,8 @@
       // within the net column, keep it below the bottom of the hanging mesh. The
       // correction eases in with depth into the column, so the arm glides instead
       // of snapping when the hand crosses the net's edge.
-      if (isOffense && player.finishState === 'AIR' && player.finishKind !== 'DUNK' && player.y >= HOOP_Y) {
+      if (isOffense && player.finishState === 'AIR' && player.finishKind !== 'DUNK'
+        && player.ballHand === side && player.y >= HOOP_Y) {
         const netDx = Math.abs(handX - HOOP_X);
         // Full correction over most of the rim, easing out just beyond it.
         const netCore = RIM_RADIUS * 0.8;
@@ -11298,7 +11907,11 @@
         const progress = Math.max(0, Math.min(1,
           (performance.now() - player.postHandTapAt) / (POST_HAND_SWITCH_SECONDS * 1000)));
         const transfer = smoothstep((progress - 0.52) / 0.48);
-        const start = player.postSwitchBallPos;
+        const start = {
+          x: player.postSwitchBallPos.x + (player.x - player.postSwitchPlayerX),
+          y: player.postSwitchBallPos.y + (player.y - player.postSwitchPlayerY),
+          z: player.postSwitchBallPos.z
+        };
         const target = at(activeHand.handX, activeHand.handY, 7, activeHand.raise);
         return {
           x: start.x + (target.x - start.x) * transfer,
@@ -11421,6 +12034,18 @@
     function drawArena() {
       const canvas = document.getElementById('duel-canvas');
       if (!canvas) return;
+      const frame = canvas.parentElement;
+      if (frame) {
+        const availableWidth = frame.clientWidth;
+        const availableHeight = frame.clientHeight;
+        if (availableWidth > 0 && availableHeight > 0) {
+          const scale = Math.min(availableWidth / CANVAS_W, availableHeight / CANVAS_H);
+          const cssWidth = `${(CANVAS_W * scale).toFixed(2)}px`;
+          const cssHeight = `${(CANVAS_H * scale).toFixed(2)}px`;
+          if (canvas.style.width !== cssWidth) canvas.style.width = cssWidth;
+          if (canvas.style.height !== cssHeight) canvas.style.height = cssHeight;
+        }
+      }
       const ctx = canvas.getContext('2d');
       // Never inherit a leaked transform/alpha/composite from earlier drawing.
       ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -11495,6 +12120,7 @@
         ctx.lineTo(HOOP_X + PAINT_HALF_W + 8, ty);
         ctx.stroke();
       }
+      drawTutorialMarker(ctx);
 
       // Elevated hoop shadow grounds the floating rim on the court
       ctx.fillStyle = 'rgba(0, 0, 0, 0.30)';
@@ -11530,7 +12156,7 @@
       const redJump = redPlayer.jumpZ || 0;
       const blueJump = bluePlayer.jumpZ || 0;
       const redInFront = redJump > blueJump + 0.01 && redJump > 0.5;
-      const sandboxHideOpponent = Boolean(duel.isSandbox);
+      const sandboxHideOpponent = Boolean(duel.isSandbox && !duel.sandboxSettings.botEnabled);
       const drawRed = () => {
         if (sandboxHideOpponent && redPlayer.color !== getMyColor()) return;
         drawPlayerCharacter(ctx, redPlayer, '#ef4444', '#fecaca');
@@ -11662,9 +12288,12 @@
     }
 
     function getLocalBodyVisualProfile() {
-      const raw = JSON.stringify(readPlayerAttributes());
+      const attributes = duel.isSandbox && duel.sandboxSettings.mirrorBot && duel.players.blue.bodyProfile
+        ? normalizePlayerAttributes(duel.players.blue.bodyProfile)
+        : readPlayerAttributes();
+      const raw = JSON.stringify(attributes);
       if (raw === bodyVisualProfileCache.raw) return bodyVisualProfileCache.profile;
-      const profile = computeBodyVisualProfile(getLocalBodyAttributes());
+      const profile = computeBodyVisualProfile(attributes);
       bodyVisualProfileCache.raw = raw;
       bodyVisualProfileCache.profile = profile;
       return profile;
@@ -12249,6 +12878,23 @@
      */
     const DOUBLE_TAP_MS = 270;
     const QUICK_TAP_MS = 170;   // Shorter than this, SPACE is a pump fake instead of a shot
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' || !duel.isSandbox || duel.phase !== 'PLAYING') return;
+      const target = e.target;
+      if (target && target.isContentEditable) return;
+      if (e.repeat) return;
+      if (!document.getElementById('sandbox-bot-editor')?.classList.contains('hidden')) return;
+      if (target && target.closest && target.closest('[data-sandbox-toggle]')) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        setupSandboxPossession();
+        return;
+      }
+      if (target && /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(target.tagName)) return;
+      e.preventDefault();
+      setupSandboxPossession();
+    }, true);
 
     window.addEventListener('keydown', (e) => {
       if (duel.phase !== 'PLAYING' && duel.phase !== 'COUNTDOWN') return;

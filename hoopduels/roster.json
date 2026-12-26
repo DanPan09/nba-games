@@ -631,7 +631,7 @@
       }
     ],
     "abilities": {
-      "hothand": 2
+      "doublestepback": 3
     }
   },
   {
@@ -887,7 +887,7 @@
       }
     ],
     "abilities": {
-      "glove": 1
+      "glove": 2
     }
   },
   {
@@ -1190,6 +1190,226 @@
     ],
     "abilities": {
       "bouncycastle": 5
+    }
+  },
+  {
+    "name": "Eatery",
+    "country": "CAN",
+    "level": 30,
+    "playstyle": "Giant",
+    "heightInches": 87,
+    "wingspanInches": 90,
+    "weightLb": 305,
+    "attributes": {
+      "finishing": 15,
+      "midRange": 4,
+      "threePointer": 1,
+      "ballHandling": 3,
+      "steal": 3,
+      "block": 16,
+      "strength": 14,
+      "speed": 5,
+      "agility": 5,
+      "vertical": 4,
+      "stamina": 7
+    },
+    "tendencies": {
+      "layupDunk": 90,
+      "midThree": 65,
+      "postHandle": 0,
+      "contactFade": 5,
+      "lefty": false,
+      "allow": 7
+    },
+    "reward": 810,
+    "badges": [
+      {
+        "name": "bulldozer",
+        "level": 1
+      },
+      {
+        "name": "bruiser",
+        "level": 4
+      }
+    ],
+    "abilities": {}
+  },
+  {
+    "name": "Dubious Handle",
+    "country": "USA",
+    "level": 31,
+    "playstyle": "Post Forward",
+    "heightInches": 81,
+    "wingspanInches": 82,
+    "weightLb": 250,
+    "attributes": {
+      "finishing": 11,
+      "midRange": 13,
+      "threePointer": 8,
+      "ballHandling": 15,
+      "steal": 6,
+      "block": 5,
+      "strength": 16,
+      "speed": 5,
+      "agility": 7,
+      "vertical": 6,
+      "stamina": 5
+    },
+    "tendencies": {
+      "layupDunk": 10,
+      "midThree": 20,
+      "postHandle": 5,
+      "contactFade": 80,
+      "lefty": true,
+      "allow": 5
+    },
+    "reward": 870,
+    "badges": [
+      {
+        "name": "bulldozer",
+        "level": 4
+      },
+      {
+        "name": "bruiser",
+        "level": 5
+      },
+      {
+        "name": "deadeye",
+        "level": 1
+      }
+    ],
+    "abilities": {}
+  },
+  {
+    "name": "Eugene",
+    "country": "USA",
+    "level": 32,
+    "playstyle": "Scoring Guard",
+    "heightInches": 74,
+    "wingspanInches": 75,
+    "weightLb": 190,
+    "attributes": {
+      "finishing": 12,
+      "midRange": 14,
+      "threePointer": 13,
+      "ballHandling": 13,
+      "steal": 6,
+      "block": 3,
+      "strength": 8,
+      "speed": 10,
+      "agility": 15,
+      "vertical": 7,
+      "stamina": 9
+    },
+    "tendencies": {
+      "layupDunk": 40,
+      "midThree": 45,
+      "postHandle": 98,
+      "contactFade": 85,
+      "lefty": false,
+      "allow": 4.5
+    },
+    "reward": 950,
+    "badges": [
+      {
+        "name": "ankle breaker",
+        "level": 3
+      },
+      {
+        "name": "deadeye",
+        "level": 2
+      },
+      {
+        "name": "acrobat",
+        "level": 1
+      }
+    ],
+    "abilities": {
+      "hothand": 2
+    }
+  },
+  {
+    "name": "Notorious",
+    "country": "USA",
+    "level": 33,
+    "playstyle": "Mid-Range Maestro",
+    "heightInches": 80,
+    "wingspanInches": 82,
+    "weightLb": 190,
+    "attributes": {
+      "finishing": 10,
+      "midRange": 17,
+      "threePointer": 10,
+      "ballHandling": 15,
+      "steal": 8,
+      "block": 9,
+      "strength": 3,
+      "speed": 8,
+      "agility": 10,
+      "vertical": 7,
+      "stamina": 10
+    },
+    "tendencies": {
+      "layupDunk": 35,
+      "midThree": 15,
+      "postHandle": 65,
+      "contactFade": 95,
+      "lefty": false,
+      "allow": 4
+    },
+    "reward": 1030,
+    "badges": [
+      {
+        "name": "deadeye",
+        "level": 5
+      }
+    ],
+    "abilities": {
+      "hothand": 2
+    }
+  },
+  {
+    "name": "Dolla",
+    "country": "USA",
+    "level": 34,
+    "playstyle": "BOSS",
+    "heightInches": 74,
+    "wingspanInches": 76,
+    "weightLb": 200,
+    "attributes": {
+      "finishing": 15,
+      "midRange": 8,
+      "threePointer": 18,
+      "ballHandling": 15,
+      "steal": 10,
+      "block": 2,
+      "strength": 8,
+      "speed": 12,
+      "agility": 15,
+      "vertical": 12,
+      "stamina": 16
+    },
+    "tendencies": {
+      "layupDunk": 60,
+      "midThree": 95,
+      "postHandle": 99,
+      "contactFade": 40,
+      "lefty": false,
+      "allow": 4
+    },
+    "reward": 1110,
+    "badges": [
+      {
+        "name": "deadeye",
+        "level": 6
+      },
+      {
+        "name": "acrobat",
+        "level": 3
+      }
+    ],
+    "abilities": {
+      "hothand": 5
     }
   }
 ]
